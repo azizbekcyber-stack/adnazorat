@@ -6,7 +6,7 @@ import { DarajaBelgi, DarajaIkonka } from '../components/DarajaBelgi'
 import { IqtibosBlok } from '../components/Iqtiboslar'
 import { Kreativ } from '../components/Kreativ'
 import { PlatformaIkonka } from '../components/Platforma'
-import { Card, Eslatma, INPUT, Sarlavha, Tugma, XatoBlok, Yuklanmoqda } from '../components/ui'
+import { Card, INPUT, Sarlavha, Tugma, XatoBlok, Yuklanmoqda } from '../components/ui'
 import { metaOl, pdfManzil } from '../lib/api'
 import { DARAJA_KLASS } from '../lib/daraja'
 import { davomiylik, jarimaBhm, jarimaSom, nisbiyVaqt, qisqaSon, son, vaqt } from '../lib/format'
@@ -81,12 +81,6 @@ function Sahifa({ id }: { id: string }) {
       <Link to="/kuzatuv" className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900">
         ← Bildirishnomalar
       </Link>
-
-      {namuna && (
-        <Eslatma>
-          <span className="font-semibold">Namuna ma'lumot.</span> Manba namunaviy, tahlil esa haqiqiy dvigateldan.
-        </Eslatma>
-      )}
 
       {/* Sarlavha: nima, qayerda, qachon */}
       <header className={`rounded-2xl border border-l-8 bg-white p-5 shadow-sm sm:p-6 ${DARAJA_KLASS[h.daraja].chegara}`}>

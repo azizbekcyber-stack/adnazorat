@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { DarajaIkonka } from '../components/DarajaBelgi'
 import { Kreativ } from '../components/Kreativ'
 import { PlatformaIkonka } from '../components/Platforma'
-import { BoshHolat, Card, Eslatma, INPUT, SahifaSarlavha, Tugma, XatoBlok, Yuklanmoqda } from '../components/ui'
+import { BoshHolat, Card, INPUT, SahifaSarlavha, Tugma, XatoBlok, Yuklanmoqda } from '../components/ui'
 import { metaOl } from '../lib/api'
 import { DARAJA_KLASS } from '../lib/daraja'
 import { davomiylik, nisbiyVaqt, qisqaSon, son } from '../lib/format'
@@ -75,10 +75,7 @@ export function Kuzatuv() {
 
   return (
     <div className="space-y-5">
-      <SahifaSarlavha
-        title="Kuzatuv"
-        tavsif="Tizim manbalarni o'zi kuzatadi. Qoidabuzarlik topilsa, shu yerga bildirishnoma keladi."
-      >
+      <SahifaSarlavha title="Kuzatuv">
         {faolManba !== undefined && (
           <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-600">
             <span className="relative flex size-2.5">
@@ -90,14 +87,6 @@ export function Kuzatuv() {
           </div>
         )}
       </SahifaSarlavha>
-
-      {namuna && (
-        <Eslatma>
-          <span className="font-semibold">Namuna ma'lumot.</span> Kuzatuv serveri hali ulanmagan: manbalar va
-          bildirishnomalar namunaviy, lekin har bir reklama matni haqiqiy tahlil dvigatelidan o'tgan (moddalar va
-          iqtiboslar haqiqiy).
-        </Eslatma>
-      )}
 
       {/* Bo'limlar */}
       <div className="flex gap-1 border-b border-slate-200">
