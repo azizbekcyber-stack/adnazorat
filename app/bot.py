@@ -1,11 +1,11 @@
-"""Telegram bot (leader decision 2026-12-02, docs/11): a thin client of the local API.
+"""Telegram bot (leader decision, docs/11): a thin client of the local API.
 
 A message -> a request to the local API (AI17_API, default http://127.0.0.1:8000) -> a short Uzbek answer. Reports,
 history and PDFs stay in the API, so the bot, the web UI and the history page share them.
 
   * Telegram Bot API through httpx (no new package): getUpdates (long polling), sendMessage, sendDocument, getFile.
   * Settings (.env): TELEGRAM_BOT_TOKEN (from @BotFather), TELEGRAM_RUXSAT (allowed user ids, comma separated; empty
-    = nobody). /start tells the user his id, so the leader can add it. The token is never logged or sent back.
+    = nobody). /start tells the user their id, so the leader can add it. The token is never logged or sent back.
   * Input: text -> analyze/text; photo or image document (caption = izoh_matn) -> analyze/image; video (Bot API
     limit 20 MB) -> analyze/video; a t.me post link or a post forwarded from a channel -> analyze/url;
     /kanal <nom> -> channels/scan (polled); /start, /yordam.

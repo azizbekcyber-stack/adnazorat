@@ -567,7 +567,9 @@ def _merge_boxes(boxes, contain: float = 0.7):
 
 @lru_cache(maxsize=2)
 def get_ocr(rec_langs: tuple[str, ...] = DEFAULT_REC_LANGS, ocr_version: str = "PP-OCRv5") -> OcrEngine:
-    return OcrEngine(rec_langs=rec_langs, ocr_version=ocr_version)
+    """Production OCR: tilted-photo row grouping and the Latin/Cyrillic script rule are on (leader decision,
+    measured on the dev photos only: CER 0.262 -> 0.188, word recall 0.589 -> 0.685, same speed)."""
+    return OcrEngine(rec_langs=rec_langs, ocr_version=ocr_version, deskew=True, script_rule=True)
 
 
 # --------------------------------------------------------------------------------------------
