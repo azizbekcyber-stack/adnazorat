@@ -3,8 +3,9 @@
     .venv\\Scripts\\python -I scripts/serve.py
     .venv\\Scripts\\python -I scripts/bot.py
 
-Settings in .env: TELEGRAM_BOT_TOKEN (from @BotFather), TELEGRAM_RUXSAT (allowed user ids, comma separated),
-AI17_API (default http://127.0.0.1:8000). Run with -I: the bot handles material sent by users.
+Settings in .env: TELEGRAM_BOT_TOKEN (from @BotFather), TELEGRAM_RUXSAT (inspectors' user ids, comma separated),
+TELEGRAM_FUQARO (default on: everybody else is a citizen with the complaint gate; 0 = inspectors only), ADMIN_TOKEN
+(if the API has one), AI17_API (default http://127.0.0.1:8000). Run with -I: the bot handles material sent by users.
 """
 import sys
 from pathlib import Path

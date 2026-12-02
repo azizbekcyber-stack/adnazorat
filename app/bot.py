@@ -13,6 +13,19 @@ history and PDFs stay in the API, so the bot, the web UI and the history page sh
     inspector), total sanction, the disclaimer and a "PDF hisobot" button.
   * Material sent to the bot passes through Telegram's servers: fine for the demo; the committee would use an internal
     messenger or an on-prem solution (roadmap).
+
+Two roles (consumer complaints, docs/11 "darvoza"; the bot is open to everybody, leader): users in TELEGRAM_RUXSAT
+are inspectors (everything above). Everybody else is a citizen (private chats only); TELEGRAM_FUQARO=0 closes the bot
+again (strangers only learn their id). The start is logged as "OCHIQ REJIM" or "yopiq rejim".
+  * A citizen's material goes to /api/complaints/submit/* (the API runs the gate, app/complaints.py). The citizen gets
+    a short result and the next step only: no report, no articles, no sanctions.
+  * Passed the gate -> "send it to the committee staff in your name?" with Yes / No buttons.
+  * SARIQ without evidence -> the bot asks for it; the next text or image of that citizen is the evidence (/bekor
+    cancels). A caption under the citizen's own photo is evidence too; a forwarded post's caption is the ad's text.
+  * The API's outbox is read after every poll: a new complaint goes to every inspector with Confirm / Reject / PDF
+    buttons, a decision goes to the citizens who agreed. ADMIN_TOKEN (if set) is sent with these calls.
+  * Protections of the open bot (the API checks them as well): 3 materials a minute and 20 a day per citizen, checked
+    before a file is downloaded; a citizen's video up to 60 s (Telegram's duration, before the download).
 """
 from __future__ import annotations
 
@@ -21,6 +34,7 @@ import os
 import re
 import time
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -46,6 +60,16 @@ HELP = ("Reklamani \"Reklama to'g'risida\"gi Qonun (O'RQ-776) bo'yicha tekshiram
         "Natija yuridik xulosa emas: topilmalarni inspektor tasdiqlaydi.")
 DISCLAIMER = "Bu yuridik xulosa emas, topilmalarni inspektor tasdiqlaydi."
 ERROR = "Tekshirib bo'lmadi. Birozdan keyin qayta urinib ko'ring."
+CITIZEN_HELP = ("Reklama haqida shikoyat qilish uchun yuboring:\n"
+                "• reklama rasmini yoki skrinshotini;\n"
+                "• videoni (20 MB gacha);\n"
+                "• reklama matnini yoki Telegram post havolasini (https://t.me/kanal/123), yoki postni forward qiling.\n\n"
+                "Tizim avval tekshiradi. Qoidabuzarlik belgisi bor reklama sizning roziligingiz bilan qo'mita xodimiga "
+                "yuboriladi. Telefon raqamingiz so'ralmaydi.")
+EVIDENCE_ASK = "\n\nDalilni shu yerga yuboring (rasm yoki matn). Bekor qilish: /bekor"
+EVIDENCE_WAIT_S = 1800.0  # a SARIQ draft waits this long for the citizen's evidence
+OUTBOX_EVERY_S = 10  # getUpdates long-poll timeout: the outbox is read between polls
+SHORT_DETAIL = (400, 403, 404, 409, 413, 415, 422, 502)  # the API's own short Uzbek message is shown as is
 
 log = logging.getLogger("ai17.bot")
 
@@ -152,8 +176,17 @@ def format_scan(job: dict) -> str:
     return "\n".join(lines)
 
 
+def parse_switch(value: str | None, default: bool = True) -> bool:
+    """TELEGRAM_FUQARO: empty -> default; 0, false, no, off, yo'q -> False; anything else -> True."""
+    v = (value or "").strip().lower()
+    if not v:
+        return default
+    return v not in ("0", "false", "no", "off", "yo'q", "yoq")
+
+
 class Bot:
-    def __init__(self, token: str, allowed: set[int], api: str = API_DEFAULT, client: httpx.Client | None = None):
+    def __init__(self, token: str, allowed: set[int], api: str = API_DEFAULT, client: httpx.Client | None = None,
+                 citizens: bool = False, admin_token: str | None = None):
         if not token:
             raise BotError("TELEGRAM_BOT_TOKEN berilmagan (.env)")
         self._token = token
@@ -161,10 +194,15 @@ class Bot:
         self.api = api.rstrip("/")
         self.http = client or httpx.Client(timeout=httpx.Timeout(60.0, connect=10.0))
         self.offset = 0
+        self.citizens = citizens  # open bot: everybody outside TELEGRAM_RUXSAT is a citizen
+        self._admin_token = admin_token or None
+        self.waiting: dict[int, tuple[str, float]] = {}  # citizen -> (SARIQ draft waiting for evidence, deadline)
+        self.recent: dict[int, list[float]] = {}  # citizen -> times of materials today (checked before downloads)
 
     # ------------------------------------------------------------------ Telegram
     def _hide(self, text: str) -> str:
-        return str(text).replace(self._token, "***")
+        text = str(text).replace(self._token, "***")
+        return text.replace(self._admin_token, "***") if self._admin_token else text
 
     def tg(self, method: str, *, files: dict | None = None, **params) -> Any:
         url = f"{TELEGRAM}/bot{self._token}/{method}"
@@ -180,11 +218,25 @@ class Bot:
             raise BotError(f"Telegram {method}: {self._hide(data.get('description', 'xato'))}")
         return data.get("result")
 
-    def send(self, chat_id: int, text: str, report_id: str | None = None) -> None:
+    def send(self, chat_id: int, text: str, report_id: str | None = None,
+             buttons: list[list[dict]] | None = None) -> None:
         params: dict[str, Any] = {"chat_id": chat_id, "text": text[:4096], "disable_web_page_preview": True}
         if report_id:
-            params["reply_markup"] = {"inline_keyboard": [[{"text": "📄 PDF hisobot", "callback_data": f"pdf:{report_id}"}]]}
+            buttons = (buttons or []) + [[{"text": "📄 PDF hisobot", "callback_data": f"pdf:{report_id}"}]]
+        if buttons:
+            params["reply_markup"] = {"inline_keyboard": buttons}
         self.tg("sendMessage", **params)
+
+    def drop_buttons(self, message: dict | None) -> None:
+        """After a Yes/No or Confirm/Reject press: the buttons go away, a second press cannot happen."""
+        chat = ((message or {}).get("chat") or {}).get("id")
+        if chat is None or not (message or {}).get("message_id"):
+            return
+        try:
+            self.tg("editMessageReplyMarkup", chat_id=chat, message_id=message["message_id"],
+                    reply_markup={"inline_keyboard": []})
+        except BotError:
+            pass
 
     def download(self, file_id: str, size: int | None = None) -> bytes:
         if size and size > MAX_BOT_FILE:
@@ -199,12 +251,15 @@ class Bot:
 
     # ------------------------------------------------------------------ API
     def call_api(self, method: str, path: str, **kw) -> httpx.Response:
+        if path.startswith("/api/complaints") and self._admin_token:  # the API lets only the bot speak for citizens
+            kw["headers"] = {"X-Admin-Token": self._admin_token, **(kw.get("headers") or {})}
         try:
             return self.http.request(method, f"{self.api}{path}", **kw)
         except httpx.HTTPError as e:
             raise BotError(f"API: {type(e).__name__}") from None
 
-    def report_or_error(self, r: httpx.Response) -> tuple[dict | None, str | None]:
+    def report_or_error(self, r: httpx.Response, statuses: tuple[int, ...] = (400, 404, 413, 415, 422)
+                        ) -> tuple[dict | None, str | None]:
         if r.status_code == 200:
             return r.json(), None
         detail = None
@@ -212,9 +267,15 @@ class Bot:
             detail = r.json().get("detail")
         except ValueError:
             pass
-        if r.status_code in (400, 404, 413, 415, 422) and isinstance(detail, str) and len(detail) < 200:
+        if r.status_code in statuses and isinstance(detail, str) and len(detail) < 200:
             return None, detail  # the API's own short Uzbek message (format, size, broken file...)
         return None, ERROR
+
+    def admin_headers(self, who: str | None = None) -> dict[str, str]:
+        h = {"X-Admin-Token": self._admin_token} if self._admin_token else {}
+        if who:
+            h["X-Admin-Ism"] = quote(who[:100])  # the API unquotes it (non-ASCII names)
+        return h
 
     # ------------------------------------------------------------------ handlers
     def handle(self, update: dict) -> None:
@@ -238,6 +299,10 @@ class Bot:
         user = (msg.get("from") or {}).get("id")
         text = msg.get("text") or ""
         if user not in self.allowed:
+            if self.citizens and user is not None:
+                if (msg.get("chat") or {}).get("type", "private") == "private":
+                    self.on_citizen(msg, user)  # groups are ignored: the open bot answers citizens in private only
+                return
             self.send(chat, f"Sizga ruxsat yo'q. ID: {user}\nUni liderga yuboring, ro'yxatga qo'shadi.")
             return
         if text.startswith("/start"):
@@ -306,14 +371,205 @@ class Bot:
             job = self.call_api("GET", f"/api/channels/{job['id']}").json()
         self.send(chat, format_scan(job))
 
+    # ------------------------------------------------------------------ citizens (open bot, docs/11)
+    def citizen_rate_ok(self, chat: int, user: int) -> bool:
+        """The API's per-citizen limits, checked here too before anything is downloaded from Telegram."""
+        from .complaints import MATERIAL_PER_DAY, MATERIAL_PER_MINUTE, too_many_text
+
+        now = time.time()
+
+        def day(t: float) -> str:
+            return time.strftime("%Y-%m-%d", time.gmtime(t + 5 * 3600))  # Tashkent
+
+        times = [t for t in self.recent.get(user, []) if day(t) == day(now)]
+        if len(times) >= MATERIAL_PER_DAY:
+            self.send(chat, too_many_text("kun", MATERIAL_PER_DAY))
+            return False
+        if sum(1 for t in times if now - t < 60) >= MATERIAL_PER_MINUTE:
+            self.send(chat, too_many_text("daqiqa", MATERIAL_PER_MINUTE))
+            return False
+        self.recent[user] = times + [now]
+        return True
+
+    def on_citizen(self, msg: dict, user: int) -> None:
+        """A citizen: material -> the gate (/api/complaints/submit/*) -> a short answer and the next step."""
+        from .complaints import CITIZEN_VIDEO_MAX_S
+
+        chat = msg["chat"]["id"]
+        text = msg.get("text") or ""
+        caption = msg.get("caption") or ""
+        if text.startswith(("/start", "/yordam", "/help")):
+            self.waiting.pop(user, None)
+            self.send(chat, CITIZEN_HELP)
+            return
+        if text.startswith("/bekor"):
+            self.send(chat, "Bekor qilindi." if self.waiting.pop(user, None) else CITIZEN_HELP)
+            return
+        if text.startswith("/"):
+            self.send(chat, CITIZEN_HELP)  # inspector commands (/kanal ...) are not for citizens
+            return
+        doc = msg.get("document") or {}
+        mime = (doc.get("mime_type") or "").lower()
+        if msg.get("photo"):
+            image = max(msg["photo"], key=lambda p: p.get("file_size") or p.get("width", 0) * p.get("height", 0))
+        else:
+            image = doc if doc and mime in IMAGE_TYPES else None
+        video = msg.get("video") or (doc if doc and mime in VIDEO_TYPES else None)
+        link = forward_link(msg) or post_link(text) or (post_link(caption) if not (image or video) else None)
+        pending = self.waiting.get(user)
+        if pending and pending[1] < time.monotonic():
+            self.waiting.pop(user, None)
+            pending = None
+        if pending and not link and not video and (image or text.strip()):
+            self.evidence(chat, user, pending[0], image, msg, text)
+            return
+        self.waiting.pop(user, None)  # a new material instead of evidence: the old request is dropped
+        if doc and not image and not video:
+            self.send(chat, "Bu fayl turi qo'llanmaydi: rasm (jpg, png, webp) yoki video (mp4, mov, webm) yuboring.")
+            return
+        if not (link or image or video or text.strip()):
+            self.send(chat, CITIZEN_HELP)
+            return
+        if video:
+            vmime = (video.get("mime_type") or "video/mp4").lower()
+            if vmime not in VIDEO_TYPES:
+                self.send(chat, "Video formati qo'llanmaydi: mp4, mov yoki webm yuboring.")
+                return
+            if (video.get("duration") or 0) > CITIZEN_VIDEO_MAX_S:
+                self.send(chat, f"Video {CITIZEN_VIDEO_MAX_S:.0f} soniyagacha bo'lsin: reklama qismini qirqib "
+                                f"yuboring.")
+                return
+        if not self.citizen_rate_ok(chat, user):
+            return
+        username = (msg.get("from") or {}).get("username")
+        who: dict[str, Any] = {"telegram_id": user, **({"username": username} if username else {})}
+        forwarded = any(msg.get(k) for k in ("forward_origin", "forward_from", "forward_from_chat",
+                                             "forward_sender_name"))
+        # a forwarded post's caption is the ad's own text; under the citizen's own photo it is the citizen's word
+        params = dict(who, **({("izoh_matn" if forwarded else "dalil_matn"): caption} if caption else {}))
+        if link:
+            r = self.call_api("POST", "/api/complaints/submit/text", json={**who, "havola": link})
+        elif image:
+            data = self.download(image["file_id"], image.get("file_size"))
+            r = self.call_api("POST", "/api/complaints/submit/image", content=data, params=params, timeout=300.0,
+                              headers={"Content-Type": "image/jpeg" if msg.get("photo") else mime})
+        elif video:
+            self.send(chat, "Video tekshirilmoqda, bu bir-ikki daqiqa oladi…")
+            data = self.download(video["file_id"], video.get("file_size"))
+            r = self.call_api("POST", "/api/complaints/submit/video", content=data, params=params, timeout=600.0,
+                              headers={"Content-Type": (video.get("mime_type") or "video/mp4").lower()})
+        else:
+            r = self.call_api("POST", "/api/complaints/submit/text", json={**who, "matn": text})
+        self.citizen_answer(chat, user, r)
+
+    def evidence(self, chat: int, user: int, draft_id: str, image: dict | None, msg: dict, text: str) -> None:
+        if image:
+            mime = "image/jpeg" if msg.get("photo") else (image.get("mime_type") or "image/jpeg").lower()
+            r = self.call_api("POST", f"/api/complaints/drafts/{draft_id}/evidence/image", params={"telegram_id": user},
+                              content=self.download(image["file_id"], image.get("file_size")),
+                              headers={"Content-Type": mime}, timeout=120.0)
+        else:
+            r = self.call_api("POST", f"/api/complaints/drafts/{draft_id}/evidence",
+                              json={"telegram_id": user, "matn": text})
+        if r.status_code != 422:  # 422: too short, the citizen may try again
+            self.waiting.pop(user, None)
+        self.citizen_answer(chat, user, r)
+
+    def citizen_answer(self, chat: int, user: int, r: httpx.Response) -> None:
+        d, err = self.report_or_error(r, SHORT_DETAIL)
+        if err:
+            self.send(chat, err)
+            return
+        text = d.get("xabar") or ERROR
+        buttons = None
+        draft = d.get("qoralama") or ""
+        if d.get("holat") == "rozilik_kutilmoqda" and REPORT_ID.match(draft):
+            buttons = [[{"text": "✅ Ha, yuboring", "callback_data": f"roz:{draft}:1"},
+                        {"text": "❌ Yo'q", "callback_data": f"roz:{draft}:0"}]]
+        elif d.get("dalil_kerak") and REPORT_ID.match(draft):
+            self.waiting[user] = (draft, time.monotonic() + EVIDENCE_WAIT_S)
+            text += EVIDENCE_ASK
+        self.send(chat, text, buttons=buttons)
+
+    def consent(self, chat: int, user: int, data: str, message: dict) -> None:
+        _, draft, answer = (data.split(":") + ["", ""])[:3]
+        if not REPORT_ID.match(draft) or answer not in ("0", "1"):
+            return
+        r = self.call_api("POST", f"/api/complaints/drafts/{draft}/consent",
+                          json={"telegram_id": user, "rozi": answer == "1"})
+        self.drop_buttons(message)
+        d, err = self.report_or_error(r, SHORT_DETAIL)
+        self.send(chat, err or (d or {}).get("xabar") or ERROR)
+
+    def decide(self, chat: int, who: dict, data: str, message: dict) -> None:
+        """An inspector's Confirm / Reject under a new complaint's message."""
+        _, cid, verdict = (data.split(":") + ["", ""])[:3]
+        if not REPORT_ID.match(cid) or verdict not in ("t", "r"):
+            return
+        name = f"@{who['username']}" if who.get("username") else f"Telegram {who.get('id')}"
+        r = self.call_api("POST", f"/api/complaints/{cid}", headers=self.admin_headers(name),
+                          json={"qaror": "tasdiqlash" if verdict == "t" else "rad_etish"})
+        d, err = self.report_or_error(r, SHORT_DETAIL)
+        if err:
+            self.send(chat, err)
+            return
+        self.drop_buttons(message)
+        done = "tasdiqlandi ✅" if d.get("holat") == "tasdiqlangan" else "rad etildi ❌"
+        self.send(chat, f"Shikoyat #{cid} {done}. Fuqaroga xabar yuboriladi.")
+
+    def deliver(self, limit: int = 50) -> int:
+        """The API's outbox: a new complaint -> every inspector (Confirm / Reject / PDF), a decision -> its citizens."""
+        try:
+            r = self.call_api("GET", "/api/complaints/outbox", params={"limit": limit}, headers=self.admin_headers(),
+                              timeout=10.0)
+            items = (r.json().get("xabarlar") or []) if r.status_code == 200 else []
+        except (BotError, ValueError):
+            return 0
+        done = 0
+        for m in items:
+            if not REPORT_ID.match(str(m.get("id") or "")):
+                continue
+            cid, rid = str(m.get("shikoyat") or ""), str(m.get("hisobot") or "")
+            targets: list[int] = []
+            buttons = None
+            if m.get("kimga") == "fuqaro" and m.get("telegram_id"):
+                targets = [int(m["telegram_id"])]
+            elif m.get("kimga") == "inspektor":
+                targets = sorted(self.allowed)  # a private chat's id is the user's id
+                if REPORT_ID.match(cid):
+                    buttons = [[{"text": "✅ Tasdiqlash", "callback_data": f"shk:{cid}:t"},
+                                {"text": "❌ Rad etish", "callback_data": f"shk:{cid}:r"}]]
+            for chat in targets:
+                try:
+                    self.send(chat, m.get("matn") or "", report_id=rid if buttons and REPORT_ID.match(rid) else None,
+                              buttons=buttons)
+                except BotError as e:  # a blocked bot or a deleted chat: not retried
+                    log.warning("xabar yetkazilmadi: %s", self._hide(str(e)))
+            try:
+                self.call_api("POST", f"/api/complaints/outbox/{m['id']}/ack", headers=self.admin_headers(),
+                              timeout=10.0)
+            except BotError:
+                pass
+            done += 1
+        return done
+
     def on_callback(self, cb: dict) -> None:
         user = (cb.get("from") or {}).get("id")
-        chat = ((cb.get("message") or {}).get("chat") or {}).get("id")
+        message = cb.get("message") or {}
+        chat = (message.get("chat") or {}).get("id")
         self.tg("answerCallbackQuery", callback_query_id=cb["id"])
-        if user not in self.allowed or chat is None:
-            return
         data = cb.get("data") or ""
-        if data.startswith("pdf:") and REPORT_ID.match(data[4:]):
+        if chat is None or user is None:
+            return
+        if data.startswith("roz:"):
+            if self.citizens or user in self.allowed:
+                self.consent(chat, user, data, message)
+            return
+        if user not in self.allowed:
+            return  # PDF and decisions are for inspectors only
+        if data.startswith("shk:"):
+            self.decide(chat, cb.get("from") or {}, data, message)
+        elif data.startswith("pdf:") and REPORT_ID.match(data[4:]):
             r = self.call_api("GET", f"/api/reports/{data[4:]}/pdf", timeout=120.0)
             if r.status_code != 200 or not r.content.startswith(b"%PDF"):
                 self.send(chat, "PDF tayyorlanmadi (serverda Edge yoki Chrome kerak).")
@@ -331,10 +587,13 @@ class Bot:
         return len(updates)
 
     def run(self) -> None:
-        log.info("bot ishga tushdi; API %s; ruxsat: %d foydalanuvchi", self.api, len(self.allowed))
+        mode = ("OCHIQ REJIM: ruxsat ro'yxatidan tashqaridagi har kim fuqaro (shikoyat darvozasi)" if self.citizens
+                else "yopiq rejim: faqat ruxsat ro'yxati")
+        log.info("bot ishga tushdi; %s; API %s; inspektorlar: %d", mode, self.api, len(self.allowed))
         while True:
             try:
-                self.poll_once()
+                self.poll_once(timeout=OUTBOX_EVERY_S)
+                self.deliver()
             except BotError as e:
                 log.warning("%s", self._hide(str(e)))
                 time.sleep(3.0)
@@ -346,15 +605,18 @@ def main() -> int:
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     allowed = parse_allowed(os.environ.get("TELEGRAM_RUXSAT"))
     api = os.environ.get("AI17_API", API_DEFAULT)
+    citizens = parse_switch(os.environ.get("TELEGRAM_FUQARO"), default=True)  # open bot (leader); 0 closes it
     if not token:
         print("TELEGRAM_BOT_TOKEN berilmagan: .env fayliga yozing (@BotFather beradi).")
         return 1
     if not allowed:
-        print("Ogohlantirish: TELEGRAM_RUXSAT bo'sh, hech kimga ruxsat yo'q. /start yuborgan foydalanuvchi o'z ID'sini "
-              "ko'radi, uni .env dagi TELEGRAM_RUXSAT ga qo'shing va botni qayta ishga tushiring.")
+        print("Ogohlantirish: TELEGRAM_RUXSAT bo'sh: inspektor yo'q"
+              + (", yangi shikoyatlar haqidagi xabarni hech kim olmaydi." if citizens else ", hech kimga ruxsat yo'q.")
+              + " Inspektor ID'sini .env dagi TELEGRAM_RUXSAT ga qo'shing va botni qayta ishga tushiring.")
     try:
         httpx.get(f"{api.rstrip('/')}/api/health", timeout=5.0).raise_for_status()
     except httpx.HTTPError:
         print(f"Ogohlantirish: API javob bermadi ({api}). Avval scripts/serve.py ni ishga tushiring.")
-    Bot(token, allowed, api).run()
+    Bot(token, allowed, api, citizens=citizens,
+        admin_token=os.environ.get("ADMIN_TOKEN", "").strip() or None).run()
     return 0

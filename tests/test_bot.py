@@ -191,5 +191,171 @@ class TestBot(unittest.TestCase):
         self.assertEqual(json.loads(world.telegram("getUpdates")[0].content)["offset"], 0)
 
 
+DRAFT = "a1b2c3d4e5f6"
+COMPLAINT = "c" * 12
+ASK = {"qoralama": DRAFT, "holat": "rozilik_kutilmoqda", "sabab": None, "dalil_kerak": False,
+       "xabar": "Tizim reklamada qoidabuzarlik belgilarini topdi (kategoriya: Boshqa). Shikoyatni sizning nomingizdan "
+                "qo'mita xodimiga yuboraymi?"}
+
+
+class CitizenWorld(FakeWorld):
+    """FakeWorld plus the API's complaint endpoints (the answers are set by the test)."""
+
+    def __init__(self, answer=None, outbox=None):
+        super().__init__()
+        self.answer = answer or ASK
+        self.outbox = outbox or []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if request.url.host != "127.0.0.1" or not path.startswith("/api/complaints"):
+            return super().__call__(request)
+        self.calls.append(request)
+        if path == "/api/complaints/outbox":
+            return httpx.Response(200, json={"xabarlar": self.outbox})
+        if path.endswith("/ack"):
+            return httpx.Response(200, json={"yuborildi": True})
+        if path.endswith("/consent"):
+            done = f"Shikoyatingiz qo'mita xodimiga yuborildi. Raqami: #{COMPLAINT}."
+            return httpx.Response(200, json={**self.answer, "holat": "yuborildi", "shikoyat": COMPLAINT, "xabar": done})
+        if path.startswith(("/api/complaints/submit/", "/api/complaints/drafts/")):
+            return httpx.Response(200, json=self.answer)
+        return httpx.Response(200, json={"id": COMPLAINT, "holat": "tasdiqlangan"})  # an inspector's decision
+
+
+def _citizen_bot(world, allowed=(42,)):
+    from app.bot import Bot
+
+    return Bot(TOKEN, set(allowed), client=httpx.Client(transport=httpx.MockTransport(world)), citizens=True,
+               admin_token="ADMIN-SECRET")
+
+
+def _press(data, user=7):
+    return {"update_id": 3, "callback_query": {"id": "cb", "from": {"id": user, "username": "insp"}, "data": data,
+                                               "message": {"message_id": 11, "chat": {"id": 900}}}}
+
+
+class TestCitizenBot(unittest.TestCase):
+    """The open bot: everybody outside TELEGRAM_RUXSAT is a citizen (docs/11, the complaint gate)."""
+
+    def test_switch(self):
+        from app.bot import parse_switch
+
+        self.assertTrue(parse_switch(None))  # open by default (leader)
+        self.assertTrue(parse_switch("1"))
+        self.assertFalse(parse_switch("0"))
+        self.assertFalse(parse_switch("yo'q"))
+
+    def test_citizen_material_goes_through_the_gate(self):
+        world = CitizenWorld()
+        _citizen_bot(world).handle(_msg("iPhone 15 Pro atigi 899$!", user=7))
+        call = world.api()[0]
+        self.assertEqual(call.url.path, "/api/complaints/submit/text")
+        self.assertEqual(json.loads(call.content), {"telegram_id": 7, "matn": "iPhone 15 Pro atigi 899$!"})
+        self.assertEqual(call.headers["x-admin-token"], "ADMIN-SECRET")  # only the bot may speak for a citizen
+        sent = json.loads(world.telegram("sendMessage")[0].content)
+        self.assertNotIn("BHM", sent["text"])
+        self.assertNotIn("PDF", json.dumps(sent, ensure_ascii=False))  # no report for citizens
+        self.assertEqual([b["callback_data"] for b in sent["reply_markup"]["inline_keyboard"][0]],
+                         [f"roz:{DRAFT}:1", f"roz:{DRAFT}:0"])
+
+    def test_consent_button(self):
+        world = CitizenWorld()
+        _citizen_bot(world).handle(_press(f"roz:{DRAFT}:1", user=7))
+        call = [c for c in world.api() if c.url.path.endswith("/consent")][0]
+        self.assertEqual(json.loads(call.content), {"telegram_id": 7, "rozi": True})
+        self.assertEqual(len(world.telegram("editMessageReplyMarkup")), 1)  # the buttons go: no second press
+        self.assertIn("yuborildi", world.sent_texts()[-1])
+
+    def test_sariq_asks_for_evidence(self):
+        world = CitizenWorld(answer={"qoralama": DRAFT, "holat": "toxtadi", "sabab": "sariq_dalilsiz",
+                                     "dalil_kerak": True, "xabar": "Qoidabuzarlik ehtimoli bor, dalil kerak."})
+        bot = _citizen_bot(world)
+        bot.handle(_msg("Eng arzon narxlar!", user=7))
+        self.assertIn("/bekor", world.sent_texts()[-1])
+        bot.handle(_msg("Chorsu bozorida ko'rdim, kecha", user=7))
+        call = world.api()[-1]
+        self.assertEqual(call.url.path, f"/api/complaints/drafts/{DRAFT}/evidence")
+        self.assertEqual(json.loads(call.content), {"telegram_id": 7, "matn": "Chorsu bozorida ko'rdim, kecha"})
+        bot.handle(_msg("/bekor", user=7))  # drops the request: the next text is a new material
+        self.assertNotIn(7, bot.waiting)
+        bot.handle(_msg("Yangi reklama matni", user=7))
+        self.assertEqual(world.api()[-1].url.path, "/api/complaints/submit/text")
+
+    def test_own_photo_caption_is_evidence_forwarded_caption_is_the_ad(self):
+        world = CitizenWorld()
+        bot = _citizen_bot(world)
+        photo = [{"file_id": "big", "file_size": 900}]
+        bot.handle(_msg("", user=7, photo=photo, caption="Chorsu bozorida ko'rdim"))
+        bot.handle(_msg("", user=8, photo=photo, caption="Kredit 0%!",
+                        forward_origin={"type": "user", "sender_user": {"id": 1}}))
+        own, fwd = [c for c in world.api() if c.url.path == "/api/complaints/submit/image"]
+        self.assertEqual((own.url.params["dalil_matn"], own.url.params.get("izoh_matn")),
+                         ("Chorsu bozorida ko'rdim", None))
+        self.assertEqual((fwd.url.params["izoh_matn"], fwd.url.params.get("dalil_matn")), ("Kredit 0%!", None))
+
+    def test_limits_before_download(self):
+        world = CitizenWorld()
+        bot = _citizen_bot(world)
+        for i in range(3):
+            bot.handle(_msg(f"reklama {i}", user=7))
+        bot.handle(_msg("", user=7, photo=[{"file_id": "big", "file_size": 900}]))
+        self.assertEqual(world.telegram("getFile"), [])  # the 4th material in a minute is not even downloaded
+        self.assertIn("daqiqasiga 3 ta", world.sent_texts()[-1])
+        long_video = {"file_id": "v", "file_size": 1000, "mime_type": "video/mp4", "duration": 75}
+        bot.handle(_msg("", user=8, video=long_video))
+        self.assertIn("60 soniyagacha", world.sent_texts()[-1])
+        self.assertEqual(world.telegram("getFile"), [])
+
+    def test_inspector_powers_stay_with_inspectors(self):
+        world = CitizenWorld()
+        bot = _citizen_bot(world)
+        bot.handle(_msg("iPhone 15 Pro atigi 899$!", user=42))  # an inspector: the full analysis, as before
+        self.assertEqual(world.api()[0].url.path, "/api/analyze/text")
+        bot.handle(_msg("/kanal texnomart", user=7))
+        group = _msg("reklama", user=7)
+        group["message"]["chat"]["type"] = "group"
+        n = len(world.calls)
+        bot.handle(group)
+        self.assertEqual(len(world.calls), n)  # silence in groups
+        bot.handle(_press("pdf:" + "a" * 12, user=7))
+        bot.handle(_press(f"shk:{COMPLAINT}:t", user=7))
+        paths = [c.url.path for c in world.api()]
+        self.assertFalse([p for p in paths if p.startswith("/api/channels") or p.endswith("/pdf")
+                          or p == f"/api/complaints/{COMPLAINT}"])
+
+    def test_closed_bot(self):
+        from app.bot import Bot
+
+        world = CitizenWorld()
+        Bot(TOKEN, {42}, client=httpx.Client(transport=httpx.MockTransport(world))).handle(_msg("reklama", user=7))
+        self.assertEqual(world.api(), [])
+        self.assertIn("ruxsat yo'q", world.sent_texts()[0])
+
+    def test_outbox_and_inspector_decision(self):
+        outbox = [{"id": "1" * 12, "kimga": "inspektor", "telegram_id": None, "shikoyat": COMPLAINT,
+                   "hisobot": "b" * 12, "matn": f"📨 Yangi fuqaro shikoyati #{COMPLAINT}"},
+                  {"id": "2" * 12, "kimga": "fuqaro", "telegram_id": 7, "shikoyat": COMPLAINT, "hisobot": "b" * 12,
+                   "matn": "Shikoyatingiz ko'rib chiqildi"}]
+        world = CitizenWorld(outbox=outbox)
+        bot = _citizen_bot(world, allowed=(42, 43))
+        self.assertEqual(bot.deliver(), 2)
+        sent = [json.loads(c.content) for c in world.telegram("sendMessage")]
+        self.assertEqual([s["chat_id"] for s in sent], [42, 43, 7])
+        keys = [b["callback_data"] for row in sent[0]["reply_markup"]["inline_keyboard"] for b in row]
+        self.assertEqual(keys, [f"shk:{COMPLAINT}:t", f"shk:{COMPLAINT}:r", "pdf:" + "b" * 12])
+        self.assertNotIn("reply_markup", sent[2])  # the citizen gets plain text
+        acks = [c for c in world.api() if c.url.path.endswith("/ack")]
+        self.assertEqual(len(acks), 2)
+        self.assertEqual(acks[0].headers["x-admin-token"], "ADMIN-SECRET")
+        bot.handle(_press(f"shk:{COMPLAINT}:t", user=42))
+        call = world.api()[-1]
+        self.assertEqual((call.url.path, json.loads(call.content)), (f"/api/complaints/{COMPLAINT}",
+                                                                     {"qaror": "tasdiqlash"}))
+        self.assertEqual(call.headers["x-admin-ism"], "%40insp")
+        self.assertIn("tasdiqlandi", world.sent_texts()[-1])
+        self.assertNotIn("ADMIN-SECRET", bot._hide("so'rov ADMIN-SECRET bilan"))
+
+
 if __name__ == "__main__":
     unittest.main()

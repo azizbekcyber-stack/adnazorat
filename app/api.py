@@ -14,7 +14,8 @@ ogohlantirish, rejim; every finding gets an id ("T1", "T2", ...) for the inspect
     POST /api/channels/scan          JSON {kanal, limit?, manba?: auto|internet|kesh} -> job (runs in background)
     GET  /api/channels/{job_id}      job status and the channel report (posts, repeated "faqat bugun", rating)
     GET  /api/reports                history, newest first: ?daraja, kirish_turi, dan, gacha (YYYY-MM-DD),
-                                     qaror (korilmagan|tasdiqlangan|rad_etilgan), limit, offset
+                                     qaror (korilmagan|tasdiqlangan|rad_etilgan), manba (fuqaro|hammasi), limit,
+                                     offset. Citizens' material (complaints) is left out unless manba is given
     GET  /api/reports/{id}           the report again
     GET  /api/reports/{id}/html      printable report;  /pdf: the same as PDF (headless Edge or Chrome)
     GET  /api/reports/{id}/rasm      uploaded image; ?belgilangan=1 with finding boxes (red QIZIL, yellow SARIQ)
@@ -23,6 +24,21 @@ ogohlantirish, rejim; every finding gets an id ("T1", "T2", ...) for the inspect
     GET  /api/benchmark              4-mode benchmark table (docs/14 `Benchmark`): the final measurement
                                      models/eval_toplamlar*.json, total and per set
     GET  /api/health, /api/meta      status; rules, categories, channel types (for UI filters)
+
+Consumer complaints (the gate, app/complaints.py; the Telegram bot's citizen role). With ADMIN_TOKEN set, everything
+here except the queue and the stats needs it: only the bot speaks for a citizen, and a complaint holds personal data.
+    POST /api/complaints/submit/text   JSON {telegram_id, username?, matn | havola, dalil_matn?}
+    POST /api/complaints/submit/image  the image as the body; query telegram_id, username?, izoh_matn?, dalil_matn?
+    POST /api/complaints/submit/video  the video as the body; the same query
+                                       -> the citizen's answer: holat, sabab, xabar (no report, articles, sanctions)
+    POST /api/complaints/drafts/{id}/evidence        JSON {telegram_id, matn}: evidence for a SARIQ submission
+    POST /api/complaints/drafts/{id}/evidence/image  the screenshot as the body; query telegram_id
+    POST /api/complaints/drafts/{id}/consent         JSON {telegram_id, rozi}: send it in the citizen's name?
+    GET  /api/complaints               the staff queue: ?holat (yangi|tasdiqlangan|rad_etilgan), daraja, limit, offset
+    GET  /api/complaints/stats         came in, stopped at the gate (by reason), reached the staff, decisions
+    GET  /api/complaints/{id}          one complaint: citizens who agreed, evidence, report id, finding names
+    POST /api/complaints/{id}          JSON {qaror: tasdiqlash|rad_etish, izoh?} (ADMIN_TOKEN if set)
+    GET  /api/complaints/outbox, POST /api/complaints/outbox/{id}/ack   messages for the bot (ADMIN_TOKEN if set)
     GET  /                           the built web UI (web/dist, Lochinbek) if it exists: one command, one address
                                      for the demo (docs/11 request 5). Without web/dist the server is API only.
 
@@ -153,6 +169,33 @@ class ReviewRequest(BaseModel):
     izoh: str | None = Field(None, max_length=2000, validation_alias=AliasChoices("izoh", "comment"))
 
 
+class ComplaintText(BaseModel):
+    telegram_id: int = Field(..., description="Fuqaroning Telegram ID'si (bot beradi)")
+    username: str | None = Field(None, max_length=64)
+    matn: str | None = Field(None, max_length=MAX_TEXT, validation_alias=AliasChoices("matn", "text"),
+                             description="Reklama matni (yoki havola, bittasi)")
+    havola: str | None = Field(None, max_length=500, validation_alias=AliasChoices("havola", "url"),
+                               description="Ochiq Telegram post havolasi: https://t.me/<kanal>/<id>")
+    dalil_matn: str | None = Field(None, max_length=2000,
+                                   description="Fuqaroning qo'shimcha dalili: qayerda ko'rdi, eski narx va hokazo")
+
+
+class ComplaintEvidence(BaseModel):
+    telegram_id: int
+    matn: str = Field(..., min_length=1, max_length=2000, description="Qayerda ko'rdingiz, eski narx va hokazo")
+
+
+class ComplaintConsent(BaseModel):
+    telegram_id: int
+    rozi: bool = Field(..., description="Shikoyat fuqaro nomidan xodimga yuborilsinmi")
+
+
+class ComplaintDecision(BaseModel):
+    qaror: str = Field(..., validation_alias=AliasChoices("qaror", "verdict"),
+                       description="tasdiqlash | rad_etish (confirm | reject)")
+    izoh: str | None = Field(None, max_length=2000, validation_alias=AliasChoices("izoh", "comment"))
+
+
 # ------------------------------------------------------------------------------------------- service
 
 class Service:
@@ -187,7 +230,9 @@ class Service:
         self.executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="kanal")
         self.video_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="video")
         self.video_lock = threading.Lock()  # one video at a time (ffmpeg, Whisper and OCR are CPU-heavy)
+        self.citizen_video_lock = threading.Lock()  # one citizen video at a time; the next one is refused, not queued
         self.monitor = None  # app/monitoring.py (started by scripts/serve.py, or created on first request)
+        self._complaints = None  # app/complaints.py (citizens' complaints and the gate)
         self._summaries: dict[str, tuple[float, dict]] = {}  # history rows, by report file mtime
 
     # lazy components ---------------------------------------------------------------------------
@@ -324,16 +369,19 @@ class Service:
                "daraja": r.get("daraja"), "kategoriya": r.get("kategoriya"),
                "matn_boshi": text[:120] + ("…" if len(text) > 120 else ""),
                "topilmalar_soni": len(r.get("topilmalar") or []), "qaror": self.review_status(r),
-               "kanal": r.get("kanal")}
+               "kanal": r.get("kanal"), "manba": (r.get("dalil") or {}).get("manba")}
         self._summaries[path.name] = (mtime, row)
         return row
 
-    def history(self, *, daraja=None, kirish_turi=None, dan=None, gacha=None, qaror=None,
+    def history(self, *, daraja=None, kirish_turi=None, dan=None, gacha=None, qaror=None, manba=None,
                 limit=20, offset=0) -> dict:
+        """manba None: the inspector's own material only; "fuqaro": citizens' complaints; "hammasi": both."""
         rows = []
         for path in (self.data_dir / "reports").glob("*.json"):
             row = self.summary(path)
             if row is None:
+                continue
+            if manba != "hammasi" and (row.get("manba") == "fuqaro") != (manba == "fuqaro"):
                 continue
             day = (row.get("yaratilgan") or "")[:10]
             if daraja and row["daraja"] != daraja:
@@ -386,14 +434,20 @@ class Service:
         m = self.model
         return m.predict_proba_dict(text) if m is not None else None
 
+    def _resolver_for(self, llm: str):
+        """llm: "full" (inspector: every LLM step of the mode), "noaniq" (only the ambiguous-case resolver: citizens'
+        material), "none" (no LLM: citizens after the daily LLM limit)."""
+        return self.resolver if llm in ("full", "noaniq") else None
+
     def analyze_text(self, text: str, *, kanal=None, manba_turi=None, sana=None, havola=None, majburiy=True,
-                     kirish_turi="matn", dalil_extra: dict | None = None) -> dict:
+                     kirish_turi="matn", dalil_extra: dict | None = None, llm: str = "full") -> dict:
         res = self.engine.analyze(text, source_type=manba_turi, channel=kanal or havola,
                                   extra_categories=self._extra(text), force=majburiy, reference_date=sana,
                                   reference_source="post sanasi" if sana else None)
         stats = {}
-        if self.resolver is not None:
-            res, stats = self.resolver(text, res, {"source_type": manba_turi, "channel": res.channel})
+        resolver = self._resolver_for(llm)
+        if resolver is not None:
+            res, stats = resolver(text, res, {"source_type": manba_turi, "channel": res.channel})
         dalil = {"sha256": _sha256(text.encode("utf-8")), "havola": havola, "olingan_vaqt": _now()}
         dalil.update(dalil_extra or {})
         report = self.build_report(res.to_dict(), kirish_turi, dalil, stats)
@@ -401,7 +455,8 @@ class Service:
         return report
 
     def analyze_image(self, data: bytes, ext: str, *, izoh_matn="", kanal=None, manba_turi=None, sana=None,
-                      havola=None, majburiy=True, kirish_turi="rasm", dalil_extra: dict | None = None) -> dict:
+                      havola=None, majburiy=True, kirish_turi="rasm", dalil_extra: dict | None = None,
+                      llm: str = "full") -> dict:
         from .ocr import analyze_image
 
         path, digest = self.save_upload(data, ext)
@@ -410,7 +465,7 @@ class Service:
             a = analyze_image(path, source_type=manba_turi, channel=kanal or havola, caption=izoh_matn or "",
                               reference_date=sana, reference_source="post sanasi" if sana else None,
                               model=model, force=majburiy, ocr=self.ocr, engine=self.engine,
-                              resolver=self.resolver, reader=self.image_reader)
+                              resolver=self._resolver_for(llm), reader=self.image_reader if llm == "full" else None)
         dalil = {"sha256": digest, "fayl": path.name, "havola": havola, "olingan_vaqt": _now()}
         dalil.update(dalil_extra or {})
         report = self.build_report(a.to_dict(), kirish_turi, dalil, a.llm)
@@ -429,11 +484,12 @@ class Service:
     def analyze_video(self, data: bytes, ext: str, *, izoh_matn="", kanal=None, manba_turi=None, sana=None,
                       havola=None, majburiy=True, fayl_nomi: str | None = None, progress=None,
                       dalil_extra: dict | None = None, til: str | None = None,
-                      egasi: list[str] | None = None) -> dict:
+                      egasi: list[str] | None = None, llm: str = "full") -> dict:
         """app/video_ads.py: ffmpeg frames + audio -> speech -> ad segments (Claude) -> existing analysis per segment.
         VideoError -> 422 in the endpoint. The result is cached by the video's sha256.
         til: speech language of the source (uz | ru | aralash; None = .env / aralash). egasi: the account's names
-        (username, title): an ad of the owner itself on its own page is not a hidden ad (R-IDENT)."""
+        (username, title): an ad of the owner itself on its own page is not a hidden ad (R-IDENT).
+        llm "noaniq" / "none": no LLM search for ad segments (the whole video is one segment)."""
         from .video_ads import VideoAdsPipeline
 
         path, digest = self.save_upload(data, ext)
@@ -441,9 +497,11 @@ class Service:
             with self.ocr_lock:
                 return self.ocr(image)
 
-        pipe = VideoAdsPipeline(engine=self.engine, model=self.model, resolver=self.resolver, ocr=ocr,
-                                llm_mode=self.llm_mode, claude_backend_factory=self.claude_backend,
-                                llm_model=self.llm_model())
+        full = llm == "full"
+        pipe = VideoAdsPipeline(engine=self.engine, model=self.model, resolver=self._resolver_for(llm), ocr=ocr,
+                                llm_mode=self.llm_mode if full else "none",
+                                claude_backend_factory=self.claude_backend if full else None,
+                                llm_model=self.llm_model() if full else None)
         analyze_kw = {"source_type": manba_turi, "channel": kanal or havola, "force": majburiy,
                       "reference_date": sana, "reference_source": "post sanasi" if sana else None}
         with self.video_lock:
@@ -471,6 +529,14 @@ class Service:
 
             self.monitor = Monitor(self, self.data_dir / "monitoring")
         return self.monitor
+
+    def get_complaints(self):
+        with self.store_lock:
+            if self._complaints is None:
+                from .complaints import ComplaintDesk
+
+                self._complaints = ComplaintDesk(self.data_dir / "complaints")
+            return self._complaints
 
     def start_video_job(self, data: bytes, ext: str, **kw) -> dict:
         """Background video analysis with stages (the same job store as the channel scan): GET /api/vazifa/{id}."""
@@ -957,28 +1023,31 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             raise HTTPException(404, "Vazifa topilmadi")
         return job
 
-    @app.post("/api/analyze/url", tags=["tahlil"])
-    def analyze_url(req: UrlRequest) -> dict:
+    def analyze_link(havola: str, majburiy: bool, dalil_extra: dict | None = None, llm: str = "full") -> dict:
         from . import telegram
 
-        if telegram.parse_post_link(req.havola) is None:
+        if telegram.parse_post_link(havola) is None:
             raise HTTPException(422, "Hozircha faqat ochiq Telegram post havolasi (https://t.me/<kanal>/<id>). "
                                      "Instagram va TikTok video bosqichida (yt-dlp) qo'shiladi.")
-        post = telegram.fetch_post(req.havola)
+        post = telegram.fetch_post(havola)
         if post is None:
             raise HTTPException(502, "Post olinmadi: kanal ochiq emas, post o'chirilgan yoki internet yo'q")
-        extra = {"post_sanasi": post.get("sana"), "korishlar": post.get("korishlar")}
+        extra = {"post_sanasi": post.get("sana"), "korishlar": post.get("korishlar"), **(dalil_extra or {})}
         image = telegram.download_image(post["rasm_urllar"][0]) if post.get("rasm_urllar") else None
         sana = (post.get("sana") or "")[:10] or None
         if image:
             ext = ".png" if image[:8] == b"\x89PNG\r\n\x1a\n" else ".jpg"
             return svc.analyze_image(image, ext, izoh_matn=post.get("matn") or "", kanal=post.get("kanal"),
-                                     sana=sana, havola=post.get("havola"), majburiy=req.majburiy,
-                                     kirish_turi="havola", dalil_extra=extra)
+                                     sana=sana, havola=post.get("havola"), majburiy=majburiy,
+                                     kirish_turi="havola", dalil_extra=extra, llm=llm)
         if not (post.get("matn") or "").strip():
             raise HTTPException(422, "Postda matn ham, rasm ham yo'q (video: keyingi bosqich)")
         return svc.analyze_text(post["matn"], kanal=post.get("kanal"), sana=sana, havola=post.get("havola"),
-                                majburiy=req.majburiy, kirish_turi="havola", dalil_extra=extra)
+                                majburiy=majburiy, kirish_turi="havola", dalil_extra=extra, llm=llm)
+
+    @app.post("/api/analyze/url", tags=["tahlil"])
+    def analyze_url(req: UrlRequest) -> dict:
+        return analyze_link(req.havola, req.majburiy)
 
     @app.post("/api/channels/scan", tags=["kanal"], status_code=202)
     def scan(req: ScanRequest) -> dict:
@@ -997,10 +1066,13 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
                      dan: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$", description="YYYY-MM-DD"),
                      gacha: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$", description="YYYY-MM-DD"),
                      qaror: str | None = Query(None, pattern="^(korilmagan|tasdiqlangan|rad_etilgan)$"),
+                     manba: str | None = Query(None, pattern="^(fuqaro|hammasi)$",
+                                               description="fuqaro: fuqarolar shikoyati materiali; hammasi: ikkalasi"),
                      limit: int = Query(20, ge=1, le=200), offset: int = Query(0, ge=0)) -> dict:
         """Tahlillar tarixi, eng yangisi birinchi. Qaror: korilmagan, tasdiqlangan (kamida bitta topilma
-        tasdiqlangan), rad_etilgan (ko'rilgan topilmalarning hammasi rad etilgan)."""
-        return svc.history(daraja=daraja, kirish_turi=kirish_turi, dan=dan, gacha=gacha, qaror=qaror,
+        tasdiqlangan), rad_etilgan (ko'rilgan topilmalarning hammasi rad etilgan). Fuqarolar yuborgan material
+        (shikoyat darvozasi) sukut bo'yicha kirmaydi: inspektor tarixi chiqindi bilan to'lmasin."""
+        return svc.history(daraja=daraja, kirish_turi=kirish_turi, dan=dan, gacha=gacha, qaror=qaror, manba=manba,
                            limit=limit, offset=offset)
 
     @app.get("/api/reports/{rid}", tags=["hisobot"])
@@ -1258,6 +1330,192 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         if not svc.get_monitor().stop_poll():
             raise HTTPException(409, "Hozir tekshiruv ketmayapti")
         return {"toxtatilmoqda": True}
+
+    # ---------------------------------------------------------------- consumer complaints (app/complaints.py)
+    from .complaints import CITIZEN_VIDEO_MAX_S, ComplaintError, summary_findings
+
+    citizen_mark = {"manba": "fuqaro"}  # in the report's dalil: kept out of the inspector's history
+
+    def citizen_llm() -> str:
+        """Citizens' material: the LLM only for ambiguous cases, while the shared daily limit lasts."""
+        return "noaniq" if svc.get_complaints().llm_allowed() else "none"
+
+    def counted(report: dict) -> dict:
+        svc.get_complaints().count_llm(int((report.get("llm") or {}).get("chaqiruvlar") or 0))
+        return report
+
+    def citizen_answer(draft: dict) -> dict:
+        titles = {c.id: c.title for c in svc.engine.categories}
+        return svc.get_complaints().citizen_view(draft, titles)
+
+    def gate_call(fn, *args):
+        try:
+            return fn(*args)
+        except ComplaintError as e:
+            raise HTTPException(e.status, str(e)) from e
+
+    def citizen(telegram_id: int, username: str | None) -> dict:
+        return {"telegram_id": telegram_id, "username": (username or "").lstrip("@") or None}
+
+    async def body_of(request: Request, types: dict[str, str], max_size: int, what: str) -> tuple[bytes, str]:
+        ctype = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
+        if ctype not in types:
+            raise HTTPException(415, f"{what} so'rov tanasida yuboriladi: Content-Type {', '.join(sorted(types))}")
+        data = await request.body()
+        if not data:
+            raise HTTPException(422, f"{what} bo'sh")
+        if len(data) > max_size:
+            raise HTTPException(413, f"{what} {max_size // (1024 * 1024)} MB dan katta")
+        return data, types[ctype]
+
+    @app.post("/api/complaints/submit/text", tags=["shikoyat"])
+    def complaint_text(req: ComplaintText, request: Request) -> dict:
+        """Fuqaro materiali (reklama matni yoki ochiq Telegram post havolasi) darvozadan o'tadi: tahlil
+        (`majburiy=false`), keyin darvoza bosqichlari (app/complaints.py). Javob faqat fuqaro uchun: holat, sabab,
+        xabar. To'liq hisobot, modda va sanksiya berilmaydi."""
+        admin(request)  # ADMIN_TOKEN (if set): only the bot may speak for a citizen
+        text = (req.matn or "").strip()
+        if bool(text) == bool(req.havola):
+            raise HTTPException(422, "Reklama matnini yoki post havolasini yuboring (bittasini)")
+        gate_call(svc.get_complaints().admit, req.telegram_id)  # per-citizen limits, before any analysis
+        if req.havola:
+            report = analyze_link(req.havola, False, citizen_mark, llm=citizen_llm())
+        else:
+            report = svc.analyze_text(text, majburiy=False, dalil_extra=citizen_mark, llm=citizen_llm())
+        draft = svc.get_complaints().submit(counted(report), citizen(req.telegram_id, req.username),
+                                            {"matn": req.dalil_matn} if req.dalil_matn else None)
+        return citizen_answer(draft)
+
+    @app.post("/api/complaints/submit/image", tags=["shikoyat"])
+    async def complaint_image(request: Request, telegram_id: int = Query(...),
+                              username: str | None = Query(None, max_length=64),
+                              izoh_matn: str = Query("", max_length=MAX_TEXT,
+                                                     description="Reklamaning o'z matni (forward qilingan post izohi)"),
+                              dalil_matn: str | None = Query(None, max_length=2000,
+                                                             description="Fuqaroning dalili: qayerda ko'rdi va hokazo")
+                              ) -> dict:
+        """Reklama rasmi yoki skrinshoti so'rov tanasida. Rasm ochilmasa yoki OCR matn bermasa: "o'qilmadi"."""
+        from starlette.concurrency import run_in_threadpool
+
+        admin(request)
+        data, ext = await body_of(request, IMAGE_TYPES, MAX_UPLOAD, "Rasm")
+        gate_call(svc.get_complaints().admit, telegram_id)
+        try:
+            report = counted(await run_in_threadpool(svc.analyze_image, data, ext, izoh_matn=izoh_matn,
+                                                     majburiy=False, dalil_extra=citizen_mark, llm=citizen_llm()))
+        except (OSError, ValueError):  # not an image after all (PIL cannot open it): the material was not read
+            report = {"kirish_turi": "rasm"}
+        draft = svc.get_complaints().submit(report, citizen(telegram_id, username),
+                                            {"matn": dalil_matn} if dalil_matn else None)
+        return citizen_answer(draft)
+
+    @app.post("/api/complaints/submit/video", tags=["shikoyat"])
+    async def complaint_video(request: Request, telegram_id: int = Query(...),
+                              username: str | None = Query(None, max_length=64),
+                              izoh_matn: str = Query("", max_length=MAX_TEXT),
+                              dalil_matn: str | None = Query(None, max_length=2000)) -> dict:
+        """Reklama videosi so'rov tanasida: 60 soniyagacha, bir vaqtda bitta fuqaro videosi (keyingisi kutmaydi,
+        "keyinroq yuboring" deyiladi). Nutq ham, kadrdagi yozuv ham matn bermasa: "o'qilmadi"."""
+        from starlette.concurrency import run_in_threadpool
+
+        from .video import VideoError
+        from .video_ads import probe
+
+        admin(request)
+        data, ext = await body_of(request, VIDEO_TYPES, MAX_VIDEO, "Video")
+        if not svc.citizen_video_lock.acquire(blocking=False):
+            raise HTTPException(429, "Hozir boshqa video tekshirilmoqda. 2-3 daqiqadan keyin qayta yuboring.")
+        try:
+            path, _ = svc.save_upload(data, ext)
+            try:
+                seconds = float((await run_in_threadpool(probe, path))["davomiylik_s"])
+            except VideoError as e:
+                raise HTTPException(422, str(e)) from e
+            if seconds > CITIZEN_VIDEO_MAX_S + 0.5:
+                raise HTTPException(422, f"Video {seconds:.0f} soniya: {CITIZEN_VIDEO_MAX_S:.0f} soniyagacha video "
+                                         f"yuboring (reklama qismini qirqib oling).")
+            gate_call(svc.get_complaints().admit, telegram_id)
+            try:
+                report = counted(await run_in_threadpool(svc.analyze_video, data, ext, izoh_matn=izoh_matn,
+                                                         majburiy=False, dalil_extra=citizen_mark,
+                                                         llm=citizen_llm()))
+            except VideoError as e:
+                raise HTTPException(422, str(e)) from e
+        finally:
+            svc.citizen_video_lock.release()
+        draft = svc.get_complaints().submit(report, citizen(telegram_id, username),
+                                            {"matn": dalil_matn} if dalil_matn else None)
+        return citizen_answer(draft)
+
+    @app.post("/api/complaints/drafts/{did}/evidence", tags=["shikoyat"])
+    def complaint_evidence(did: str, req: ComplaintEvidence, request: Request) -> dict:
+        """SARIQ murojaatga fuqaroning dalili (qayerda ko'rdi, eski narx). Keyin darvozaning 4 va 5-bosqichlari."""
+        admin(request)
+        return citizen_answer(gate_call(svc.get_complaints().add_evidence, did, req.telegram_id, {"matn": req.matn}))
+
+    @app.post("/api/complaints/drafts/{did}/evidence/image", tags=["shikoyat"])
+    async def complaint_evidence_image(did: str, request: Request, telegram_id: int = Query(...)) -> dict:
+        """Dalil skrinshoti (eski narx yoki chek) so'rov tanasida."""
+        admin(request)
+        gate_call(svc.get_complaints().owned, did, telegram_id)  # before the file is stored
+        data, ext = await body_of(request, IMAGE_TYPES, MAX_UPLOAD, "Rasm")
+        path, digest = svc.save_upload(data, ext)
+        draft = gate_call(svc.get_complaints().add_evidence, did, telegram_id,
+                          {"rasm": {"sha256": digest, "fayl": path.name}})
+        return citizen_answer(draft)
+
+    @app.post("/api/complaints/drafts/{did}/consent", tags=["shikoyat"])
+    def complaint_consent(did: str, req: ComplaintConsent, request: Request) -> dict:
+        """Fuqaroning roziligi: shikoyat uning nomidan xodimga yuborilsinmi (Ha/Yo'q)."""
+        admin(request)
+        draft, _ = gate_call(svc.get_complaints().consent, did, req.telegram_id, req.rozi)
+        return citizen_answer(draft)
+
+    @app.get("/api/complaints", tags=["shikoyat"])
+    def complaints_queue(holat: str | None = Query(None, pattern="^(yangi|tasdiqlangan|rad_etilgan)$"),
+                         daraja: str | None = Query(None, pattern="^(QIZIL|SARIQ)$"),
+                         limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0)) -> dict:
+        """Xodim navbati: QIZIL birinchi, keyin ko'p fuqaro shikoyat qilgani, keyin yangisi."""
+        return svc.get_complaints().queue(holat=holat, daraja=daraja, limit=limit, offset=offset)
+
+    @app.get("/api/complaints/stats", tags=["shikoyat"])
+    def complaints_stats() -> dict:
+        """Kelgan, darvozada to'xtagan (sabab bo'yicha), xodimga yetgan, tasdiqlangan, rad etilgan."""
+        return svc.get_complaints().stats()
+
+    @app.get("/api/complaints/outbox", tags=["shikoyat"])
+    def complaints_outbox(request: Request, limit: int = Query(50, ge=1, le=200)) -> dict:
+        """Telegram bot uchun yuborilmagan xabarlar: yangi shikoyat (inspektorlarga), qaror (fuqaroga)."""
+        admin(request)
+        return {"xabarlar": svc.get_complaints().pending(limit)}
+
+    @app.post("/api/complaints/outbox/{mid}/ack", tags=["shikoyat"])
+    def complaints_outbox_ack(mid: str, request: Request) -> dict:
+        admin(request)
+        if not svc.get_complaints().ack(mid):
+            raise HTTPException(404, "Xabar topilmadi")
+        return {"id": mid, "yuborildi": True}
+
+    @app.get("/api/complaints/{cid}", tags=["shikoyat"])
+    def complaint_get(cid: str, request: Request) -> dict:
+        """Bitta shikoyat: rozilik bergan fuqarolar (Telegram ID, username: shaxsiy ma'lumot, ADMIN_TOKEN), dalillar,
+        hisobot ID'si va topilmalar nomi."""
+        admin(request)
+        c = svc.get_complaints().get(cid)
+        if c is None:
+            raise HTTPException(404, "Shikoyat topilmadi")
+        try:
+            report = svc.load(c["hisobot"]) if c.get("hisobot") else None
+        except HTTPException:
+            report = None
+        c["topilmalar"] = summary_findings(report)
+        return c
+
+    @app.post("/api/complaints/{cid}", tags=["shikoyat"])
+    def complaint_decide(cid: str, req: ComplaintDecision, request: Request) -> dict:
+        """Xodim qarori: tasdiqlash | rad_etish. Rozilik bergan fuqarolarga bot orqali holat xabari boradi."""
+        who, _ = admin(request)
+        return gate_call(svc.get_complaints().decide, cid, req.qaror, req.izoh, who)
 
     @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH"], include_in_schema=False)
     def api_not_found(rest: str) -> None:
