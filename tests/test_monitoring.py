@@ -499,6 +499,12 @@ class TestSourceRegistry(Base):
         self.assertEqual(r.json()["manba"]["izoh"], "qayta tekshirish")
         actions = [a["amal"] for a in self.c.get("/api/monitoring/audit").json()]
         self.assertEqual(actions, ["ozgartirildi", "qayta_yoqildi", "faolsizlantirildi", "qoshildi"])
+        # speech language: default aralash, changed by PATCH, a wrong value is 422
+        self.assertEqual(r.json()["manba"]["til"], "aralash")
+        r = self.c.patch("/api/monitoring/sources/tg-demo_kanal", json={"til": "ru"}, headers=HDR)
+        self.assertEqual((r.status_code, r.json()["manba"]["til"]), (200, "ru"))
+        self.assertEqual(self.c.patch("/api/monitoring/sources/tg-demo_kanal", json={"til": "en"},
+                                      headers=HDR).status_code, 422)
 
     def test_changes_need_admin_token(self):
         self.assertEqual(self.add("telegram", "savdo_demo", headers={}).status_code, 401)
@@ -552,3 +558,154 @@ class TestDemoFlagAndMode(Base):
         self.svc.monitor.poll_once()
         rows = c.get("/api/monitoring/alerts").json()["bildirishnomalar"]
         self.assertFalse(next(x for x in rows if x["manba"]["id"] == "tg-real_kanal")["demo"])
+
+
+class FakeStream:
+    def __init__(self, status, body=b"", error=None):
+        self.status_code, self.body, self.error = status, body, error
+
+    def __enter__(self):
+        if self.error:
+            raise self.error
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def iter_bytes(self):
+        yield self.body
+
+
+class FakeClient:
+    def __init__(self, answers):
+        self.answers, self.calls = list(answers), 0
+
+    def stream(self, method, url):
+        self.calls += 1
+        return self.answers.pop(0)
+
+
+class TestInstagramDownload(unittest.TestCase):
+    """Media download: 3 attempts (2 s, 5 s), 120 s timeout, every reason kept (live test: a reset connection)."""
+
+    def source(self, answers):
+        from app.monitoring import InstagramSource
+
+        src = InstagramSource("1", "TOKEN", client=FakeClient(answers))
+        src.waits = []
+        src._sleep = src.waits.append
+        return src
+
+    def test_timeout_is_120_s(self):
+        from app.monitoring import IG_TIMEOUT_S, InstagramSource
+
+        self.assertEqual(IG_TIMEOUT_S, 120.0)
+        self.assertEqual(InstagramSource("1", "T").client.timeout.read, 120.0)
+
+    def test_retry_then_success(self):
+        import httpx
+
+        src = self.source([FakeStream(0, error=httpx.ReadError("Connection reset by peer")),
+                           FakeStream(503, b"busy"), FakeStream(200, b"VIDEO")])
+        self.assertEqual(src._download("https://cdn/x.mp4"), b"VIDEO")
+        self.assertEqual(src.waits, [2.0, 5.0])
+
+    def test_three_failures_keep_every_reason(self):
+        import httpx
+
+        from app.monitoring import DownloadError
+
+        src = self.source([FakeStream(0, error=httpx.ReadTimeout("timed out")),
+                           FakeStream(0, error=httpx.ReadError("Connection reset by peer TOKEN")),
+                           FakeStream(502, b"Bad gateway")])
+        with self.assertRaises(DownloadError) as ctx:
+            src._download("https://cdn/x.mp4")
+        msg = str(ctx.exception)
+        for part in ("1-urinish: ReadTimeout", "2-urinish: ReadError: Connection reset", "3-urinish: HTTP 502 (Bad gateway)"):
+            self.assertIn(part, msg)
+        self.assertNotIn("TOKEN", msg)
+        self.assertEqual(src.client.calls, 3)
+
+    def test_forbidden_link_is_not_retried(self):
+        from app.monitoring import DownloadError
+
+        src = self.source([FakeStream(403, b"URL signature expired")])
+        with self.assertRaisesRegex(DownloadError, "1-urinish: HTTP 403 .URL signature expired."):
+            src._download("https://cdn/x.mp4")
+        self.assertEqual(src.waits, [])
+
+    def test_failed_video_falls_back_to_thumbnail_with_reason(self):
+        import httpx
+
+        from app.monitoring import load_ig_media
+
+        src = self.source([FakeStream(0, error=httpx.ReadError("reset"))] * 3 + [FakeStream(200, b"\xff\xd8JPEG")])
+        post = {"media_turi": "VIDEO", "media_url": "https://cdn/v.mp4", "thumbnail_url": "https://cdn/t.jpg"}
+        load_ig_media(post, src._download)
+        self.assertTrue(post["video_qolda"])
+        self.assertEqual(post["rasm"], b"\xff\xd8JPEG")
+        self.assertIn("video: 1-urinish: ReadError: reset", post["yuklash_xatosi"])
+        self.assertNotIn("video", {k for k in post if k == "video"})
+
+
+class FailingMediaSource(FakeSource):
+    """An Instagram-like source whose video download failed."""
+
+    def load_media(self, post):
+        post["video_qolda"] = True
+        post["yuklash_xatosi"] = "video: 1-urinish: HTTP 503; 2-urinish: ReadTimeout; 3-urinish: ReadError: reset"
+
+
+class TestDownloadErrorInAlert(Base):
+    def test_reason_in_log_status_report_and_alert(self):
+        from app.monitoring import Feed, Monitor
+
+        src = FailingMediaSource([dict(POSTS[1], video_bor=True, media_url="https://cdn/v.mp4", platforma="instagram")])
+        m = Monitor(self.svc, self.mdir, feeds=[Feed("instagram", src, ["demo_akk"])])
+        m.poll_once()
+        row = json.loads((self.mdir / "postlar.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+        self.assertIn("3-urinish: ReadError", row["yuklash_xatosi"])
+        self.assertTrue(any("yuklanmadi" in e and "HTTP 503" in e for e in m.status["xatolar"]))
+        alert = m.alerts()["bildirishnomalar"][0] if isinstance(m.alerts(), dict) else m.alerts()[0]
+        self.assertIn("HTTP 503", alert["material"]["yuklash_xatosi"])
+        rep = self.svc.load(alert["hisobot_id"])
+        self.assertIn("3 urinishda yuklanmadi", rep["dalil"]["video_qolda"])
+        self.assertIn("ReadTimeout", rep["dalil"]["yuklash_xatosi"])
+
+
+class TestSourceLanguage(unittest.TestCase):
+    def test_default_update_and_validation(self):
+        from app.monitoring import SourceRegistry
+
+        with tempfile.TemporaryDirectory() as d:
+            reg = SourceRegistry(Path(d))
+            item, _ = reg.add("instagram", "@alifshop.uz", None, "admin")
+            self.assertEqual(item["til"], "aralash")
+            self.assertEqual(reg.language("instagram", "alifshop.uz"), "aralash")
+            reg.update(item["id"], "admin", til="uz")
+            self.assertEqual(reg.language("instagram", "alifshop.uz"), "uz")
+            item, _ = reg.add("telegram", "kun_uz", None, "admin", til="ru")
+            self.assertEqual(item["til"], "ru")
+            self.assertEqual(reg.language("telegram", "nomalum"), "aralash")
+            with self.assertRaises(ValueError):
+                reg.update(item["id"], "admin", til="en")
+            with self.assertRaises(ValueError):
+                reg.add("telegram", "boshqa", None, "admin", til="kz")
+            audit = reg.audit_rows()
+            self.assertEqual(audit[1]["keyin"]["til"], "uz")  # the change is in the audit log
+
+    def test_monitor_passes_language_and_owner_to_video(self):
+        from app.api import create_app
+        from app.monitoring import Monitor
+
+        with tempfile.TemporaryDirectory() as d:
+            svc = create_app(data_dir=Path(d) / "api", model_path="", llm_mode="none").state.svc
+            m = Monitor(svc, Path(d) / "api" / "monitoring", platform_sources={"telegram": None, "instagram": None})
+            m.registry.add("instagram", "alifshop.uz", None, "admin", til="uz")
+            post = {"platforma": "instagram", "kanal": "alifshop.uz", "kanal_nomi": "Alif Shop", "id": "1",
+                    "matn": "", "video": b"x", "video_ext": ".mp4"}
+            with mock.patch.object(svc, "analyze_video", return_value={"id": "r"}) as spy:
+                m._analyze(post)
+            kw = spy.call_args.kwargs
+            self.assertEqual(kw["til"], "uz")
+            self.assertEqual(kw["egasi"], ["alifshop.uz", "Alif Shop"])

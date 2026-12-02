@@ -3,6 +3,9 @@
 Instagram: only the official Graph API, Business Discovery (IG_USER_ID, IG_ACCESS_TOKEN, IG_AKKAUNTLAR), or
 DEMO_INSTAGRAM=<folder> with saved posts. A video with media_url goes to the video pipeline; without it (the API
 omits it for some videos) the caption and thumbnail are checked and the alert says "video qo'lda yuklansin".
+Media download: 3 attempts (2 s, 5 s waits), 120 s timeout; every failed attempt's reason goes to the post log, the
+monitor status and the alert (yuklash_xatosi). Each registry source has a speech language (til: uz | ru | aralash)
+for the video ASR.
 No scraping libraries. The filter, the seen ids and the queue are shared with Telegram.
 
 Telegram sources (in this order, the first that works):
@@ -113,6 +116,8 @@ class IgNotBusiness(SourceError):
 
 
 IG_NOT_BUSINESS = "Bu akkaunt Business/Creator emas, API orqali kuzatib bo'lmaydi"
+VIDEO_QOLDA_API = "Instagram API video faylini bermadi: caption va muqova tekshirildi, video qo'lda yuklansin"
+VIDEO_QOLDA_XATO = "Video 3 urinishda yuklanmadi: caption va muqova tekshirildi, video qo'lda yuklansin"
 
 
 class WebSource:
@@ -264,6 +269,12 @@ class DemoSource:
 
 IG_FIELDS = "id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp"
 IG_PRODUCT = {"REELS": "reels", "STORY": "story"}
+IG_TIMEOUT_S = 120.0  # the Instagram CDN is slow from Uzbekistan (~170 KB/s measured): a 15 MB reel takes 15-90 s
+IG_RETRY_WAITS = (2.0, 5.0)  # 3 attempts: wait 2 s before the 2nd, 5 s before the 3rd
+
+
+class DownloadError(RuntimeError):
+    """A media file could not be downloaded; the message lists every attempt with its reason."""
 
 
 def accounts_from_env() -> list[str]:
@@ -299,7 +310,7 @@ class InstagramSource:
 
         self.user_id, self.token, self.limit = user_id, token, limit
         self.base = f"https://graph.facebook.com/{version or _env('IG_API_VERSION', 'v21.0')}"
-        self.client = client or httpx.Client(timeout=60.0, follow_redirects=True)
+        self.client = client or httpx.Client(timeout=IG_TIMEOUT_S, follow_redirects=True)
         self.titles: dict[str, str] = {}
         self.followers: dict[str, int] = {}
 
@@ -351,19 +362,36 @@ class InstagramSource:
             raise SourceError("Instagram API so'rovlar limiti tugadi, birozdan keyin urinib ko'ring")
         raise IgNotBusiness(IG_NOT_BUSINESS)
 
-    def _download(self, url: str, max_bytes: int = 100 * 1024 * 1024) -> bytes | None:
-        try:
-            with self.client.stream("GET", url) as r:
-                if r.status_code != 200:
-                    return None
-                buf = bytearray()
-                for chunk in r.iter_bytes():
-                    buf += chunk
-                    if len(buf) > max_bytes:
-                        return None
-                return bytes(buf)
-        except Exception:  # noqa: BLE001 - no media: the caption is still analysed
-            return None
+    def _download(self, url: str, max_bytes: int = 100 * 1024 * 1024) -> bytes:
+        """3 attempts (waits IG_RETRY_WAITS). DownloadError with every attempt's reason; the URL (signed CDN link) is
+        not put in the message."""
+        reasons = []
+        for attempt in range(len(IG_RETRY_WAITS) + 1):
+            if attempt:
+                self._sleep(IG_RETRY_WAITS[attempt - 1])
+            try:
+                with self.client.stream("GET", url) as r:
+                    if r.status_code != 200:
+                        body = b"".join(r.iter_bytes())[:200].decode("utf-8", "replace").strip()
+                        reasons.append(f"{attempt + 1}-urinish: HTTP {r.status_code}" + (f" ({body})" if body else ""))
+                        if r.status_code in (400, 401, 403, 404, 410):  # a link that expired or is denied stays so
+                            break
+                        continue
+                    buf = bytearray()
+                    for chunk in r.iter_bytes():
+                        buf += chunk
+                        if len(buf) > max_bytes:
+                            raise DownloadError(f"fayl {max_bytes // (1024 * 1024)} MB dan katta")
+                    return bytes(buf)
+            except DownloadError:
+                raise
+            except Exception as e:  # noqa: BLE001 - timeout, connection reset, ...: the next attempt
+                reasons.append(f"{attempt + 1}-urinish: {type(e).__name__}: {self._safe(str(e))[:120]}")
+        raise DownloadError("; ".join(reasons))
+
+    @staticmethod
+    def _sleep(seconds: float) -> None:
+        time.sleep(seconds)
 
     def load_media(self, post: dict) -> None:
         load_ig_media(post, self._download)
@@ -371,21 +399,35 @@ class InstagramSource:
 
 def load_ig_media(post: dict, get: Callable[[str], bytes | None]) -> None:
     """VIDEO with media_url -> the video pipeline. VIDEO without it (Business Discovery omits it, e.g. for
-    copyrighted audio) -> caption + thumbnail, flagged "video qo'lda yuklansin". IMAGE/CAROUSEL -> the image."""
-    if post.get("media_turi") == "VIDEO":
-        data = get(post["media_url"]) if post.get("media_url") else None
-        if data:
-            post["video"], post["video_ext"] = data, ".mp4"
+    copyrighted audio) or a failed download -> caption + thumbnail, flagged "video qo'lda yuklansin".
+    IMAGE/CAROUSEL -> the image. A failed download's reasons go to post["yuklash_xatosi"] (log and alert)."""
+    errors: list[str] = []
+
+    def fetch(url: str, what: str) -> bytes | None:
+        try:
+            return get(url)
+        except DownloadError as e:
+            errors.append(f"{what}: {e}")
+            return None
+
+    try:
+        if post.get("media_turi") == "VIDEO":
+            data = fetch(post["media_url"], "video") if post.get("media_url") else None
+            if data:
+                post["video"], post["video_ext"] = data, ".mp4"
+                return
+            post["video_qolda"] = True
+            thumb = fetch(post["thumbnail_url"], "muqova") if post.get("thumbnail_url") else None
+            if thumb:
+                post["rasm"], post["rasm_ext"] = thumb, ".png" if thumb[:8] == b"\x89PNG\r\n\x1a\n" else ".jpg"
             return
-        post["video_qolda"] = True
-        thumb = get(post["thumbnail_url"]) if post.get("thumbnail_url") else None
-        if thumb:
-            post["rasm"], post["rasm_ext"] = thumb, ".png" if thumb[:8] == b"\x89PNG\r\n\x1a\n" else ".jpg"
-        return
-    url = post.get("media_url") or post.get("thumbnail_url")
-    data = get(url) if url else None
-    if data:
-        post["rasm"], post["rasm_ext"] = data, ".png" if data[:8] == b"\x89PNG\r\n\x1a\n" else ".jpg"
+        url = post.get("media_url") or post.get("thumbnail_url")
+        data = fetch(url, "rasm") if url else None
+        if data:
+            post["rasm"], post["rasm_ext"] = data, ".png" if data[:8] == b"\x89PNG\r\n\x1a\n" else ".jpg"
+    finally:
+        if errors:
+            post["yuklash_xatosi"] = "; ".join(errors)[:600]
 
 
 class DemoInstagramSource:
@@ -462,7 +504,8 @@ class SourceRegistry:
     used. A source is never removed: "delete" sets faol=false, so old alerts and evidence keep their source."""
 
     FIELDS = ("id", "platforma", "username", "nom", "izoh", "faol", "qoshgan", "qoshilgan_vaqt", "oxirgi_tekshiruv",
-              "oxirgi_xato", "auditoriya")
+              "oxirgi_xato", "auditoriya", "til")
+    TILLAR = ("uz", "ru", "aralash")  # speech language of the source's videos; aralash = detect per video
 
     def __init__(self, folder: Path, seed: Callable[[], list[tuple[str, str]]] | None = None):
         self.dir = Path(folder)
@@ -486,7 +529,8 @@ class SourceRegistry:
     def _new(platform: str, username: str, nom: str | None, izoh: str | None, who: str) -> dict:
         return {"id": f"{'tg' if platform == 'telegram' else 'ig'}-{username}", "platforma": platform,
                 "username": username, "nom": nom or username, "izoh": izoh, "faol": True, "qoshgan": who,
-                "qoshilgan_vaqt": _now(), "oxirgi_tekshiruv": None, "oxirgi_xato": None, "auditoriya": None}
+                "qoshilgan_vaqt": _now(), "oxirgi_tekshiruv": None, "oxirgi_xato": None, "auditoriya": None,
+                "til": "aralash"}
 
     def _read(self) -> list[dict]:
         try:
@@ -518,12 +562,21 @@ class SourceRegistry:
     def get(self, sid: str) -> dict | None:
         return next((i for i in self.all() if i["id"] == sid), None)
 
+    def language(self, platform: str, username: str) -> str:
+        """The source's speech language for ASR (uz | ru | aralash); unknown source -> aralash."""
+        item = self.get(f"{'tg' if platform == 'telegram' else 'ig'}-{username}")
+        return (item or {}).get("til") or "aralash"
+
     def active(self, platform: str) -> list[str]:
         return [i["username"] for i in self.all() if i["platforma"] == platform and i["faol"]]
 
     def add(self, platform: str, raw: str, izoh: str | None, who: str, ip: str | None = None,
-            verify: Callable[[str, str], tuple[dict | None, str | None]] | None = None) -> tuple[dict, str | None]:
-        """-> (source, warning). ValueError: bad name or duplicate. IgNotBusiness: not a Business/Creator account."""
+            verify: Callable[[str, str], tuple[dict | None, str | None]] | None = None,
+            til: str | None = None) -> tuple[dict, str | None]:
+        """-> (source, warning). ValueError: bad name, bad language or duplicate. IgNotBusiness: not a
+        Business/Creator account. til: uz | ru | aralash (default aralash)."""
+        if til is not None and til not in self.TILLAR:
+            raise ValueError("til: uz, ru yoki aralash")
         u = normalize_username(platform, raw)
         sid = f"{'tg' if platform == 'telegram' else 'ig'}-{u}"
         with self.lock:
@@ -534,7 +587,8 @@ class SourceRegistry:
             info, warning = verify(platform, u) if verify else (None, None)
             if old is not None:  # an inactive source is switched on again (its history stays)
                 before = dict(old)
-                old.update({"faol": True, "izoh": izoh if izoh is not None else old.get("izoh")})
+                old.update({"faol": True, "izoh": izoh if izoh is not None else old.get("izoh"),
+                            "til": til or old.get("til") or "aralash"})
                 if info:
                     old.update({"nom": info.get("nomi") or old["nom"], "auditoriya": info.get("obunachilar")})
                 self._write(items)
@@ -542,13 +596,16 @@ class SourceRegistry:
                 return old, warning
             item = self._new(platform, u, (info or {}).get("nomi"), izoh, who)
             item["auditoriya"] = (info or {}).get("obunachilar")
+            item["til"] = til or "aralash"
             items.append(item)
             self._write(items)
             self.audit("qoshildi", sid, who, None, item, ip)
             return item, warning
 
     def update(self, sid: str, who: str, ip: str | None = None, **fields) -> dict | None:
-        allowed = {k: v for k, v in fields.items() if k in ("faol", "izoh", "nom") and v is not None}
+        allowed = {k: v for k, v in fields.items() if k in ("faol", "izoh", "nom", "til") and v is not None}
+        if "til" in allowed and allowed["til"] not in self.TILLAR:
+            raise ValueError("til: uz, ru yoki aralash")
         with self.lock:
             items = self._read()
             item = next((i for i in items if i["id"] == sid), None)
@@ -802,6 +859,10 @@ class Monitor:
         counts["saralashdan_otdi"] += 1
         try:
             (post["_feed"].source if post.get("_feed") else self.source).load_media(post)
+            if post.get("yuklash_xatosi"):  # the analysis goes on with the caption and the thumbnail
+                row["yuklash_xatosi"] = post["yuklash_xatosi"]
+                self._error(f"{post.get('platforma', 'telegram')}/{post['kanal']}/{post['id']}: yuklanmadi: "
+                            f"{post['yuklash_xatosi'][:300]}")
             rep = self._analyze(post)
             counts["tahlil"] += 1
             row.update({"hisobot": rep["id"], "daraja": rep["daraja"], "kirish": rep["kirish_turi"],
@@ -825,14 +886,21 @@ class Monitor:
         if post.get("demo"):
             extra["demo"] = True  # demo source: shown as DEMO on the card and in the PDF
         if post.get("video_qolda"):
-            extra["video_qolda"] = "Instagram API video faylini bermadi: caption va muqova tekshirildi, video qo'lda yuklansin"
+            extra["video_qolda"] = (VIDEO_QOLDA_XATO if post.get("media_url") else VIDEO_QOLDA_API)
+        if post.get("yuklash_xatosi"):
+            extra["yuklash_xatosi"] = post["yuklash_xatosi"]
         if post.get("video"):
             from .video import VideoError
 
+            pl = post.get("platforma", "telegram")
+            til = self.registry.language(pl, post["kanal"]) if self.registry is not None else "aralash"
+            feed = post.get("_feed")
+            owner = [post["kanal"], post.get("kanal_nomi"),
+                     (self.meta.get(feed.key(post["kanal"])) or {}).get("nomi") if feed else None]
             try:
                 return svc.analyze_video(post["video"], post.get("video_ext") or ".mp4", izoh_matn=post.get("matn") or "",
                                          fayl_nomi=f"{post['kanal']}_{post['id']}{post.get('video_ext') or '.mp4'}",
-                                         dalil_extra=extra, **kw)
+                                         dalil_extra=extra, til=til, egasi=[x for x in owner if x], **kw)
             except VideoError as e:  # too long / broken: the text and thumbnail are still checked
                 extra["video_xato"] = str(e)
         if post.get("rasm"):
@@ -846,6 +914,8 @@ class Monitor:
                     "havola": post.get("havola"), "korishlar": _views(post.get("korishlar"))}
         if post.get("video_qolda"):
             material["video_qolda"] = True  # the queue shows "video qo'lda yuklansin"
+        if post.get("yuklash_xatosi"):
+            material["yuklash_xatosi"] = post["yuklash_xatosi"]  # the alert shows why (HTTP status, timeout, ...)
         if rep["kirish_turi"] == "video":
             v = rep.get("video") or {}
             # the card shows the frame of the most severe finding (not the video's first frame)
@@ -932,7 +1002,8 @@ class Monitor:
                     "oxirgi_tekshiruv": item.get("oxirgi_tekshiruv") or row["oxirgi_tekshiruv"],
                     "username": item["username"], "nom": item.get("nom"), "izoh": item.get("izoh"),
                     "qoshgan": item.get("qoshgan"), "qoshilgan_vaqt": item.get("qoshilgan_vaqt"),
-                    "oxirgi_xato": item.get("oxirgi_xato"), "bildirishnomalar": n})
+                    "oxirgi_xato": item.get("oxirgi_xato"), "til": item.get("til") or "aralash",
+                    "bildirishnomalar": n})
         return row
 
     def verify_source(self, platform: str, username: str) -> tuple[dict | None, str | None]:

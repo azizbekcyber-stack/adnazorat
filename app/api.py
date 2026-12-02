@@ -120,12 +120,15 @@ class SourceAdd(BaseModel):
     username: str = Field(..., min_length=1, max_length=200, description="@nom, nom yoki havola")
     izoh: str | None = Field(None, max_length=500)
     qoshgan: str | None = Field(None, max_length=100, description="Kim qo'shdi (audit uchun)")
+    til: str | None = Field(None, pattern="^(uz|ru|aralash)$",
+                            description="Videolardagi nutq tili: uz | ru | aralash (standart, til aniqlanadi)")
 
 
 class SourcePatch(BaseModel):
     faol: bool | None = None
     izoh: str | None = Field(None, max_length=500)
     nom: str | None = Field(None, max_length=200)
+    til: str | None = Field(None, pattern="^(uz|ru|aralash)$", description="Nutq tili: uz | ru | aralash")
     qoshgan: str | None = Field(None, max_length=100, description="Kim o'zgartirdi (audit uchun)")
 
 
@@ -425,9 +428,12 @@ class Service:
 
     def analyze_video(self, data: bytes, ext: str, *, izoh_matn="", kanal=None, manba_turi=None, sana=None,
                       havola=None, majburiy=True, fayl_nomi: str | None = None, progress=None,
-                      dalil_extra: dict | None = None) -> dict:
+                      dalil_extra: dict | None = None, til: str | None = None,
+                      egasi: list[str] | None = None) -> dict:
         """app/video_ads.py: ffmpeg frames + audio -> speech -> ad segments (Claude) -> existing analysis per segment.
-        VideoError -> 422 in the endpoint. The result is cached by the video's sha256."""
+        VideoError -> 422 in the endpoint. The result is cached by the video's sha256.
+        til: speech language of the source (uz | ru | aralash; None = .env / aralash). egasi: the account's names
+        (username, title): an ad of the owner itself on its own page is not a hidden ad (R-IDENT)."""
         from .video_ads import VideoAdsPipeline
 
         path, digest = self.save_upload(data, ext)
@@ -443,7 +449,7 @@ class Service:
         with self.video_lock:
             result = pipe.run(path, digest, self.data_dir / "uploads" / f"{digest}_video", self.frames_dir(digest),
                               caption=izoh_matn or "", name=fayl_nomi, analyze_kw=analyze_kw,
-                              progress=progress or (lambda _: None))
+                              progress=progress or (lambda _: None), til=til, owner=egasi)
         result = json.loads(json.dumps(result))  # a fresh copy (the cache may be reused)
         llm = result.pop("_llm", None) or {}
         a = (result.get("video") or {}).get("qismlarni_topish") or {}
@@ -1162,7 +1168,7 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         mon = registry()
         try:
             item, warning = mon.registry.add(req.platforma, req.username, req.izoh, req.qoshgan or who, ip,
-                                             verify=mon.verify_source)
+                                             verify=mon.verify_source, til=req.til)
         except IgNotBusiness as e:
             raise HTTPException(422, str(e)) from e
         except ValueError as e:
@@ -1171,10 +1177,14 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
 
     @app.patch("/api/monitoring/sources/{sid}", tags=["kuzatuv"])
     def monitoring_source_patch(sid: str, req: SourcePatch, request: Request) -> dict:
-        """faol, izoh yoki nom (ADMIN_TOKEN). Har o'zgarish audit logga yoziladi."""
+        """faol, izoh, nom yoki til (ADMIN_TOKEN). Har o'zgarish audit logga yoziladi."""
         who, ip = admin(request)
         mon = registry()
-        item = mon.registry.update(sid, req.qoshgan or who, ip, faol=req.faol, izoh=req.izoh, nom=req.nom)
+        try:
+            item = mon.registry.update(sid, req.qoshgan or who, ip, faol=req.faol, izoh=req.izoh, nom=req.nom,
+                                       til=req.til)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
         if item is None:
             raise HTTPException(404, "Manba topilmadi")
         return {"manba": mon._registry_row(item)}

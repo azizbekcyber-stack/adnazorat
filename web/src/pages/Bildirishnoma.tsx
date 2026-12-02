@@ -153,6 +153,11 @@ function Sahifa({ id }: { id: string }) {
                   · Video API'dan olinmadi: faqat matn va muqova tekshirildi, videoni qo'lda yuklang (Tekshirish → Video)
                 </span>
               )}
+              {b.material.yuklash_xatosi && (
+                <span className="text-amber-700" title={b.material.yuklash_xatosi}>
+                  · Yuklash xatosi: {b.material.yuklash_xatosi}
+                </span>
+              )}
             </div>
             <div className="px-4 py-4">
               <div className="mb-2 text-xs text-slate-500">{h.matn_manbasi ?? 'Reklama matni'}</div>

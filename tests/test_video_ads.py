@@ -167,7 +167,7 @@ class TestPipelineMock(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def run_pipe(self, backend, name, mode="claude"):
+    def run_pipe(self, backend, name, mode="claude", owner=None, channel=None):
         from app.rules import get_engine
         from app.video_ads import VideoAdsPipeline
 
@@ -175,7 +175,8 @@ class TestPipelineMock(unittest.TestCase):
                                 claude_backend_factory=(lambda: backend) if backend else None,
                                 asr=lambda wav: json.loads(json.dumps(TRANSCRIPT)))
         base = Path(self.tmp.name) / name
-        return pipe.run(self.video, "a" * 64, base / "kesh", base / "kadrlar", analyze_kw={"force": True})
+        kw = {"force": True, **({"channel": channel} if channel else {})}
+        return pipe.run(self.video, "a" * 64, base / "kesh", base / "kadrlar", analyze_kw=kw, owner=owner)
 
     def test_a_no_ads(self):
         b = FakeBackend({"video_turi": "reklama_yoq", "reklama_qismlari": []})
@@ -214,6 +215,47 @@ class TestPipelineMock(unittest.TestCase):
         self.assertEqual(f["moddalar"], [18])
         self.assertEqual(f["iqtiboslar"][0]["modda"], 18)  # from the law JSON
         self.assertIn("Yashirin reklama ehtimoli", f["izoh"])
+
+    def test_f_own_page_is_not_hidden_ad(self):
+        """alifshop.uz live test: the brand's own reel was flagged R-IDENT. Advertiser = account owner -> no R-IDENT."""
+        own = segment(marked=False)
+        own["reklama_beruvchi"] = "Alif Shop (alifshop.uz)"
+        r = self.run_pipe(FakeBackend({"video_turi": "toliq_reklama", "reklama_qismlari": [own]}), "f",
+                          owner=["alifshop.uz", "Alif Shop"])
+        ids = {f["qoida_id"] for f in r["topilmalar"]}
+        self.assertNotIn("R-IDENT", ids)
+        self.assertIn("R-SUPERLATIV", ids)  # the other rules still apply
+        self.assertTrue(any("akkaunt egasining o'zi" in n["matn"] for n in r["eslatmalar"]))
+        # another brand's unmarked ad on the same page is still a hidden ad
+        r = self.run_pipe(FakeBackend({"video_turi": "toliq_reklama", "reklama_qismlari": [segment(marked=False)]}),
+                          "f2", owner=["alifshop.uz", "Alif Shop"])
+        self.assertIn("R-IDENT", {f["qoida_id"] for f in r["topilmalar"]})
+
+    def test_g_shop_channel_type_is_not_hidden_ad(self):
+        """A known shop channel (knowledge/channels.yaml: texnomart = dokon): R-IDENT is not for this channel type,
+        also in the video path (as in the text path)."""
+        b = FakeBackend({"video_turi": "toliq_reklama", "reklama_qismlari": [segment(marked=False)]})
+        r = self.run_pipe(b, "g", channel="texnomart")
+        self.assertNotIn("R-IDENT", {f["qoida_id"] for f in r["topilmalar"]})
+        self.assertTrue(any("dokon" in n["matn"] for n in r["eslatmalar"]))
+
+    def test_h_language_setting_reaches_asr_and_cache(self):
+        from app.rules import get_engine
+        from app.video_ads import VideoAdsPipeline
+
+        calls = []
+
+        def asr(wav, til=None):
+            calls.append(til)
+            return json.loads(json.dumps(TRANSCRIPT))
+
+        pipe = VideoAdsPipeline(engine=get_engine(), model=None, resolver=None, ocr=NoOcr(), llm_mode="none", asr=asr)
+        base = Path(self.tmp.name) / "h"
+        for til in ("ru", "ru", "aralash", "uz"):
+            pipe.run(self.video, "c" * 64, base / "kesh", base / "kadrlar", analyze_kw={"force": True}, til=til)
+        self.assertEqual(calls, ["ru", None, "uz"])  # the 2nd "ru" is cached; aralash -> detection (no til)
+        self.assertTrue((base / "kesh" / "transkript_ru.json").exists())
+        self.assertTrue((base / "kesh" / "transkript_aralash.json").exists())
 
     def test_d_broken_json_falls_back(self):
         b = FakeBackend(error="LLM javobi olinmadi: Expecting value: line 1 column 1 (char 0)")
@@ -376,6 +418,38 @@ class TestAsrRouting(unittest.TestCase):
         self.assertEqual(calls[0], ("/modellar/ru", "ru"))
         _, calls = self.run_with("uz")
         self.assertEqual(calls[0], ("whisper", "uz"))
+
+    def detect(self, whisper_answer, til=None):
+        from unittest import mock
+
+        import app.video_ads as va
+
+        class W:
+            calls = 0
+
+            def detect_language(self, audio):
+                W.calls += 1
+                return whisper_answer
+
+        with mock.patch.object(va, "get_whisper", return_value=W()):
+            return va.detect_language([0.0] * 16000, va.asr_config(), til), W.calls
+
+    def test_mixed_uses_rubaistt_unless_sure_russian(self):
+        """Live IG test: 3 of 5 Uzbek reels were taken for hy / tr / ar or unsure ru -> whisper-small garbage."""
+        self.assertEqual(self.detect(("hy", 0.43, [("hy", 0.43), ("ru", 0.09), ("uz", 0.02)]))[0][0], "uz")
+        self.assertEqual(self.detect(("tr", 0.81, [("tr", 0.81), ("ru", 0.01)]))[0][0], "uz")
+        self.assertEqual(self.detect(("ru", 0.6, [("ru", 0.6), ("uz", 0.3)]))[0][0], "uz")  # ru < 0.8
+        self.assertEqual(self.detect(("uz", 0.5, [("uz", 0.5)]))[0][0], "uz")
+        (lang, how), _ = self.detect(("ru", 0.94, [("ru", 0.94)]))
+        self.assertEqual(lang, "ru")
+        self.assertIn("0.94", how)
+
+    def test_source_language_skips_detection(self):
+        for til in ("uz", "ru"):
+            (lang, how), calls = self.detect(("hy", 0.9, []), til=til)
+            self.assertEqual((lang, how, calls), (til, "manba sozlamasi", 0))
+        (lang, _), calls = self.detect(("ru", 0.95, [("ru", 0.95)]), til="aralash")
+        self.assertEqual((lang, calls), ("ru", 1))
 
     def test_fixed_language_from_env(self):
         import os

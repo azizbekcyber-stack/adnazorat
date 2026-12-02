@@ -2,7 +2,16 @@
 // har amal serverda audit logga yoziladi. Manba butunlay o'chirilmaydi: faolsizlantiriladi, tarixi qoladi.
 import { useState, type FormEvent } from 'react'
 import { nisbiyVaqt, qisqaSon } from '../lib/format'
-import { adminOl, adminSaqla, manbaQosh, manbaYangila, PLATFORMA, type KuzatuvManbasi } from '../lib/kuzatuv'
+import {
+  adminOl,
+  adminSaqla,
+  MANBA_TILI,
+  manbaQosh,
+  manbaYangila,
+  PLATFORMA,
+  type KuzatuvManbasi,
+  type ManbaTili,
+} from '../lib/kuzatuv'
 import { PlatformaIkonka } from './Platforma'
 import { Card, INPUT, Tugma } from './ui'
 
@@ -14,6 +23,7 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
   const [platforma, setPlatforma] = useState<Pl>('telegram')
   const [username, setUsername] = useState('')
   const [izoh, setIzoh] = useState('')
+  const [til, setTil] = useState<ManbaTili>('aralash')
   const [band, setBand] = useState<string | null>(null)
   const [xato, setXato] = useState<string | null>(null)
   const [natija, setNatija] = useState<{ matn: string; ogoh?: string | null } | null>(null)
@@ -36,7 +46,7 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
     setXato(null)
     setNatija(null)
     try {
-      const r = await manbaQosh({ platforma, username: username.trim(), izoh: izoh.trim() || undefined })
+      const r = await manbaQosh({ platforma, username: username.trim(), izoh: izoh.trim() || undefined, til })
       const m = r.manba
       const tasdiq =
         m.platforma === 'instagram'
@@ -45,6 +55,7 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
       setNatija({ matn: `Qo'shildi: ${tasdiq}`, ogoh: r.ogohlantirish })
       setUsername('')
       setIzoh('')
+      setTil('aralash')
     } catch (err) {
       setXato(err instanceof Error ? err.message : String(err))
     } finally {
@@ -67,6 +78,24 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
       setBand(null)
     }
   }
+
+  async function tilQoy(m: KuzatuvManbasi, yangi: ManbaTili) {
+    setBand(m.id)
+    setXato(null)
+    try {
+      await manbaYangila(m.id, { til: yangi })
+    } catch (err) {
+      setXato(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBand(null)
+    }
+  }
+
+  const tilTanlovi = Object.entries(MANBA_TILI).map(([k, v]) => (
+    <option key={k} value={k}>
+      {v}
+    </option>
+  ))
 
   return (
     <Card className="space-y-4">
@@ -109,7 +138,7 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
         </form>
       )}
 
-      <form className="grid gap-2 sm:grid-cols-[9rem_1fr_1fr_auto]" onSubmit={qosh}>
+      <form className="grid gap-2 sm:grid-cols-[9rem_1fr_1fr_11rem_auto]" onSubmit={qosh}>
         <select className={INPUT} value={platforma} onChange={(e) => setPlatforma(e.target.value as Pl)} aria-label="Platforma">
           <option value="telegram">Telegram</option>
           <option value="instagram">Instagram</option>
@@ -121,6 +150,15 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
           onChange={(e) => setUsername(e.target.value)}
         />
         <input className={INPUT} placeholder="Izoh (ixtiyoriy)" value={izoh} onChange={(e) => setIzoh(e.target.value)} />
+        <select
+          className={INPUT}
+          value={til}
+          onChange={(e) => setTil(e.target.value as ManbaTili)}
+          aria-label="Videolardagi nutq tili"
+          title="Videolardagi nutq tili: aralash bo'lsa har videoda aniqlanadi"
+        >
+          {tilTanlovi}
+        </select>
         <Tugma type="submit" yuklanmoqda={band === 'qosh'} disabled={!username.trim()}>
           + Manba qo'shish
         </Tugma>
@@ -141,6 +179,7 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
               <tr className="border-b border-slate-200">
                 <th className="py-2 pr-3 font-semibold">Manba</th>
                 <th className="py-2 pr-3 font-semibold">Holat</th>
+                <th className="py-2 pr-3 font-semibold">Nutq tili</th>
                 <th className="py-2 pr-3 font-semibold">Oxirgi tekshiruv</th>
                 <th className="py-2 pr-3 font-semibold">Oxirgi xato</th>
                 <th className="py-2 pr-3 text-right font-semibold">Bildirishnoma</th>
@@ -169,6 +208,17 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
                     >
                       {m.faol ? 'Kuzatilmoqda' : 'Faol emas'}
                     </span>
+                  </td>
+                  <td className="py-2 pr-3">
+                    <select
+                      className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-xs disabled:opacity-50"
+                      value={m.til ?? 'aralash'}
+                      disabled={band === m.id}
+                      onChange={(e) => tilQoy(m, e.target.value as ManbaTili)}
+                      aria-label={`${m.nomi}: nutq tili`}
+                    >
+                      {tilTanlovi}
+                    </select>
                   </td>
                   <td className="py-2 pr-3 whitespace-nowrap text-slate-600">
                     {m.oxirgi_tekshiruv ? nisbiyVaqt(m.oxirgi_tekshiruv) : '—'}

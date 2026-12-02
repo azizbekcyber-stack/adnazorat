@@ -35,8 +35,12 @@ export interface KuzatuvManbasi {
   qoshgan?: string | null
   qoshilgan_vaqt?: string | null
   oxirgi_xato?: string | null
+  til?: ManbaTili // videolardagi nutq tili (ASR): aralash = har videoda aniqlanadi
   bildirishnomalar?: number
 }
+
+export type ManbaTili = 'uz' | 'ru' | 'aralash'
+export const MANBA_TILI: Record<ManbaTili, string> = { aralash: 'Aralash (aniqlanadi)', uz: "O'zbekcha", ru: 'Ruscha' }
 
 export interface Material {
   tur: 'post' | 'story' | 'reels' | 'video' | 'efir' | 'banner'
@@ -48,6 +52,7 @@ export interface Material {
   rasm?: string | null // kreativ yoki kadr: /api/monitoring/alerts/{id}/rasm. Matnli postda null
   rasm_shakli?: RasmShakli
   video_qolda?: boolean // Instagram API video faylini bermadi: caption va muqova tekshirildi, video qo'lda yuklansin
+  yuklash_xatosi?: string // video/muqova yuklanmadi: har urinish sababi bilan (HTTP status, timeout, ...)
 }
 
 export interface Bildirishnoma {
@@ -396,10 +401,10 @@ async function adminSorov(url: string, method: string, body?: unknown): Promise<
   return data as ManbaJavob
 }
 
-export const manbaQosh = (b: { platforma: 'telegram' | 'instagram'; username: string; izoh?: string }) =>
+export const manbaQosh = (b: { platforma: 'telegram' | 'instagram'; username: string; izoh?: string; til?: ManbaTili }) =>
   adminSorov('/api/monitoring/sources', 'POST', { ...b, qoshgan: adminOl().ism || undefined })
 
-export const manbaYangila = (id: string, o: { faol?: boolean; izoh?: string; nom?: string }) =>
+export const manbaYangila = (id: string, o: { faol?: boolean; izoh?: string; nom?: string; til?: ManbaTili }) =>
   adminSorov(`/api/monitoring/sources/${encodeURIComponent(id)}`, 'PATCH', { ...o, qoshgan: adminOl().ism || undefined })
 
 export const manbaOchir = (id: string) => adminSorov(`/api/monitoring/sources/${encodeURIComponent(id)}`, 'DELETE')

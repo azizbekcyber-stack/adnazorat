@@ -4,13 +4,15 @@ Pipeline (one path for a full ad roll and for a long video with an embedded ad):
   1. ffprobe: duration (more than 10 minutes -> VideoError, 422).
   2. ffmpeg (subprocess only, no Python bindings, the binary is not in the repo: LGPL): 16 kHz mono wav and key
      frames (scene > 0.3 or every 5 s, at most 12, long side 1024 px), each with its timestamp.
-  3. Speech -> text: faster-whisper ("small", language auto, uz/ru), segments with timestamps. A prepared
+  3. Speech -> text: the source's language (uz | ru) or, for "aralash" and uploads, Whisper's language id (ru only
+     if >= 0.8, else uz) -> rubaiSTT (uz) or faster-whisper (ru), segments with timestamps. A prepared
      transcript in data/demo/*.transcript.json (matched by sha256 or file name) is used instead of ASR.
   4. Claude, prompt A (LLM_MODE claude / claude_only): frames + timestamped transcript -> advertising segments,
      verbatim claims, ad marker. Checked in code: times inside the video, quotes in the transcript or in a
      frame's OCR text, ad marker. No key / error / invalid answer -> the whole video is one segment.
   5. Law: the rule engine links articles (knowledge/rules.yaml -> data/law JSON). An unmarked segment adds
-     R-IDENT (18-m., "reklama boshqa axborotdan ajratilmagan") if it is in the base, else "modda bazada yo'q".
+     R-IDENT (18-m., "reklama boshqa axborotdan ajratilmagan") if it is in the base, else "modda bazada yo'q";
+     not on the advertiser's own page (advertiser = account owner, or a shop/bank channel type).
   6. Each segment's transcript + on-screen text goes through the existing analysis (rules, our classifier and,
      in mode claude, the existing LLM prompt + citation guard), forced to the LLM for ad segments.
   7. Report: segments on a timeline; every finding has a time, the nearest frame and the citation.
@@ -278,22 +280,28 @@ def transcribe_whisper(audio, language: str | None = None) -> dict:
             "manba": f"whisper-{asr_config()['whisper']}"}
 
 
-def detect_language(audio, cfg: dict) -> tuple[str, str]:
-    """-> (language, how). Whisper's language id on the first 30 s if its model is present, else the default."""
+RU_MIN_PROB = 0.8  # "aralash": Russian only when Whisper is this sure; else Uzbek (rubaiSTT). Measured on 5 IG reels:
+# Whisper took Uzbek speech for hy / tr / ar and once for ru (0.09) -> garbage Russian text from whisper-small
+
+
+def detect_language(audio, cfg: dict, til: str | None = None) -> tuple[str, str]:
+    """-> (language, how). til: the source's setting (uz | ru: no detection; aralash / None: detect).
+    Detection: Whisper's language id on the first 30 s; ru only if its probability >= RU_MIN_PROB, any other result
+    (uz, another language, unsure ru) -> uz, i.e. rubaiSTT. No Whisper model -> the configured default."""
+    if til in ("uz", "ru"):
+        return til, "manba sozlamasi"
     if cfg["til"] in ("uz", "ru"):
         return cfg["til"], "sozlama"
     try:
         lang, prob, probs = get_whisper().detect_language(audio[: 30 * 16000])
-        if lang in ("uz", "ru"):
-            return lang, f"whisper ({prob:.2f})"
-        # Uzbek is often taken for Turkish/Kazakh: compare only uz and ru
-        p = dict(probs or [])
-        best = max(("uz", "ru"), key=lambda x: p.get(x, 0.0))
-        if p.get(best, 0.0) > 0.0 and p.get(best, 0.0) >= 2 * p.get("ru" if best == "uz" else "uz", 0.0):
-            return best, f"whisper: {lang} ({prob:.2f}), uz/ru dan {best} ({p[best]:.2f})"
     except Exception:  # noqa: BLE001 - no Whisper model: the configured default
-        pass
-    return cfg["standart"], "standart sozlama"
+        return cfg["standart"], "standart sozlama"
+    p_ru = float(dict(probs or []).get("ru", prob if lang == "ru" else 0.0))
+    if lang == "ru" and p_ru >= RU_MIN_PROB:
+        return "ru", f"whisper: ru ({p_ru:.2f})"
+    if lang == "uz":
+        return "uz", f"whisper: uz ({prob:.2f})"
+    return "uz", f"whisper: {lang} ({prob:.2f}), ru {p_ru:.2f} < {RU_MIN_PROB} -> uz"
 
 
 def _run_backend(name: str, audio, lang: str) -> dict:
@@ -302,14 +310,15 @@ def _run_backend(name: str, audio, lang: str) -> dict:
     return transcribe_hf(audio, name, lang)
 
 
-def transcribe(wav: Path) -> dict:
-    """Route by language (.env): uz -> AI17_ASR_UZ (rubaiSTT), ru -> AI17_ASR_RU (Whisper). If the chosen model is
-    missing or fails, the other backend is tried; if both fail the error is raised (the pipeline then notes it)."""
+def transcribe(wav: Path, til: str | None = None) -> dict:
+    """Route by language: uz -> AI17_ASR_UZ (rubaiSTT), ru -> AI17_ASR_RU (Whisper). til: the source's setting
+    (uz | ru | aralash, see detect_language). If the chosen model is missing or fails, the other backend is tried;
+    if both fail the error is raised (the pipeline then notes it)."""
     audio = _read_wav(wav)
     cfg = asr_config()
     if audio.size < 1600:
         return {"til": None, "segmentlar": [], "manba": "ovoz juda qisqa"}
-    lang, how = detect_language(audio, cfg)
+    lang, how = detect_language(audio, cfg, til)
     first = cfg.get(lang, "whisper")
     order = [first] + [b for b in (cfg["uz"], cfg["ru"], "whisper") if b != first]
     errors = []
@@ -584,6 +593,56 @@ def finding_times(finding, parts: list[dict], frames: list[dict]) -> tuple[float
     return (round(min(times), 2) if times else None), [per_frame[k] for k in sorted(per_frame)], sorted(kinds)
 
 
+_OWN_SUFFIX = re.compile(r"(?:[._-]?(?:uz|ru|com|official|rasmiy|oficial))+$")
+
+
+def _name_key(text: str | None, strip_suffix: bool = False) -> str:
+    t = (text or "").lower().strip().lstrip("@")
+    if strip_suffix:
+        t = _OWN_SUFFIX.sub("", t)
+    return re.sub(r"[\W_]+", "", t)
+
+
+def advertiser_is_owner(advertiser: str | None, owner: list[str]) -> bool:
+    """"Alif Shop (alifshop.uz)" vs ["alifshop.uz", "Alif Shop"] -> True. A name shorter than 4 letters never
+    matches (too generic); the username's .uz / _official suffix is ignored."""
+    adv = _name_key(advertiser)
+    if len(adv) < 4:
+        return False
+    for name in owner:
+        for key in {_name_key(name, True), _name_key(name)}:
+            if len(key) >= 4 and (key in adv or adv in key):
+                return True
+    return False
+
+
+def own_page_reason(engine, res, seg: dict, owner: list[str]) -> str | None:
+    """Why the hidden-ad rule does not apply to this segment, or None. (1) the channel type is known and the rule
+    is not for it (a shop's or bank's own channel, knowledge/channels.yaml); (2) the advertiser is the account
+    owner (a brand's own Instagram/Telegram page)."""
+    rule = engine.rules_by_id.get(HIDDEN_AD_RULE)
+    if rule is None:
+        return None
+    if rule.channel_types and res.channel_type and res.channel_type not in rule.channel_types:
+        return f"kanal turi \"{res.channel_type}\" (o'z kanali)"
+    if advertiser_is_owner(seg.get("reklama_beruvchi"), owner):
+        return f"reklama beruvchi ({seg.get('reklama_beruvchi')}) akkaunt egasining o'zi"
+    return None
+
+
+def drop_rule(engine, res, rule_id: str) -> bool:
+    """Removes a rule's findings (e.g. an LLM-proposed R-IDENT) and recomputes the level. -> anything removed?"""
+    from .rules import _rank
+
+    kept = [f for f in res.findings if f.rule_id != rule_id]
+    if len(kept) == len(res.findings):
+        return False
+    res.findings = kept
+    res.level = max((f.level for f in kept), key=_rank, default="YASHIL")
+    res.sanction = engine._overall_sanction(kept, res.level)
+    return True
+
+
 def hidden_ad_finding(engine, seg: dict):
     """Unmarked ad segment -> R-IDENT finding (citation from the law JSON) or None if the rule is not in the base."""
     from .guard import check_llm_finding
@@ -631,13 +690,19 @@ class VideoAdsPipeline:
         tmp.replace(p)
 
     def run(self, path: Path, digest: str, cache_dir: Path, frames_dir: Path, *, caption: str = "",
-            name: str | None = None, analyze_kw: dict | None = None, progress: Progress = _noop) -> dict:
+            name: str | None = None, analyze_kw: dict | None = None, progress: Progress = _noop,
+            til: str | None = None, owner: list[str] | None = None) -> dict:
+        """til: speech language of the source (uz | ru | aralash/None). owner: the account's names (username, title);
+        None -> the channel of analyze_kw. An ad of the owner itself on its own page is not a hidden ad."""
         analyze_kw = analyze_kw or {}
+        til = til if til in ("uz", "ru") else None
+        owner = [x for x in (owner if owner is not None else [analyze_kw.get("channel")]) if x]
         cache_dir.mkdir(parents=True, exist_ok=True)
         frames_dir.mkdir(parents=True, exist_ok=True)
         stages: dict[str, float] = {}
         key = hashlib.sha256(json.dumps([PIPELINE_VERSION, self.llm_mode, self.llm_model, caption, name, analyze_kw,
-                                         self.model is not None], sort_keys=True, default=str).encode()).hexdigest()[:16]
+                                         self.model is not None, til, sorted(owner)],
+                                        sort_keys=True, default=str).encode()).hexdigest()[:16]
         final_p = cache_dir / f"natija_{key}.json"
         cached = self._load(final_p)
         if cached is not None:
@@ -664,12 +729,14 @@ class VideoAdsPipeline:
         t = time.perf_counter()
         progress("nutq o'qilmoqda")
         notes: list[str] = []
-        transcript = demo_transcript(digest, name) or self._load(cache_dir / "transkript.json")
+        # per language setting; the older transkript.json (detection before RU_MIN_PROB) is not reused
+        t_path = cache_dir / f"transkript_{til or 'aralash'}.json"
+        transcript = demo_transcript(digest, name) or self._load(t_path)
         if transcript is None:
             if info.get("audio"):
                 try:
                     wav = extract_audio(path, cache_dir / "audio.wav")
-                    transcript = self.asr(wav)
+                    transcript = self.asr(wav, til=til) if til else self.asr(wav)
                 except VideoError as e:
                     transcript, _ = {"til": None, "segmentlar": [], "manba": None}, notes.append(str(e))
                 except Exception as e:  # noqa: BLE001 - no model (offline / proxy): speech is skipped, frames stay
@@ -678,7 +745,7 @@ class VideoAdsPipeline:
             else:
                 transcript = {"til": None, "segmentlar": [], "manba": "ovoz yo'q"}
             if transcript.get("manba") and not transcript.get("xato"):
-                self._dump(cache_dir / "transkript.json", transcript)
+                self._dump(t_path, transcript)
         stages["nutq_ms"] = (time.perf_counter() - t) * 1000
 
         t = time.perf_counter()
@@ -694,7 +761,8 @@ class VideoAdsPipeline:
 
         t = time.perf_counter()
         progress("tahlil")
-        result = self._analyze(info, frames, transcript, lines, segments, seg_source, caption, analyze_kw, notes)
+        result = self._analyze(info, frames, transcript, lines, segments, seg_source, caption, analyze_kw, notes,
+                               owner)
         stages["tahlil_ms"] = (time.perf_counter() - t) * 1000
         stages["jami_ms"] = (time.perf_counter() - t0) * 1000
 
@@ -782,7 +850,8 @@ class VideoAdsPipeline:
                                                                   "reklama_yoq") else None
         return segs, vt, stats, source_name
 
-    def _analyze(self, info, frames, transcript, lines, segments, seg_source, caption, analyze_kw, notes) -> dict:
+    def _analyze(self, info, frames, transcript, lines, segments, seg_source, caption, analyze_kw, notes,
+                 owner: list[str] | None = None) -> dict:
         from .rules import _rank
 
         engine = self.engine
@@ -802,7 +871,12 @@ class VideoAdsPipeline:
                 seg["boshlanish_s"], seg["tugash_s"], transcript=transcript, lines=lines, frames=frames,
                 caption=caption if qi == 0 else "", engine=engine, model=self.model, resolver=self.resolver,
                 analyze_kw=kw, force_llm=seg_source in ("claude", "ollama", "deepseek") and not no_ads)
-            if seg_source in ("claude", "ollama", "deepseek") and not no_ads and seg["reklama_belgisi"]["bor"] is False:
+            own = own_page_reason(engine, res, seg, owner or [])
+            if own:  # the owner's own page: every post is visibly its ad (knowledge/rules.yaml R-IDENT)
+                if drop_rule(engine, res, HIDDEN_AD_RULE) or seg["reklama_belgisi"]["bor"] is False:
+                    notes.append(f"{mmss(seg['boshlanish_s'])} qism: {own}, yashirin reklama ({HIDDEN_AD_RULE}, "
+                                 "18-m.) qo'llanmadi.")
+            elif seg_source in ("claude", "ollama", "deepseek") and not no_ads and seg["reklama_belgisi"]["bor"] is False:
                 hf = hidden_ad_finding(engine, seg)
                 if hf is None:
                     notes.append(f"{mmss(seg['boshlanish_s'])} qism belgisiz, lekin yashirin reklama moddasi "
