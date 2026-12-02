@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { DarajaBelgi } from '../components/DarajaBelgi'
-import { BoshHolat, Card, INPUT, SahifaSarlavha, Tugma, XatoBlok, Yuklanmoqda } from '../components/ui'
+import { BoshHolat, Card, INPUT, Tugma, XatoBlok, Yuklanmoqda } from '../components/ui'
 import { metaOl, tarixOl, type TarixFiltr } from '../lib/api'
 import { KIRISH_TURI, QAROR_HOLATI, vaqt } from '../lib/format'
 import type { Meta } from '../lib/mock'
@@ -21,7 +21,6 @@ export function Tarix() {
   const [f, setF] = useState<TarixFiltr>({})
   const [qatorlar, setQatorlar] = useState<TarixQator[] | null>(null)
   const [jami, setJami] = useState<number | null>(null)
-  const [manba, setManba] = useState<'server' | 'brauzer'>('server')
   const [xato, setXato] = useState<string | null>(null)
   const [yana, setYana] = useState(false)
   const [meta, setMeta] = useState<Meta | null>(null)
@@ -37,7 +36,6 @@ export function Tarix() {
         if (bekor) return
         setQatorlar(r.qatorlar)
         setJami(r.jami)
-        setManba(r.manba)
         setXato(null)
       })
       .catch((e) => !bekor && setXato(e instanceof Error ? e.message : String(e)))
@@ -70,19 +68,6 @@ export function Tarix() {
 
   return (
     <div className="space-y-5">
-      <SahifaSarlavha
-        title="Tahlillar tarixi"
-        tavsif={
-          manba === 'brauzer'
-            ? 'Shu brauzerda qilingan tekshiruvlar.'
-            : 'Barcha tekshiruvlar, eng yangisi birinchi.'
-        }
-      >
-        <Link to="/" className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover">
-          + Yangi tekshiruv
-        </Link>
-      </SahifaSarlavha>
-
       {/* Filtrlar */}
       <Card className="p-4! sm:p-4!">
         <div className="flex flex-wrap items-end gap-3">
@@ -131,6 +116,9 @@ export function Tarix() {
               Tozalash
             </Tugma>
           )}
+          <Link to="/" className="ml-auto rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover">
+            + Yangi tekshiruv
+          </Link>
         </div>
       </Card>
 

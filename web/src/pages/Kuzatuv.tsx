@@ -5,7 +5,7 @@ import { DarajaIkonka } from '../components/DarajaBelgi'
 import { Kreativ } from '../components/Kreativ'
 import { ManbalarBoshqaruvi } from '../components/ManbalarBoshqaruvi'
 import { PlatformaIkonka } from '../components/Platforma'
-import { BoshHolat, Card, Eslatma, INPUT, SahifaSarlavha, Tugma, XatoBlok, Yuklanmoqda } from '../components/ui'
+import { BoshHolat, Card, INPUT, Tugma, XatoBlok, Yuklanmoqda } from '../components/ui'
 import { metaOl } from '../lib/api'
 import { DARAJA_KLASS } from '../lib/daraja'
 import { davomiylik, nisbiyVaqt, qisqaSon, son } from '../lib/format'
@@ -71,35 +71,9 @@ export function Kuzatuv() {
   }
 
   const oqilmagan = qatorlar?.filter((q) => !q.oqilgan).length ?? 0
-  const faolManba = manbalar?.filter((m) => m.faol).length
-  const oxirgi = manbalar?.map((m) => m.oxirgi_tekshiruv).sort().at(-1)
 
   return (
     <div className="space-y-5">
-      <SahifaSarlavha
-        title="Kuzatuv"
-        tavsif="Tizim manbalarni o'zi kuzatadi. Qoidabuzarlik topilsa, shu yerga bildirishnoma keladi."
-      >
-        {faolManba !== undefined && (
-          <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-600">
-            <span className="relative flex size-2.5">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-yashil opacity-60" />
-              <span className="relative inline-flex size-2.5 rounded-full bg-yashil" />
-            </span>
-            {faolManba} ta manba kuzatilmoqda
-            {oxirgi && <span className="hidden text-slate-400 sm:inline">· oxirgi tekshiruv {nisbiyVaqt(oxirgi)}</span>}
-          </div>
-        )}
-      </SahifaSarlavha>
-
-      {namuna && (
-        <Eslatma>
-          <span className="font-semibold">Namuna ma'lumot.</span> Kuzatuv serveri hali ulanmagan: manbalar va
-          bildirishnomalar namunaviy, lekin har bir reklama matni haqiqiy tahlil dvigatelidan o'tgan (moddalar va
-          iqtiboslar haqiqiy).
-        </Eslatma>
-      )}
-
       {/* Bo'limlar */}
       <div className="flex gap-1 border-b border-slate-200">
         <TabTugma faol={tab === 'bildirishnomalar'} onClick={() => setSp({}, { replace: true })}>
