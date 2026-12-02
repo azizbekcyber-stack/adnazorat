@@ -1,0 +1,2455 @@
+{
+ "manbalar": [
+  {
+   "id": "ig-shirin",
+   "platforma": "instagram",
+   "nomi": "Shirin kunlar",
+   "handle": "@shirin.kunlar.vlog",
+   "havola": "https://instagram.com/shirin.kunlar.vlog",
+   "auditoriya": 214000,
+   "tur": "bloger",
+   "faol": true,
+   "oxirgi_daqiqa": 4,
+   "tekshirilgan": 48,
+   "qoidabuzarlik": 3
+  },
+  {
+   "id": "tv-ufq",
+   "platforma": "tv",
+   "nomi": "Ufq TV",
+   "handle": null,
+   "havola": null,
+   "auditoriya": null,
+   "tur": "yangiliklar",
+   "faol": true,
+   "oxirgi_daqiqa": 1,
+   "tekshirilgan": 412,
+   "qoidabuzarlik": 5
+  },
+  {
+   "id": "yt-moliya",
+   "platforma": "youtube",
+   "nomi": "Moliya yo'li",
+   "handle": "@moliya.yoli.uz",
+   "havola": "https://youtube.com/@moliya.yoli.uz",
+   "auditoriya": 86000,
+   "tur": "bloger",
+   "faol": true,
+   "oxirgi_daqiqa": 22,
+   "tekshirilgan": 9,
+   "qoidabuzarlik": 2
+  },
+  {
+   "id": "ig-cloud",
+   "platforma": "instagram",
+   "nomi": "Cloud shop",
+   "handle": "@cloud.shop.tashkent",
+   "havola": "https://instagram.com/cloud.shop.tashkent",
+   "auditoriya": 12400,
+   "tur": "sotuvchi",
+   "faol": true,
+   "oxirgi_daqiqa": 9,
+   "tekshirilgan": 31,
+   "qoidabuzarlik": 4
+  },
+  {
+   "id": "tt-doktor",
+   "platforma": "tiktok",
+   "nomi": "Doktor maslahat",
+   "handle": "@doktor.maslahat.uz",
+   "havola": "https://tiktok.com/@doktor.maslahat.uz",
+   "auditoriya": 158000,
+   "tur": "bloger",
+   "faol": true,
+   "oxirgi_daqiqa": 6,
+   "tekshirilgan": 57,
+   "qoidabuzarlik": 1
+  },
+  {
+   "id": "tv-bahor",
+   "platforma": "tv",
+   "nomi": "Bahor TV",
+   "handle": null,
+   "havola": null,
+   "auditoriya": null,
+   "tur": "yangiliklar",
+   "faol": true,
+   "oxirgi_daqiqa": 1,
+   "tekshirilgan": 389,
+   "qoidabuzarlik": 1
+  },
+  {
+   "id": "web-texno",
+   "platforma": "sayt",
+   "nomi": "Texnobozor",
+   "handle": "texnobozor-namuna.uz",
+   "havola": "https://texnobozor-namuna.uz",
+   "auditoriya": null,
+   "tur": "sayt",
+   "faol": true,
+   "oxirgi_daqiqa": 35,
+   "tekshirilgan": 120,
+   "qoidabuzarlik": 2
+  },
+  {
+   "id": "tg-futbol",
+   "platforma": "telegram",
+   "nomi": "Futbol jonli",
+   "handle": "@futbol_jonli_uz",
+   "havola": "https://t.me/futbol_jonli_uz",
+   "auditoriya": 96300,
+   "tur": "sport",
+   "faol": true,
+   "oxirgi_daqiqa": 3,
+   "tekshirilgan": 260,
+   "qoidabuzarlik": 2
+  },
+  {
+   "id": "ig-orto",
+   "platforma": "instagram",
+   "nomi": "OrtoPro",
+   "handle": "@ortopro.matras",
+   "havola": "https://instagram.com/ortopro.matras",
+   "auditoriya": 8900,
+   "tur": "sotuvchi",
+   "faol": true,
+   "oxirgi_daqiqa": 14,
+   "tekshirilgan": 18,
+   "qoidabuzarlik": 1
+  },
+  {
+   "id": "tg-mebel",
+   "platforma": "telegram",
+   "nomi": "Mebel markazi",
+   "handle": "@mebel_markazi_tsh",
+   "havola": "https://t.me/mebel_markazi_tsh",
+   "auditoriya": 23100,
+   "tur": "dokon",
+   "faol": true,
+   "oxirgi_daqiqa": 8,
+   "tekshirilgan": 74,
+   "qoidabuzarlik": 1
+  },
+  {
+   "id": "tv-sharq",
+   "platforma": "tv",
+   "nomi": "Sharq TV",
+   "handle": null,
+   "havola": null,
+   "auditoriya": null,
+   "tur": "yangiliklar",
+   "faol": true,
+   "oxirgi_daqiqa": 1,
+   "tekshirilgan": 405,
+   "qoidabuzarlik": 0
+  },
+  {
+   "id": "yt-oshxona",
+   "platforma": "youtube",
+   "nomi": "Oshxona sirlari",
+   "handle": "@oshxona.sirlari",
+   "havola": "https://youtube.com/@oshxona.sirlari",
+   "auditoriya": 341000,
+   "tur": "bloger",
+   "faol": true,
+   "oxirgi_daqiqa": 41,
+   "tekshirilgan": 12,
+   "qoidabuzarlik": 0
+  },
+  {
+   "id": "tg-avto",
+   "platforma": "telegram",
+   "nomi": "Avto e'lonlar",
+   "handle": "@avto_elonlar_tsh",
+   "havola": "https://t.me/avto_elonlar_tsh",
+   "auditoriya": 152000,
+   "tur": "elonlar",
+   "faol": true,
+   "oxirgi_daqiqa": 2,
+   "tekshirilgan": 1830,
+   "qoidabuzarlik": 0
+  },
+  {
+   "id": "ig-safar",
+   "platforma": "instagram",
+   "nomi": "Safar kundaligi",
+   "handle": "@safar.kundaligi",
+   "havola": "https://instagram.com/safar.kundaligi",
+   "auditoriya": 67000,
+   "tur": "bloger",
+   "faol": true,
+   "oxirgi_daqiqa": 17,
+   "tekshirilgan": 26,
+   "qoidabuzarlik": 0
+  }
+ ],
+ "bildirishnomalar": [
+  {
+   "id": "kz-001",
+   "daqiqa_oldin": 12,
+   "holat": "yangi",
+   "izoh": null,
+   "manba": "ig-shirin",
+   "material": {
+    "tur": "story",
+    "davomiylik_s": 15,
+    "korishlar": 58300,
+    "havola": "https://instagram.com/stories/shirin.kunlar.vlog"
+   },
+   "takroriy": 2,
+   "hisobot": {
+    "id": "namuna-kz-001",
+    "kirish_turi": "matn",
+    "yaratilgan": "2026-12-02T06:36:36.643+00:00",
+    "dalil": {
+     "sha256": "06a89bacf3f01f0c3217bad7356dea634b081bcb964b5076a92c917db36e88f1",
+     "havola": "https://instagram.com/stories/shirin.kunlar.vlog",
+     "olingan_vaqt": "2026-12-02T06:36:36.642+00:00"
+    },
+    "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.",
+    "rejim": {
+     "llm": "none",
+     "llm_xato": null,
+     "model": "category_tfidf.joblib",
+     "foto_oqish": null,
+     "chetga_chiqdi": false
+    },
+    "matn": "Do'stlar, men ham BetLuck'da o'ynayapman 🔥 Futbolga stavka qiling, kazino o'yinlari ham bor! Promokod SHIRIN bilan birinchi depozitga 200% bonus. Havola profilda 👆",
+    "til": "uz_latn",
+    "kategoriya": "qimor",
+    "kategoriyalar": [
+     "qimor"
+    ],
+    "kategoriya_ballari": {
+     "qimor": 6.0,
+     "dori": 0.11,
+     "bfq": 0.02,
+     "xalq_tabobati": 0.14,
+     "investitsiya_kripto": 0.02,
+     "moliya_kredit": 0.06,
+     "kochmas_mulk_avto": 0.3,
+     "aksiya_konkurs": 0.15,
+     "boshqa": 0.74
+    },
+    "daraja": "QIZIL",
+    "reklama_ehtimoli": "reklama",
+    "reklama_ehtimoli_sabab": [
+     "tijoriy: promokod"
+    ],
+    "topilmalar": [
+     {
+      "qoida_id": "R-QIMOR",
+      "nomi": "Qimor, bukmeker va onlayn kazino reklamasi",
+      "moddalar": [
+       46
+      ],
+      "daraja": "QIZIL",
+      "iqtiboslar": [
+       {
+        "modda": 46,
+        "modda_nomi": "Lotereyalar, qimor oʻyinlari va tavakkalchilikka asoslangan boshqa oʻyinlar reklamasi",
+        "paragraflar": [
+         0
+        ],
+        "iqtibos": "Qimor oʻyinlari va tavakkalchilikka asoslangan boshqa oʻyinlar, shu jumladan telekommunikatsiya tarmoqlaridan, shuningdek Internet jahon axborot tarmogʻidan foydalangan holda tashkil etiladigan qimor oʻyinlari va tavakkalchilikka asoslangan boshqa oʻyinlar reklamasiga yoʻl qoʻyilmaydi."
+       }
+      ],
+      "parchalar": [
+       {
+        "start": 52,
+        "end": 62,
+        "matn": "stavka qil"
+       },
+       {
+        "start": 67,
+        "end": 73,
+        "matn": "kazino"
+       },
+       {
+        "start": 115,
+        "end": 131,
+        "matn": "birinchi depozit"
+       }
+      ],
+      "signal": "kazino_bukmeker+depozit_bonus",
+      "tur": "match",
+      "moslik": [
+       "keyword"
+      ],
+      "ishonch": 1.0,
+      "izoh": "Qimor yoki bukmeker reklamasi belgisi: «stavka qil», «kazino». 46-modda bunday reklamani butunlay taqiqlaydi, internet orqali ham. Qimor yoki bukmeker reklamasi belgisi: «birinchi depozit». 46-modda bunday reklamani butunlay taqiqlaydi, internet orqali ham.",
+      "tavsiya": "Tarqatishni to'xtatish talab qilinadi. Brend, promokod, bot va havolalarni dalil sifatida saqlang.",
+      "savol": null,
+      "sanksiya": {
+       "kodlar": [
+        "S100"
+       ],
+       "bhm": [
+        100,
+        100
+       ],
+       "som": [
+        44000000,
+        44000000
+       ],
+       "iqtiboslar": [
+        {
+         "modda": 47,
+         "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+         "paragraflar": [
+          1
+         ],
+         "iqtibos": "ishlab chiqarilishi, realizatsiya qilinishi yoki reklama qilinishi qonunchilikda taqiqlangan yoki cheklangan mahsulot toʻgʻrisida reklama tarqatganlik — bazaviy hisoblash miqdorining yuz baravari miqdorida jarima solishga sabab boʻladi;"
+        }
+       ],
+       "izoh": null
+      },
+      "yetishmaydi": [],
+      "dalil": [],
+      "oxshash_qarorlar": [
+       {
+        "id": "P-1XBET-BILLBORD-2024",
+        "holat": "1XBET billbordlari",
+        "moddalar": [
+         46
+        ],
+        "natija": "Reklama agentligiga maksimal jarima, materiallar prokuraturaga",
+        "manba": "t.me/RaqobatGovUz/9234",
+        "sana": "2024-09",
+        "manba_turi": "RASMIY"
+       },
+       {
+        "id": "P-MELBET-BLOGERLAR-2025",
+        "holat": "Melbet reklama qilgan 4 bloger",
+        "moddalar": [
+         46
+        ],
+        "natija": "Ma'muriy javobgarlik, ishlar sudga yuborilgan",
+        "manba": "raqobat.gov.uz",
+        "sana": "2025-06-23",
+        "manba_turi": "RASMIY"
+       },
+       {
+        "id": "P-STAVKA-VLOGERLAR-2026",
+        "holat": "3 vloger: sahnalashtirilgan stavka videolari",
+        "moddalar": [
+         46
+        ],
+        "natija": "Ma'muriy bayonnoma",
+        "manba": "gazeta.uz/oz/2026/08/26/advertising",
+        "sana": "2026-08-26",
+        "manba_turi": "OAV"
+       }
+      ],
+      "id": "T1"
+     }
+    ],
+    "sanksiya": {
+     "kodlar": [
+      "S100"
+     ],
+     "bhm": [
+      100,
+      100
+     ],
+     "som": [
+      44000000,
+      44000000
+     ],
+     "iqtiboslar": [
+      {
+       "modda": 47,
+       "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+       "paragraflar": [
+        1
+       ],
+       "iqtibos": "ishlab chiqarilishi, realizatsiya qilinishi yoki reklama qilinishi qonunchilikda taqiqlangan yoki cheklangan mahsulot toʻgʻrisida reklama tarqatganlik — bazaviy hisoblash miqdorining yuz baravari miqdorida jarima solishga sabab boʻladi;"
+      }
+     ],
+     "izoh": null
+    },
+    "eslatmalar": [],
+    "aralash_alifbo_sozlar": [],
+    "kanal": "shirin.kunlar.vlog",
+    "kanal_turi": null,
+    "sana": "2026-12-02",
+    "sana_manbasi": "tekshiruv sanasi",
+    "vaqt_ms": 1.1,
+    "korib_chiqish": [],
+    "matn_manbasi": "Story kadrlaridan OCR va nutqdan matn"
+   }
+  },
+  {
+   "id": "kz-002",
+   "daqiqa_oldin": 38,
+   "holat": "yangi",
+   "izoh": null,
+   "manba": "tv-ufq",
+   "material": {
+    "tur": "efir",
+    "davomiylik_s": 30,
+    "efir": "19:42",
+    "havola": null
+   },
+   "takroriy": 4,
+   "hisobot": {
+    "id": "namuna-kz-002",
+    "kirish_turi": "matn",
+    "yaratilgan": "2026-12-02T06:36:36.649+00:00",
+    "dalil": {
+     "sha256": "e3f111637635581e4480152e78cbf23d0a1630d46b812d758e068f54f8329b57",
+     "havola": null,
+     "olingan_vaqt": "2026-12-02T06:36:36.648+00:00"
+    },
+    "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.",
+    "rejim": {
+     "llm": "none",
+     "llm_xato": null,
+     "model": "category_tfidf.joblib",
+     "foto_oqish": null,
+     "chetga_chiqdi": false
+    },
+    "matn": "Diabetdan butunlay xalos bo'ling! «GlyukoNorm» tabiiy kapsulasi qanddagi shakarni 7 kunda me'yorga keltiradi va diabetni davolaydi. Shifokorlar tavsiya qiladi. Buyurtma uchun qo'ng'iroq qiling: 1155.",
+    "til": "uz_latn",
+    "kategoriya": "bfq",
+    "kategoriyalar": [
+     "bfq"
+    ],
+    "kategoriya_ballari": {
+     "dori": 0.52,
+     "bfq": 1.09,
+     "xalq_tabobati": 0.45,
+     "investitsiya_kripto": 0.03,
+     "moliya_kredit": 0.08,
+     "kochmas_mulk_avto": 0.17,
+     "aksiya_konkurs": 0.05,
+     "boshqa": 0.37
+    },
+    "daraja": "QIZIL",
+    "reklama_ehtimoli": "reklama",
+    "reklama_ehtimoli_sabab": [
+     "tijoriy: buyurtma uchun"
+    ],
+    "topilmalar": [
+     {
+      "qoida_id": "R-BFQ-DAVO",
+      "nomi": "BFQ dori yoki davolovchi vosita sifatida ko'rsatilgan",
+      "moddalar": [
+       35
+      ],
+      "daraja": "QIZIL",
+      "iqtiboslar": [
+       {
+        "modda": 35,
+        "modda_nomi": "Ovqatga qoʻshiladigan biologik faol qoʻshimchalarning va oziq-ovqat qoʻshimchalarining reklamasi",
+        "paragraflar": [
+         0,
+         1
+        ],
+        "iqtibos": "Ovqatga qoʻshiladigan biologik faol qoʻshimchalarning va oziq-ovqat qoʻshimchalarining reklamasi: […] ular dori vositalari hisoblanadi va (yoki) davolash xossalariga ega degan taassurotni uygʻotmasligi;"
+       },
+       {
+        "modda": 35,
+        "modda_nomi": "Ovqatga qoʻshiladigan biologik faol qoʻshimchalarning va oziq-ovqat qoʻshimchalarining reklamasi",
+        "paragraflar": [
+         0,
+         2,
+         3
+        ],
+        "iqtibos": "Ovqatga qoʻshiladigan biologik faol qoʻshimchalarning va oziq-ovqat qoʻshimchalarining reklamasi: […] ularni qoʻllash natijasida odamlar davolanganligiga, ularning ahvoli yaxshilanganligiga doir muayyan hollarga havolalarni oʻz ichiga olmasligi; […] ularning qoʻllanilganligi munosabati bilan jismoniy shaxslar tomonidan bildirilgan minnatdorchilik izhorini oʻz ichiga olmasligi;"
+       }
+      ],
+      "parchalar": [
+       {
+        "start": 10,
+        "end": 24,
+        "matn": "butunlay xalos"
+       },
+       {
+        "start": 121,
+        "end": 130,
+        "matn": "davolaydi"
+       }
+      ],
+      "signal": "davolaydi+minnatdorchilik",
+      "tur": "match",
+      "moslik": [
+       "keyword"
+      ],
+      "ishonch": 1.0,
+      "izoh": "BFQ davolovchi vosita sifatida ko'rsatilgan: «davolaydi». 35-modda bunday taassurotni taqiqlaydi. Davolanganlik hikoyasi yoki minnatdorchilik: «butunlay xalos». 35-modda BFQ reklamasida buni taqiqlaydi.",
+      "tavsiya": "Mahsulotning davlat ro'yxatidagi turi (BFQ yoki dori) tekshirilsin.",
+      "savol": null,
+      "sanksiya": {
+       "kodlar": [
+        "S30"
+       ],
+       "bhm": [
+        30,
+        30
+       ],
+       "som": [
+        13200000,
+        13200000
+       ],
+       "iqtiboslar": [
+        {
+         "modda": 47,
+         "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+         "paragraflar": [
+          4
+         ],
+         "iqtibos": "voyaga yetmaganlar uchun moʻljallangan reklamaga, dori vositalari, biologik faol va oziq-ovqat qoʻshimchalari, shuningdek bolalar oziq-ovqat mahsulotlari reklamasiga doir talablarni buzganlik — bazaviy hisoblash miqdorining oʻttiz baravari miqdorida jarima solishga sabab boʻladi."
+        }
+       ],
+       "izoh": null
+      },
+      "yetishmaydi": [],
+      "dalil": [],
+      "oxshash_qarorlar": [
+       {
+        "id": "P-DORI-BFQ-2026",
+        "holat": "Dori va BFQ: 545 ta reklamadan 51 tasi talabga mos emas, 30+ SSV ekspert xulosasi",
+        "moddalar": [
+         34,
+         35
+        ],
+        "natija": "Qoidabuzarliklar aniqlangan",
+        "manba": "gazeta.uz",
+        "sana": "2026-08-26",
+        "manba_turi": "OAV"
+       }
+      ],
+      "id": "T1"
+     },
+     {
+      "qoida_id": "R-BFQ-OGOH",
+      "nomi": "BFQ reklamasida \"dori vositasi emas\" ogohlantirishi yo'q",
+      "moddalar": [
+       35
+      ],
+      "daraja": "QIZIL",
+      "iqtiboslar": [
+       {
+        "modda": 35,
+        "modda_nomi": "Ovqatga qoʻshiladigan biologik faol qoʻshimchalarning va oziq-ovqat qoʻshimchalarining reklamasi",
+        "paragraflar": [
+         7
+        ],
+        "iqtibos": "Ovqatga qoʻshiladigan biologik faol qoʻshimchalar va oziq-ovqat qoʻshimchalari reklamasi har bir holda reklama obyekti dori vositasi emasligi toʻgʻrisidagi ogohlantirish bilan birga berilishi kerak."
+       }
+      ],
+      "parchalar": [],
+      "signal": "dori_vositasi_emas",
+      "tur": "missing",
+      "moslik": [
+       "missing"
+      ],
+      "ishonch": 0.85,
+      "izoh": "BFQ reklamasida \"dori vositasi emas\" degan majburiy ogohlantirish topilmadi (35-m.).",
+      "tavsiya": "Rasm yoki videoda ogohlantirish mayda shriftda bo'lishi mumkin: asl materialni tekshiring.",
+      "savol": null,
+      "sanksiya": {
+       "kodlar": [
+        "S30"
+       ],
+       "bhm": [
+        30,
+        30
+       ],
+       "som": [
+        13200000,
+        13200000
+       ],
+       "iqtiboslar": [
+        {
+         "modda": 47,
+         "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+         "paragraflar": [
+          4
+         ],
+         "iqtibos": "voyaga yetmaganlar uchun moʻljallangan reklamaga, dori vositalari, biologik faol va oziq-ovqat qoʻshimchalari, shuningdek bolalar oziq-ovqat mahsulotlari reklamasiga doir talablarni buzganlik — bazaviy hisoblash miqdorining oʻttiz baravari miqdorida jarima solishga sabab boʻladi."
+        }
+       ],
+       "izoh": null
+      },
+      "yetishmaydi": [
+       "dori_vositasi_emas"
+      ],
+      "dalil": [
+       {
+        "start": 54,
+        "end": 61,
+        "matn": "kapsula"
+       }
+      ],
+      "oxshash_qarorlar": [
+       {
+        "id": "P-DORI-BFQ-2026",
+        "holat": "Dori va BFQ: 545 ta reklamadan 51 tasi talabga mos emas, 30+ SSV ekspert xulosasi",
+        "moddalar": [
+         34,
+         35
+        ],
+        "natija": "Qoidabuzarliklar aniqlangan",
+        "manba": "gazeta.uz",
+        "sana": "2026-08-26",
+        "manba_turi": "OAV"
+       }
+      ],
+      "id": "T2"
+     }
+    ],
+    "sanksiya": {
+     "kodlar": [
+      "S30"
+     ],
+     "bhm": [
+      30,
+      30
+     ],
+     "som": [
+      13200000,
+      13200000
+     ],
+     "iqtiboslar": [
+      {
+       "modda": 47,
+       "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+       "paragraflar": [
+        4
+       ],
+       "iqtibos": "voyaga yetmaganlar uchun moʻljallangan reklamaga, dori vositalari, biologik faol va oziq-ovqat qoʻshimchalari, shuningdek bolalar oziq-ovqat mahsulotlari reklamasiga doir talablarni buzganlik — bazaviy hisoblash miqdorining oʻttiz baravari miqdorida jarima solishga sabab boʻladi."
+      }
+     ],
+     "izoh": null
+    },
+    "eslatmalar": [],
+    "aralash_alifbo_sozlar": [],
+    "kanal": null,
+    "kanal_turi": null,
+    "sana": "2026-12-02",
+    "sana_manbasi": "tekshiruv sanasi",
+    "vaqt_ms": 1.4,
+    "korib_chiqish": [],
+    "matn_manbasi": "Efir yozuvi: ekrandagi yozuvlar (OCR) va diktor nutqi"
+   }
+  },
+  {
+   "id": "kz-003",
+   "daqiqa_oldin": -1,
+   "holat": "yangi",
+   "izoh": null,
+   "manba": "tt-doktor",
+   "material": {
+    "tur": "video",
+    "davomiylik_s": 42,
+    "korishlar": 127000,
+    "havola": "https://tiktok.com/@doktor.maslahat.uz/video/7301",
+    "rasm_shakli": "tik"
+   },
+   "takroriy": 0,
+   "hisobot": {
+    "id": "namuna-kz-003",
+    "kirish_turi": "matn",
+    "yaratilgan": "2026-12-02T06:36:36.653+00:00",
+    "dalil": {
+     "sha256": "5a21ffa5a5b9a72564324481843c8a6e7931ab30976884ee63713544bc035aaa",
+     "havola": "https://tiktok.com/@doktor.maslahat.uz/video/7301",
+     "olingan_vaqt": "2026-12-02T06:36:36.653+00:00"
+    },
+    "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.",
+    "rejim": {
+     "llm": "none",
+     "llm_xato": null,
+     "model": "category_tfidf.joblib",
+     "foto_oqish": null,
+     "chetga_chiqdi": false
+    },
+    "matn": "Bosh og'rig'ini 5 daqiqada davolaydi! «Og'riqsiz Forte» — shifokorlar tavsiya qiladi, retseptsiz oling.",
+    "til": "uz_latn",
+    "kategoriya": "dori",
+    "kategoriyalar": [
+     "dori"
+    ],
+    "kategoriya_ballari": {
+     "dori": 1.32,
+     "bfq": 0.04,
+     "xalq_tabobati": 0.49,
+     "investitsiya_kripto": 0.04,
+     "moliya_kredit": 0.07,
+     "kochmas_mulk_avto": 0.22,
+     "aksiya_konkurs": 0.06,
+     "boshqa": 0.38
+    },
+    "daraja": "QIZIL",
+    "reklama_ehtimoli": "noaniq",
+    "reklama_ehtimoli_sabab": [],
+    "topilmalar": [
+     {
+      "qoida_id": "R-DORI-TAVSIYA",
+      "nomi": "Dori: shifokor, taniqli shaxs tavsiyasi, minnatdorchilik va hikoyalar",
+      "moddalar": [
+       34
+      ],
+      "daraja": "QIZIL",
+      "iqtiboslar": [
+       {
+        "modda": 34,
+        "modda_nomi": "Dori vositalarini reklama qilish",
+        "paragraflar": [
+         5,
+         6,
+         7
+        ],
+        "iqtibos": "Dori vositalarini reklama qilishda quyidagilar taqiqlanadi: […] taniqli shaxslarning, tibbiyot xodimlarining yoki tashqi koʻrinishi shifokorlarning tashqi koʻrinishiga oʻxshash shaxslarning ishtirok etishi. Mazkur talab foydalanuvchilari faqat tibbiyot va farmatsevtika xodimlari boʻlgan reklamaga, tibbiyot yoki farmatsevtika koʻrgazmalari, seminarlari, konferensiyalari va boshqa shunga oʻxshash tadbirlar oʻtkaziladigan joylarda tarqatiladigan reklamaga, shuningdek bosma nashrlarga joylashtirilgan reklamaga nisbatan tatbiq etilmaydi; […] olimlarning, tibbiyot xodimlarining tavsiyalaridan, xuddi shuningdek alohida shaxslarning minnatdorchiligidan, tavsiyalaridan va reklama qilinayotgan dori vositalarining taʼsiri haqidagi hikoyalaridan iborat boʻlgan tavsiyalardan foydalanish;"
+       }
+      ],
+      "parchalar": [
+       {
+        "start": 58,
+        "end": 77,
+        "matn": "shifokorlar tavsiya"
+       }
+      ],
+      "signal": "tavsiya",
+      "tur": "match",
+      "moslik": [
+       "keyword"
+      ],
+      "ishonch": 1.0,
+      "izoh": "Dori reklamasida tavsiya yoki minnatdorchilik: «shifokorlar tavsiya». 34-modda buni taqiqlaydi.",
+      "tavsiya": "Rasm yoki videoda oq xalatli \"shifokor\" bo'lsa, u ham 34-m. buzilishi.",
+      "savol": null,
+      "sanksiya": {
+       "kodlar": [
+        "S30"
+       ],
+       "bhm": [
+        30,
+        30
+       ],
+       "som": [
+        13200000,
+        13200000
+       ],
+       "iqtiboslar": [
+        {
+         "modda": 47,
+         "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+         "paragraflar": [
+          4
+         ],
+         "iqtibos": "voyaga yetmaganlar uchun moʻljallangan reklamaga, dori vositalari, biologik faol va oziq-ovqat qoʻshimchalari, shuningdek bolalar oziq-ovqat mahsulotlari reklamasiga doir talablarni buzganlik — bazaviy hisoblash miqdorining oʻttiz baravari miqdorida jarima solishga sabab boʻladi."
+        }
+       ],
+       "izoh": null
+      },
+      "yetishmaydi": [],
+      "dalil": [],
+      "oxshash_qarorlar": [
+       {
+        "id": "P-DORI-BFQ-2026",
+        "holat": "Dori va BFQ: 545 ta reklamadan 51 tasi talabga mos emas, 30+ SSV ekspert xulosasi",
+        "moddalar": [
+         34,
+         35
+        ],
+        "natija": "Qoidabuzarliklar aniqlangan",
+        "manba": "gazeta.uz",
+        "sana": "2026-08-26",
+        "manba_turi": "OAV"
+       }
+      ],
+      "id": "T1"
+     }
+    ],
+    "sanksiya": {
+     "kodlar": [
+      "S30"
+     ],
+     "bhm": [
+      30,
+      30
+     ],
+     "som": [
+      13200000,
+      13200000
+     ],
+     "iqtiboslar": [
+      {
+       "modda": 47,
+       "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+       "paragraflar": [
+        4
+       ],
+       "iqtibos": "voyaga yetmaganlar uchun moʻljallangan reklamaga, dori vositalari, biologik faol va oziq-ovqat qoʻshimchalari, shuningdek bolalar oziq-ovqat mahsulotlari reklamasiga doir talablarni buzganlik — bazaviy hisoblash miqdorining oʻttiz baravari miqdorida jarima solishga sabab boʻladi."
+      }
+     ],
+     "izoh": null
+    },
+    "eslatmalar": [],
+    "aralash_alifbo_sozlar": [],
+    "kanal": "doktor.maslahat.uz",
+    "kanal_turi": "bloger",
+    "sana": "2026-12-02",
+    "sana_manbasi": "tekshiruv sanasi",
+    "vaqt_ms": 0.83,
+    "korib_chiqish": [],
+    "matn_manbasi": "Video kadrlaridan OCR va nutqdan matn"
+   }
+  },
+  {
+   "id": "kz-004",
+   "daqiqa_oldin": 140,
+   "holat": "yangi",
+   "izoh": null,
+   "manba": "yt-moliya",
+   "material": {
+    "tur": "video",
+    "davomiylik_s": 754,
+    "korishlar": 21400,
+    "boshlanish_s": 312,
+    "havola": "https://youtube.com/watch?v=namuna01"
+   },
+   "takroriy": 1,
+   "hisobot": {
+    "id": "namuna-kz-004",
+    "kirish_turi": "matn",
+    "yaratilgan": "2026-12-02T06:36:36.657+00:00",
+    "dalil": {
+     "sha256": "84fbdcd0697fd62cab5b01cd3b1bfabc7620501f3412420b3b4e1f05aca44ce3",
+     "havola": "https://youtube.com/watch?v=namuna01",
+     "olingan_vaqt": "2026-12-02T06:36:36.657+00:00"
+    },
+    "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.",
+    "rejim": {
+     "llm": "none",
+     "llm_xato": null,
+     "model": "category_tfidf.joblib",
+     "foto_oqish": null,
+     "chetga_chiqdi": false
+    },
+    "matn": "Kriptovalyutaga sarmoya kiriting va oyiga 30% kafolatlangan daromad oling! Hech qanday xavf yo'q, pulingiz 100% qaytariladi. Telegramdagi yopiq guruhimizga qo'shiling.",
+    "til": "uz_latn",
+    "kategoriya": "investitsiya_kripto",
+    "kategoriyalar": [
+     "investitsiya_kripto"
+    ],
+    "kategoriya_ballari": {
+     "dori": 0.2,
+     "bfq": 0.03,
+     "xalq_tabobati": 0.15,
+     "investitsiya_kripto": 2.05,
+     "moliya_kredit": 0.08,
+     "kochmas_mulk_avto": 0.23,
+     "aksiya_konkurs": 0.11,
+     "boshqa": 0.62
+    },
+    "daraja": "QIZIL",
+    "reklama_ehtimoli": "noaniq",
+    "reklama_ehtimoli_sabab": [],
+    "topilmalar": [
+     {
+      "qoida_id": "R-INV-KAFOLAT",
+      "nomi": "Investitsiya daromadini kafolatlash yoki kutilgan foydani aytish",
+      "moddalar": [
+       42
+      ],
+      "daraja": "QIZIL",
+      "iqtiboslar": [
+       {
+        "modda": 42,
+        "modda_nomi": "Qimmatli qogʻozlarning va aholi mablagʻlarini jalb etish bilan bogʻliq xizmatlarning reklamasi",
+        "paragraflar": [
+         1,
+         3,
+         4
+        ],
+        "iqtibos": "Qimmatli qogʻozlarning va aholi mablagʻlarini jalb etish bilan bogʻliq xizmatlarning (bundan bank omonatlari mustasno) yoki ushbu xizmatlarni koʻrsatuvchi shaxslarning reklamasida quyidagilar taqiqlanadi: […] oddiy aksiyalar boʻyicha daromad olishni va dividendlar miqdorini kafolatlash; […] kutilayotgan daromad miqdorlari va istiqboldagi foyda (daromad) toʻgʻrisidagi axborotni maʼlum qilish;"
+       }
+      ],
+      "parchalar": [
+       {
+        "start": 36,
+        "end": 45,
+        "matn": "oyiga 30%"
+       },
+       {
+        "start": 46,
+        "end": 67,
+        "matn": "kafolatlangan daromad"
+       }
+      ],
+      "signal": "kafolatlangan_daromad+foiz_vada",
+      "tur": "match",
+      "moslik": [
+       "regex"
+      ],
+      "ishonch": 1.0,
+      "izoh": "Daromad kafolatlangan yoki kutilgan foyda aytilgan: «kafolatlangan daromad». 42-modda buni taqiqlaydi (bank omonatlari bundan mustasno). Daromad kafolatlangan yoki kutilgan foyda aytilgan: «oyiga 30%». 42-modda buni taqiqlaydi (bank omonatlari bundan mustasno).",
+      "tavsiya": "Agar bu bank omonati bo'lsa, 42-m. istisnosi qo'llanadi. Aks holda litsenziya va reestrni ham tekshiring.",
+      "savol": null,
+      "sanksiya": {
+       "kodlar": [
+        "S70"
+       ],
+       "bhm": [
+        70,
+        70
+       ],
+       "som": [
+        30800000,
+        30800000
+       ],
+       "iqtiboslar": [
+        {
+         "modda": 47,
+         "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+         "paragraflar": [
+          2
+         ],
+         "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+        }
+       ],
+       "izoh": null
+      },
+      "yetishmaydi": [],
+      "dalil": [],
+      "oxshash_qarorlar": [],
+      "id": "T1"
+     },
+     {
+      "qoida_id": "R-INV-OGOH",
+      "nomi": "Investitsiya reklamasida \"sarmoya yo'qotilishi mumkin\" ogohlantirishi yo'q",
+      "moddalar": [
+       42
+      ],
+      "daraja": "QIZIL",
+      "iqtiboslar": [
+       {
+        "modda": 42,
+        "modda_nomi": "Qimmatli qogʻozlarning va aholi mablagʻlarini jalb etish bilan bogʻliq xizmatlarning reklamasi",
+        "paragraflar": [
+         6
+        ],
+        "iqtibos": "Qimmatli qogʻozlarning va aholi mablagʻlarini jalb etish bilan bogʻliq xizmatlarning (bundan bank omonatlari mustasno) yoki ushbu xizmatlarni koʻrsatuvchi shaxslarning reklamasida mazkur xizmatlardan foydalanish sarmoya yoʻqotilishiga olib kelishi mumkinligi haqidagi ogohlantirish boʻlishi kerak."
+       }
+      ],
+      "parchalar": [],
+      "signal": "sarmoya_yoqotilishi",
+      "tur": "missing",
+      "moslik": [
+       "missing"
+      ],
+      "ishonch": 0.85,
+      "izoh": "Investitsiya yoki kripto reklamasida \"sarmoya yo'qotilishi mumkin\" degan majburiy ogohlantirish topilmadi (42-m.).",
+      "tavsiya": "Bank omonati reklamasi bo'lsa, talab qo'llanmaydi (42-m.).",
+      "savol": null,
+      "sanksiya": {
+       "kodlar": [
+        "S70"
+       ],
+       "bhm": [
+        70,
+        70
+       ],
+       "som": [
+        30800000,
+        30800000
+       ],
+       "iqtiboslar": [
+        {
+         "modda": 47,
+         "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+         "paragraflar": [
+          2
+         ],
+         "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+        }
+       ],
+       "izoh": null
+      },
+      "yetishmaydi": [
+       "sarmoya_yoqotilishi"
+      ],
+      "dalil": [
+       {
+        "start": 16,
+        "end": 32,
+        "matn": "sarmoya kiriting"
+       },
+       {
+        "start": 60,
+        "end": 73,
+        "matn": "daromad oling"
+       },
+       {
+        "start": 156,
+        "end": 166,
+        "matn": "qo'shiling"
+       }
+      ],
+      "oxshash_qarorlar": [],
+      "id": "T2"
+     },
+     {
+      "qoida_id": "R-LITSENZIYA",
+      "nomi": "Litsenziya talab qilinadigan moliyaviy faoliyat: litsenziya ma'lumoti yo'q",
+      "moddalar": [
+       16,
+       42
+      ],
+      "daraja": "SARIQ",
+      "iqtiboslar": [
+       {
+        "modda": 42,
+        "modda_nomi": "Qimmatli qogʻozlarning va aholi mablagʻlarini jalb etish bilan bogʻliq xizmatlarning reklamasi",
+        "paragraflar": [
+         0
+        ],
+        "iqtibos": "Qimmatli qogʻozlar va aholi mablagʻlarini jalb etish bilan bogʻliq xizmatlar (bank, sugʻurta xizmatlari va koʻrsatilishi litsenziya yoki ruxsat etish xususiyatiga ega hujjatlarni olishni talab qiladigan faoliyat bilan bogʻliq boshqa xizmatlar) yoki ushbu xizmatlarni koʻrsatuvchi shaxslar faqat shunday faoliyat turini amalga oshirish huquqini tasdiqlovchi tegishli litsenziya yoki ruxsat etish xususiyatiga ega hujjat mavjud boʻlgan taqdirda reklama qilinishi mumkin."
+       }
+      ],
+      "parchalar": [],
+      "signal": "litsenziya",
+      "tur": "missing",
+      "moslik": [
+       "missing"
+      ],
+      "ishonch": 0.85,
+      "izoh": "Moliyaviy yoki investitsiya xizmati reklamasida litsenziya (ruxsatnoma) ma'lumoti topilmadi. Reestrda tekshirilsin (42-m.).",
+      "tavsiya": "Markaziy bank yoki tegishli reestrda reklama beruvchining litsenziyasini tekshiring. Litsenziya yo'q bo'lsa QIZIL.",
+      "savol": "Reklama beruvchida Markaziy bank (yoki tegishli organ) litsenziyasi bormi? Reestrda tekshiring.",
+      "sanksiya": {
+       "kodlar": [
+        "S100"
+       ],
+       "bhm": [
+        100,
+        100
+       ],
+       "som": [
+        44000000,
+        44000000
+       ],
+       "iqtiboslar": [
+        {
+         "modda": 47,
+         "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+         "paragraflar": [
+          1
+         ],
+         "iqtibos": "ishlab chiqarilishi, realizatsiya qilinishi yoki reklama qilinishi qonunchilikda taqiqlangan yoki cheklangan mahsulot toʻgʻrisida reklama tarqatganlik — bazaviy hisoblash miqdorining yuz baravari miqdorida jarima solishga sabab boʻladi;"
+        }
+       ],
+       "izoh": null
+      },
+      "yetishmaydi": [
+       "litsenziya"
+      ],
+      "dalil": [
+       {
+        "start": 0,
+        "end": 15,
+        "matn": "Kriptovalyutaga"
+       },
+       {
+        "start": 16,
+        "end": 23,
+        "matn": "sarmoya"
+       }
+      ],
+      "oxshash_qarorlar": [
+       {
+        "id": "P-QURUVCHILAR-REESTRI-2026",
+        "holat": "Quruvchilar reestrida yo'q uy-joy reklamasi",
+        "moddalar": [
+         16
+        ],
+        "natija": "Jarima",
+        "manba": "spot.uz",
+        "sana": "2026-07-30",
+        "manba_turi": "OAV"
+       }
+      ],
+      "id": "T3"
+     }
+    ],
+    "sanksiya": {
+     "kodlar": [
+      "S70"
+     ],
+     "bhm": [
+      70,
+      70
+     ],
+     "som": [
+      30800000,
+      30800000
+     ],
+     "iqtiboslar": [
+      {
+       "modda": 47,
+       "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+       "paragraflar": [
+        2
+       ],
+       "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+      }
+     ],
+     "izoh": null
+    },
+    "eslatmalar": [],
+    "aralash_alifbo_sozlar": [],
+    "kanal": "moliya.yoli.uz",
+    "kanal_turi": "bloger",
+    "sana": "2026-12-02",
+    "sana_manbasi": "tekshiruv sanasi",
+    "vaqt_ms": 1.06,
+    "korib_chiqish": [],
+    "matn_manbasi": "Video nutqidan matn (5:12 dan)"
+   }
+  },
+  {
+   "id": "kz-005",
+   "daqiqa_oldin": 205,
+   "holat": "yangi",
+   "izoh": null,
+   "manba": "ig-cloud",
+   "material": {
+    "tur": "post",
+    "korishlar": null,
+    "havola": "https://instagram.com/p/namuna02"
+   },
+   "takroriy": 3,
+   "hisobot": {
+    "id": "namuna-kz-005",
+    "kirish_turi": "matn",
+    "yaratilgan": "2026-12-02T06:36:36.663+00:00",
+    "dalil": {
+     "sha256": "9ced2f9604c97e80878bd13685e872291bd5d50e65692b7b4fbe0a87a51ecdb9",
+     "havola": "https://instagram.com/p/namuna02",
+     "olingan_vaqt": "2026-12-02T06:36:36.663+00:00"
+    },
+    "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.",
+    "rejim": {
+     "llm": "none",
+     "llm_xato": null,
+     "model": "category_tfidf.joblib",
+     "foto_oqish": null,
+     "chetga_chiqdi": false
+    },
+    "matn": "Yangi kelgan elektron sigaretalar va vape suyuqliklari 🍓 Mango, tarvuz ta'mlari. Toshkent bo'ylab yetkazib berish. Direktga yozing!",
+    "til": "uz_latn",
+    "kategoriya": "tamaki_vape",
+    "kategoriyalar": [
+     "tamaki_vape"
+    ],
+    "kategoriya_ballari": {
+     "tamaki_vape": 8.0,
+     "dori": 0.21,
+     "bfq": 0.02,
+     "xalq_tabobati": 0.12,
+     "investitsiya_kripto": 0.04,
+     "moliya_kredit": 0.05,
+     "kochmas_mulk_avto": 0.38,
+     "aksiya_konkurs": 0.02,
+     "boshqa": 0.65
+    },
+    "daraja": "QIZIL",
+    "reklama_ehtimoli": "reklama",
+    "reklama_ehtimoli_sabab": [
+     "tijoriy: yetkazib berish"
+    ],
+    "topilmalar": [
+     {
+      "qoida_id": "R-TAMAKI",
+      "nomi": "Tamaki, vape va nikotin moslamalari reklamasi",
+      "moddalar": [
+       40
+      ],
+      "daraja": "QIZIL",
+      "iqtiboslar": [
+       {
+        "modda": 40,
+        "modda_nomi": "Tamaki mahsulotlarini hamda tamakini va nikotinni isteʼmol qilish moslamalarini reklama qilish",
+        "paragraflar": [
+         0
+        ],
+        "iqtibos": "Tamaki mahsulotlarini hamda tamakini va nikotinni isteʼmol qilish moslamalarini reklama qilishga yoʻl qoʻyilmaydi."
+       }
+      ],
+      "parchalar": [
+       {
+        "start": 13,
+        "end": 29,
+        "matn": "elektron sigaret"
+       },
+       {
+        "start": 22,
+        "end": 29,
+        "matn": "sigaret"
+       },
+       {
+        "start": 37,
+        "end": 41,
+        "matn": "vape"
+       },
+       {
+        "start": 42,
+        "end": 50,
+        "matn": "suyuqlik"
+       }
+      ],
+      "signal": "tamaki_vape+tamaki_umumiy+suyuqlik_kartrij",
+      "tur": "match",
+      "moslik": [
+       "keyword"
+      ],
+      "ishonch": 1.0,
+      "izoh": "Tamaki yoki nikotin moslamasi reklamasi: «elektron sigaret», «vape». 40-modda bunday reklamani taqiqlaydi (chegirma va aksiya ham mumkin emas). Tamaki yoki nikotin moslamasi reklamasi: «sigaret». 40-modda bunday reklamani taqiqlaydi (chegirma va aksiya ham mumkin emas). Tamaki yoki nikotin moslamasi reklamasi: «suyuqlik». 40-modda bunday reklamani taqiqlaydi (chegirma va aksiya ham mumkin emas).",
+      "tavsiya": "Tarqatishni to'xtatish talab qilinadi.",
+      "savol": null,
+      "sanksiya": {
+       "kodlar": [
+        "S50"
+       ],
+       "bhm": [
+        50,
+        50
+       ],
+       "som": [
+        22000000,
+        22000000
+       ],
+       "iqtiboslar": [
+        {
+         "modda": 47,
+         "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+         "paragraflar": [
+          3
+         ],
+         "iqtibos": "energetik ichimliklar, alkogolli ichimliklar, tamaki mahsulotlarini hamda tamakini va nikotinni isteʼmol qilish moslamalari, pirotexnika vositalari, qurol va uning oʻq-dorilari, harbiy maqsaddagi mahsulotlar reklamasiga doir talablarni buzganlik, shuningdek tashqi reklama va axborotni joylashtirish tartibini buzganlik — bazaviy hisoblash miqdorining ellik baravari miqdorida jarima solishga sabab boʻladi;"
+        }
+       ],
+       "izoh": "47-m. alkogol va tamaki reklamasiga doir talablar bandi: 50 BHM. Taqiqlangan mahsulot bandi bo'yicha 100 BHM talqini ham bor; qaysi band qo'llanishini inspektor aniqlaydi."
+      },
+      "yetishmaydi": [],
+      "dalil": [],
+      "oxshash_qarorlar": [
+       {
+        "id": "P-ALKOGOL-TAMAKI-2026",
+        "holat": "Alkogol, tamaki, elektron sigaret: 54 holat",
+        "moddalar": [
+         38,
+         40
+        ],
+        "natija": "Qoidabuzarliklar aniqlangan",
+        "manba": "gazeta.uz",
+        "sana": "2026-08-26",
+        "manba_turi": "OAV"
+       }
+      ],
+      "id": "T1"
+     }
+    ],
+    "sanksiya": {
+     "kodlar": [
+      "S50"
+     ],
+     "bhm": [
+      50,
+      50
+     ],
+     "som": [
+      22000000,
+      22000000
+     ],
+     "iqtiboslar": [
+      {
+       "modda": 47,
+       "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+       "paragraflar": [
+        3
+       ],
+       "iqtibos": "energetik ichimliklar, alkogolli ichimliklar, tamaki mahsulotlarini hamda tamakini va nikotinni isteʼmol qilish moslamalari, pirotexnika vositalari, qurol va uning oʻq-dorilari, harbiy maqsaddagi mahsulotlar reklamasiga doir talablarni buzganlik, shuningdek tashqi reklama va axborotni joylashtirish tartibini buzganlik — bazaviy hisoblash miqdorining ellik baravari miqdorida jarima solishga sabab boʻladi;"
+      }
+     ],
+     "izoh": "47-m. alkogol va tamaki reklamasiga doir talablar bandi: 50 BHM. Taqiqlangan mahsulot bandi bo'yicha 100 BHM talqini ham bor; qaysi band qo'llanishini inspektor aniqlaydi."
+    },
+    "eslatmalar": [],
+    "aralash_alifbo_sozlar": [],
+    "kanal": "cloud.shop.tashkent",
+    "kanal_turi": null,
+    "sana": "2026-12-02",
+    "sana_manbasi": "tekshiruv sanasi",
+    "vaqt_ms": 0.97,
+    "korib_chiqish": [],
+    "matn_manbasi": "Post izohi va rasmdagi yozuv (OCR)"
+   }
+  },
+  {
+   "id": "kz-006",
+   "daqiqa_oldin": 1200,
+   "holat": "korilmoqda",
+   "izoh": null,
+   "manba": "tv-bahor",
+   "material": {
+    "tur": "efir",
+    "davomiylik_s": 20,
+    "efir": "08:15",
+    "havola": null
+   },
+   "takroriy": 0,
+   "hisobot": {
+    "id": "namuna-kz-006",
+    "kirish_turi": "matn",
+    "yaratilgan": "2026-12-02T06:36:36.669+00:00",
+    "dalil": {
+     "sha256": "9577355456224b220c0458efa9a9a1b778d92a0d08d1118ea45ba3d539a65b4a",
+     "havola": null,
+     "olingan_vaqt": "2026-12-02T06:36:36.669+00:00"
+    },
+    "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.",
+    "rejim": {
+     "llm": "none",
+     "llm_xato": null,
+     "model": "category_tfidf.joblib",
+     "foto_oqish": null,
+     "chetga_chiqdi": false
+    },
+    "matn": "«PowerMax» energetik ichimligi — maktab o'quvchilari uchun imtihon oldidan eng yaxshi kuch manbai! Har bir bankaga sovg'a.",
+    "til": "uz_latn",
+    "kategoriya": "energetik",
+    "kategoriyalar": [
+     "energetik"
+    ],
+    "kategoriya_ballari": {
+     "energetik": 1.0,
+     "dori": 0.15,
+     "bfq": 0.03,
+     "xalq_tabobati": 0.15,
+     "investitsiya_kripto": 0.04,
+     "moliya_kredit": 0.09,
+     "kochmas_mulk_avto": 0.19,
+     "aksiya_konkurs": 0.57,
+     "boshqa": 0.5
+    },
+    "daraja": "QIZIL",
+    "reklama_ehtimoli": "noaniq",
+    "reklama_ehtimoli_sabab": [],
+    "topilmalar": [
+     {
+      "qoida_id": "R-AKSIYA-TAQIQ",
+      "nomi": "Taqiqlangan sohada rag'batlantiruvchi aksiya (dori, BFQ, energetik, alkogol, tamaki, xalq tabobati)",
+      "moddalar": [
+       34,
+       35,
+       37,
+       38,
+       40,
+       45
+      ],
+      "daraja": "QIZIL",
+      "iqtiboslar": [
+       {
+        "modda": 37,
+        "modda_nomi": "Energetik ichimliklarning reklamasi",
+        "paragraflar": [
+         5,
+         13
+        ],
+        "iqtibos": "Quyidagilar taqiqlanadi: […] energetik ichimliklardan foydalanilgan holda ragʻbatlantiruvchi aksiyalar oʻtkazish."
+       }
+      ],
+      "parchalar": [
+       {
+        "start": 115,
+        "end": 121,
+        "matn": "sovg'a"
+       }
+      ],
+      "signal": "konkurs_sovga",
+      "tur": "match",
+      "moslik": [
+       "keyword"
+      ],
+      "ishonch": 1.0,
+      "izoh": "Taqiqlangan sohada (Energetik ichimliklar) rag'batlantiruvchi aksiya: «sovg'a».",
+      "tavsiya": "Bu sohada konkurs, sovg'a va aksiya o'tkazish qonunda taqiqlangan.",
+      "savol": null,
+      "sanksiya": {
+       "kodlar": [
+        "S50"
+       ],
+       "bhm": [
+        50,
+        50
+       ],
+       "som": [
+        22000000,
+        22000000
+       ],
+       "iqtiboslar": [
+        {
+         "modda": 47,
+         "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+         "paragraflar": [
+          3
+         ],
+         "iqtibos": "energetik ichimliklar, alkogolli ichimliklar, tamaki mahsulotlarini hamda tamakini va nikotinni isteʼmol qilish moslamalari, pirotexnika vositalari, qurol va uning oʻq-dorilari, harbiy maqsaddagi mahsulotlar reklamasiga doir talablarni buzganlik, shuningdek tashqi reklama va axborotni joylashtirish tartibini buzganlik — bazaviy hisoblash miqdorining ellik baravari miqdorida jarima solishga sabab boʻladi;"
+        }
+       ],
+       "izoh": null
+      },
+      "yetishmaydi": [],
+      "dalil": [],
+      "oxshash_qarorlar": [],
+      "id": "T1"
+     },
+     {
+      "qoida_id": "R-ENERGETIK",
+      "nomi": "Energetik ichimlik: ogohlantirish yo'q; sport va muvaffaqiyat bilan bog'lash",
+      "moddalar": [
+       37
+      ],
+      "daraja": "QIZIL",
+      "iqtiboslar": [
+       {
+        "modda": 37,
+        "modda_nomi": "Energetik ichimliklarning reklamasi",
+        "paragraflar": [
+         0
+        ],
+        "iqtibos": "Energetik ichimliklarning reklamasida, har bir holda, bunday ichimliklarni haddan ziyod isteʼmol qilishning zarari toʻgʻrisidagi ogohlantirish, shuningdek bunday ichimliklarni isteʼmol qilish tavsiya etilmaydigan shaxslar haqidagi axborot mavjud boʻlishi kerak."
+       }
+      ],
+      "parchalar": [],
+      "signal": "zarar_ogohlantirish+tavsiya_etilmaydi",
+      "tur": "missing",
+      "moslik": [
+       "missing"
+      ],
+      "ishonch": 0.85,
+      "izoh": "Energetik ichimlik reklamasida majburiy ogohlantirish to'liq emas (yetishmaydi: haddan ziyod iste'molning zarari, kimlarga tavsiya etilmasligi), 37-m.",
+      "tavsiya": "Ogohlantirish rasmda mayda shriftda bo'lishi mumkin: asl materialni tekshiring.",
+      "savol": null,
+      "sanksiya": {
+       "kodlar": [
+        "S50"
+       ],
+       "bhm": [
+        50,
+        50
+       ],
+       "som": [
+        22000000,
+        22000000
+       ],
+       "iqtiboslar": [
+        {
+         "modda": 47,
+         "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+         "paragraflar": [
+          3
+         ],
+         "iqtibos": "energetik ichimliklar, alkogolli ichimliklar, tamaki mahsulotlarini hamda tamakini va nikotinni isteʼmol qilish moslamalari, pirotexnika vositalari, qurol va uning oʻq-dorilari, harbiy maqsaddagi mahsulotlar reklamasiga doir talablarni buzganlik, shuningdek tashqi reklama va axborotni joylashtirish tartibini buzganlik — bazaviy hisoblash miqdorining ellik baravari miqdorida jarima solishga sabab boʻladi;"
+        }
+       ],
+       "izoh": null
+      },
+      "yetishmaydi": [
+       "haddan ziyod iste'molning zarari",
+       "kimlarga tavsiya etilmasligi"
+      ],
+      "dalil": [
+       {
+        "start": 11,
+        "end": 20,
+        "matn": "energetik"
+       }
+      ],
+      "oxshash_qarorlar": [],
+      "id": "T2"
+     },
+     {
+      "qoida_id": "R-SUPERLATIV",
+      "nomi": "Asossiz ustunlik yoki qiyos (dalil so'ralsin)",
+      "moddalar": [
+       5,
+       16
+      ],
+      "daraja": "SARIQ",
+      "iqtiboslar": [
+       {
+        "modda": 5,
+        "modda_nomi": "Asosiy tushunchalar",
+        "paragraflar": [
+         5
+        ],
+        "iqtibos": "notoʻgʻri (insofsiz, bila turib yolgʻon) reklama — noaniqligi, bir xil maʼnoli boʻlmaganligi, boʻrttirib yuborilishi, yashirib ketilishi, tarqatilish vaqti, joyi va usuliga nisbatan talablarning hamda qonunchilikda nazarda tutilgan boshqa talablarning buzilishi natijasida reklamadan foydalanuvchilarni chalgʻitadigan yoki chalgʻitishi mumkin boʻlgan, yuridik va jismoniy shaxslarga, shuningdek jamiyat hamda davlat manfaatlariga moddiy zarar va maʼnaviy ziyon yetkazishi mumkin boʻlgan reklama;"
+       },
+       {
+        "modda": 16,
+        "modda_nomi": "Reklamaga doir asosiy talablar",
+        "paragraflar": [
+         1
+        ],
+        "iqtibos": "Agar reklama beruvchi reklama qilinayotgan qiyoslash ishonchliligining faktik dalillarini taqdim etishi mumkin boʻlsa, agar bunda reklama foydalanuvchisini reklama chalgʻitib qoʻymasa va chalgʻitib qoʻyishi mumkin boʻlmasa, raqobatchining ishchanlik obroʻsiga yoki uning tovar belgisiga (xizmat koʻrsatish belgisiga), firma nomiga, tovariga yoki faoliyatiga putur yetkazmasa, qiyosiy reklamaga yoʻl qoʻyiladi."
+       }
+      ],
+      "parchalar": [
+       {
+        "start": 75,
+        "end": 85,
+        "matn": "eng yaxshi"
+       }
+      ],
+      "signal": "eng",
+      "tur": "match",
+      "moslik": [
+       "regex"
+      ],
+      "ishonch": 1.0,
+      "izoh": "Asossiz ustunlik da'vosi: «eng yaxshi». Superlativ o'z-o'zidan taqiqlanmagan, lekin dalilsiz bo'lsa noto'g'ri reklama bo'lishi mumkin (5, 16-m.).",
+      "tavsiya": "Reklama beruvchidan da'voning faktik dalili so'ralsin (tadqiqot, reyting, solishtirma narxlar).",
+      "savol": "«eng yaxshi» da'vosini tasdiqlovchi tadqiqot, reyting yoki solishtirma narxlar bormi?",
+      "sanksiya": {
+       "kodlar": [
+        "S70"
+       ],
+       "bhm": [
+        70,
+        70
+       ],
+       "som": [
+        30800000,
+        30800000
+       ],
+       "iqtiboslar": [
+        {
+         "modda": 47,
+         "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+         "paragraflar": [
+          2
+         ],
+         "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+        }
+       ],
+       "izoh": null
+      },
+      "yetishmaydi": [],
+      "dalil": [],
+      "oxshash_qarorlar": [
+       {
+        "id": "P-TEXNOMART-2024",
+        "holat": "Texnomart, o'z Telegram kanali: \"Eng zo'r taklif\", \"eng yaxshi\" dalilsiz; muddatli to'lov narxi oshirilgan",
+        "moddalar": [
+         5,
+         16
+        ],
+        "natija": "Jarima va ko'rsatma",
+        "manba": "spot.uz/oz/2024/12/24/texnomart",
+        "sana": "2024-12-24",
+        "manba_turi": "OAV"
+       },
+       {
+        "id": "P-KORZINKA-2024",
+        "holat": "Korzinka: \"Самая низкая цена — в Korzinka\" dalilsiz",
+        "moddalar": [
+         5,
+         16
+        ],
+        "natija": "Jarima va 1 oyda tuzatish ko'rsatmasi",
+        "manba": "uz.kursiv.media",
+        "sana": "2024-07-17",
+        "manba_turi": "OAV"
+       },
+       {
+        "id": "P-1FIT-2025",
+        "holat": "1Fit: ijtimoiy tarmoqda bo'rttirilgan da'volar",
+        "moddalar": [
+         5,
+         16
+        ],
+        "natija": "Jarima",
+        "manba": "spot.uz",
+        "sana": "2025-09-19",
+        "manba_turi": "OAV"
+       }
+      ],
+      "id": "T3"
+     }
+    ],
+    "sanksiya": {
+     "kodlar": [
+      "S50"
+     ],
+     "bhm": [
+      50,
+      50
+     ],
+     "som": [
+      22000000,
+      22000000
+     ],
+     "iqtiboslar": [
+      {
+       "modda": 47,
+       "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+       "paragraflar": [
+        3
+       ],
+       "iqtibos": "energetik ichimliklar, alkogolli ichimliklar, tamaki mahsulotlarini hamda tamakini va nikotinni isteʼmol qilish moslamalari, pirotexnika vositalari, qurol va uning oʻq-dorilari, harbiy maqsaddagi mahsulotlar reklamasiga doir talablarni buzganlik, shuningdek tashqi reklama va axborotni joylashtirish tartibini buzganlik — bazaviy hisoblash miqdorining ellik baravari miqdorida jarima solishga sabab boʻladi;"
+      }
+     ],
+     "izoh": null
+    },
+    "eslatmalar": [],
+    "aralash_alifbo_sozlar": [],
+    "kanal": null,
+    "kanal_turi": null,
+    "sana": "2026-12-02",
+    "sana_manbasi": "tekshiruv sanasi",
+    "vaqt_ms": 1.29,
+    "korib_chiqish": [],
+    "matn_manbasi": "Efir yozuvi: ekrandagi yozuvlar (OCR) va diktor nutqi"
+   }
+  },
+  {
+   "id": "kz-007",
+   "daqiqa_oldin": 1560,
+   "holat": "korilmoqda",
+   "izoh": null,
+   "manba": "web-texno",
+   "material": {
+    "tur": "banner",
+    "havola": "https://texnobozor-namuna.uz",
+    "rasm_shakli": "keng"
+   },
+   "takroriy": 1,
+   "hisobot": {
+    "id": "namuna-kz-007",
+    "kirish_turi": "matn",
+    "yaratilgan": "2026-12-02T06:36:36.676+00:00",
+    "dalil": {
+     "sha256": "0ab95508f1bc1f4bf14a4d58654bf222d1fc6d05b0adc3eab0c6f9d2bef5c7dc",
+     "havola": "https://texnobozor-namuna.uz",
+     "olingan_vaqt": "2026-12-02T06:36:36.676+00:00"
+    },
+    "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.",
+    "rejim": {
+     "llm": "none",
+     "llm_xato": null,
+     "model": "category_tfidf.joblib",
+     "foto_oqish": null,
+     "chetga_chiqdi": false
+    },
+    "matn": "Yangi yil aksiyasi! Smartfon Nova X12 atigi 349$, noutbuklar 499$ dan. Yetkazib berish bepul.",
+    "til": "uz_latn",
+    "kategoriya": "boshqa",
+    "kategoriyalar": [],
+    "kategoriya_ballari": {
+     "dori": 0.13,
+     "bfq": 0.02,
+     "xalq_tabobati": 0.1,
+     "investitsiya_kripto": 0.06,
+     "moliya_kredit": 0.13,
+     "kochmas_mulk_avto": 0.44,
+     "aksiya_konkurs": 0.65,
+     "boshqa": 0.63
+    },
+    "daraja": "QIZIL",
+    "reklama_ehtimoli": "reklama",
+    "reklama_ehtimoli_sabab": [
+     "tijoriy: yetkazib berish"
+    ],
+    "topilmalar": [
+     {
+      "qoida_id": "R-VALYUTA",
+      "nomi": "Narx chet el valyutasida",
+      "moddalar": [
+       16
+      ],
+      "daraja": "QIZIL",
+      "iqtiboslar": [
+       {
+        "modda": 16,
+        "modda_nomi": "Reklamaga doir asosiy talablar",
+        "paragraflar": [
+         2,
+         13
+        ],
+        "iqtibos": "Reklamada quyidagilar taqiqlanadi: […] narxlarni (tariflarni) chet el valyutasida koʻrsatish;"
+       }
+      ],
+      "parchalar": [
+       {
+        "start": 44,
+        "end": 48,
+        "matn": "349$"
+       },
+       {
+        "start": 61,
+        "end": 65,
+        "matn": "499$"
+       }
+      ],
+      "signal": "raqam_va_valyuta",
+      "tur": "match",
+      "moslik": [
+       "regex"
+      ],
+      "ishonch": 1.0,
+      "izoh": "Narx chet el valyutasida ko'rsatilgan: «349$», «499$». 16-modda buni to'g'ridan-to'g'ri taqiqlaydi.",
+      "tavsiya": "Narx so'mda ko'rsatilishi kerak. Agar bu narx emas, valyuta kursi haqidagi xabar bo'lsa, topilmani rad eting.",
+      "savol": "Bu tovar yoki xizmat narximi? Reklama beruvchi tadbirkormi?",
+      "sanksiya": {
+       "kodlar": [
+        "S70"
+       ],
+       "bhm": [
+        70,
+        70
+       ],
+       "som": [
+        30800000,
+        30800000
+       ],
+       "iqtiboslar": [
+        {
+         "modda": 47,
+         "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+         "paragraflar": [
+          2
+         ],
+         "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+        }
+       ],
+       "izoh": null
+      },
+      "yetishmaydi": [],
+      "dalil": [],
+      "oxshash_qarorlar": [
+       {
+        "id": "P-KOCHMAS-MULK-2025",
+        "holat": "9 ta ko'chmas mulk Telegram kanali: narx dollarda",
+        "moddalar": [
+         16
+        ],
+        "natija": "Tushuntirish, reklamalar tuzatildi",
+        "manba": "uznews.uz/ru/news/105221",
+        "sana": "2025-11-27",
+        "manba_turi": "OAV"
+       }
+      ],
+      "id": "T1"
+     }
+    ],
+    "sanksiya": {
+     "kodlar": [
+      "S70"
+     ],
+     "bhm": [
+      70,
+      70
+     ],
+     "som": [
+      30800000,
+      30800000
+     ],
+     "iqtiboslar": [
+      {
+       "modda": 47,
+       "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+       "paragraflar": [
+        2
+       ],
+       "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+      }
+     ],
+     "izoh": null
+    },
+    "eslatmalar": [],
+    "aralash_alifbo_sozlar": [],
+    "kanal": "texnobozor-namuna.uz",
+    "kanal_turi": "sayt",
+    "sana": "2026-12-02",
+    "sana_manbasi": "tekshiruv sanasi",
+    "vaqt_ms": 1.2,
+    "korib_chiqish": [],
+    "matn_manbasi": "Bosh sahifadagi banner (OCR)"
+   }
+  },
+  {
+   "id": "kz-008",
+   "daqiqa_oldin": 2940,
+   "holat": "tasdiqlangan",
+   "izoh": null,
+   "manba": "tg-futbol",
+   "material": {
+    "tur": "post",
+    "korishlar": 41200,
+    "havola": "https://t.me/futbol_jonli_uz/18342",
+    "rasm_shakli": "yotiq"
+   },
+   "takroriy": 1,
+   "hisobot": {
+    "id": "namuna-kz-008",
+    "kirish_turi": "matn",
+    "yaratilgan": "2026-12-02T06:36:36.682+00:00",
+    "dalil": {
+     "sha256": "90f9d45ca063a115bb1326b2ac82bce5e7b99909632a455465312c52b9c0d044",
+     "havola": "https://t.me/futbol_jonli_uz/18342",
+     "olingan_vaqt": "2026-12-02T06:36:36.682+00:00"
+    },
+    "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.",
+    "rejim": {
+     "llm": "none",
+     "llm_xato": null,
+     "model": "category_tfidf.joblib",
+     "foto_oqish": null,
+     "chetga_chiqdi": false
+    },
+    "matn": "Futbolni do'stlar bilan tomosha qiling! «Oltin Arpa» pivosi — haqiqiy erkaklar tanlovi. 2 ta shisha olganga 3-si sovg'a 🍺",
+    "til": "uz_latn",
+    "kategoriya": "alkogol",
+    "kategoriyalar": [
+     "alkogol"
+    ],
+    "kategoriya_ballari": {
+     "alkogol": 2.0,
+     "dori": 0.1,
+     "bfq": 0.02,
+     "xalq_tabobati": 0.15,
+     "investitsiya_kripto": 0.03,
+     "moliya_kredit": 0.06,
+     "kochmas_mulk_avto": 0.26,
+     "aksiya_konkurs": 0.61,
+     "boshqa": 0.3
+    },
+    "daraja": "QIZIL",
+    "reklama_ehtimoli": "noaniq",
+    "reklama_ehtimoli_sabab": [],
+    "topilmalar": [
+     {
+      "qoida_id": "R-AKSIYA-TAQIQ",
+      "nomi": "Taqiqlangan sohada rag'batlantiruvchi aksiya (dori, BFQ, energetik, alkogol, tamaki, xalq tabobati)",
+      "moddalar": [
+       34,
+       35,
+       37,
+       38,
+       40,
+       45
+      ],
+      "daraja": "QIZIL",
+      "iqtiboslar": [
+       {
+        "modda": 38,
+        "modda_nomi": "Alkogol mahsulotlarining reklamasi",
+        "paragraflar": [
+         1,
+         5
+        ],
+        "iqtibos": "Alkogol mahsulotlarini sotishni quyidagi yoʻllar orqali ragʻbatlantirish taqiqlanadi: […] boshqa har qanday turdagi ragʻbatlantiruvchi aksiyalar oʻtkazish."
+       }
+      ],
+      "parchalar": [
+       {
+        "start": 113,
+        "end": 119,
+        "matn": "sovg'a"
+       }
+      ],
+      "signal": "konkurs_sovga",
+      "tur": "match",
+      "moslik": [
+       "keyword"
+      ],
+      "ishonch": 1.0,
+      "izoh": "Taqiqlangan sohada (Alkogol) rag'batlantiruvchi aksiya: «sovg'a».",
+      "tavsiya": "Bu sohada konkurs, sovg'a va aksiya o'tkazish qonunda taqiqlangan.",
+      "savol": null,
+      "sanksiya": {
+       "kodlar": [
+        "S50"
+       ],
+       "bhm": [
+        50,
+        50
+       ],
+       "som": [
+        22000000,
+        22000000
+       ],
+       "iqtiboslar": [
+        {
+         "modda": 47,
+         "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+         "paragraflar": [
+          3
+         ],
+         "iqtibos": "energetik ichimliklar, alkogolli ichimliklar, tamaki mahsulotlarini hamda tamakini va nikotinni isteʼmol qilish moslamalari, pirotexnika vositalari, qurol va uning oʻq-dorilari, harbiy maqsaddagi mahsulotlar reklamasiga doir talablarni buzganlik, shuningdek tashqi reklama va axborotni joylashtirish tartibini buzganlik — bazaviy hisoblash miqdorining ellik baravari miqdorida jarima solishga sabab boʻladi;"
+        }
+       ],
+       "izoh": "47-m. alkogol reklamasiga doir talablar bandi: 50 BHM. Taqiqlangan mahsulot bandi bo'yicha 100 BHM talqini ham bor; qaysi band qo'llanishini inspektor aniqlaydi."
+      },
+      "yetishmaydi": [],
+      "dalil": [],
+      "oxshash_qarorlar": [],
+      "id": "T1"
+     },
+     {
+      "qoida_id": "R-ALKOGOL",
+      "nomi": "Alkogol mahsulotlari reklamasi",
+      "moddalar": [
+       38,
+       39
+      ],
+      "daraja": "SARIQ",
+      "iqtiboslar": [
+       {
+        "modda": 39,
+        "modda_nomi": "Pivoni, tabiiy va koʻpiklanadigan vinolarni reklama qilish",
+        "paragraflar": [
+         0,
+         6
+        ],
+        "iqtibos": "Pivoni, tabiiy va koʻpiklanadigan vinolarni reklama qilishga quyidagi hollarda yoʻl qoʻyiladi: […] bunday mahsulotlarni haddan ziyod isteʼmol qilishning zarari haqida reklamaning asosiy maydoni va vaqtining kamida oʻn foizini tashkil qiluvchi ogohlantirish hamda ushbu mahsulotni isteʼmol qilishi tavsiya etilmaydigan shaxslar toʻgʻrisidagi axborot bilan birga berilishi;"
+       }
+      ],
+      "parchalar": [
+       {
+        "start": 53,
+        "end": 59,
+        "matn": "pivosi"
+       }
+      ],
+      "signal": "pivo_vino_umumiy",
+      "tur": "match",
+      "moslik": [
+       "regex"
+      ],
+      "ishonch": 1.0,
+      "izoh": "Pivo yoki vino reklamasi: «pivosi». 39-moddada faqat ayrim joy va vaqtda ruxsat etiladi: zarar haqidagi ogohlantirish (maydonning kamida 10%), inson obrazisiz. Shartlarni tekshiring.",
+      "tavsiya": "Tarqatishni to'xtatish talab qilinadi.",
+      "savol": "Reklama 39-m. ruxsat bergan joydami (savdo zali, rasmiy veb-sahifa, 23:00–07:00 TV) va maydonning kamida 10% i zarar haqidagi ogohlantirishmi?",
+      "sanksiya": {
+       "kodlar": [
+        "S50"
+       ],
+       "bhm": [
+        50,
+        50
+       ],
+       "som": [
+        22000000,
+        22000000
+       ],
+       "iqtiboslar": [
+        {
+         "modda": 47,
+         "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+         "paragraflar": [
+          3
+         ],
+         "iqtibos": "energetik ichimliklar, alkogolli ichimliklar, tamaki mahsulotlarini hamda tamakini va nikotinni isteʼmol qilish moslamalari, pirotexnika vositalari, qurol va uning oʻq-dorilari, harbiy maqsaddagi mahsulotlar reklamasiga doir talablarni buzganlik, shuningdek tashqi reklama va axborotni joylashtirish tartibini buzganlik — bazaviy hisoblash miqdorining ellik baravari miqdorida jarima solishga sabab boʻladi;"
+        }
+       ],
+       "izoh": "47-m. alkogol va tamaki reklamasiga doir talablar bandi: 50 BHM. Taqiqlangan mahsulot bandi bo'yicha 100 BHM talqini ham bor; qaysi band qo'llanishini inspektor aniqlaydi."
+      },
+      "yetishmaydi": [],
+      "dalil": [],
+      "oxshash_qarorlar": [
+       {
+        "id": "P-ALKOGOL-TAMAKI-2026",
+        "holat": "Alkogol, tamaki, elektron sigaret: 54 holat",
+        "moddalar": [
+         38,
+         40
+        ],
+        "natija": "Qoidabuzarliklar aniqlangan",
+        "manba": "gazeta.uz",
+        "sana": "2026-08-26",
+        "manba_turi": "OAV"
+       }
+      ],
+      "id": "T2"
+     }
+    ],
+    "sanksiya": {
+     "kodlar": [
+      "S50"
+     ],
+     "bhm": [
+      50,
+      50
+     ],
+     "som": [
+      22000000,
+      22000000
+     ],
+     "iqtiboslar": [
+      {
+       "modda": 47,
+       "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+       "paragraflar": [
+        3
+       ],
+       "iqtibos": "energetik ichimliklar, alkogolli ichimliklar, tamaki mahsulotlarini hamda tamakini va nikotinni isteʼmol qilish moslamalari, pirotexnika vositalari, qurol va uning oʻq-dorilari, harbiy maqsaddagi mahsulotlar reklamasiga doir talablarni buzganlik, shuningdek tashqi reklama va axborotni joylashtirish tartibini buzganlik — bazaviy hisoblash miqdorining ellik baravari miqdorida jarima solishga sabab boʻladi;"
+      }
+     ],
+     "izoh": "47-m. alkogol reklamasiga doir talablar bandi: 50 BHM. Taqiqlangan mahsulot bandi bo'yicha 100 BHM talqini ham bor; qaysi band qo'llanishini inspektor aniqlaydi."
+    },
+    "eslatmalar": [],
+    "aralash_alifbo_sozlar": [],
+    "kanal": "futbol_jonli_uz",
+    "kanal_turi": null,
+    "sana": "2026-12-02",
+    "sana_manbasi": "tekshiruv sanasi",
+    "vaqt_ms": 1.96,
+    "korib_chiqish": [],
+    "matn_manbasi": "Post matni"
+   }
+  },
+  {
+   "id": "kz-009",
+   "daqiqa_oldin": 4320,
+   "holat": "tasdiqlangan",
+   "izoh": null,
+   "manba": "ig-orto",
+   "material": {
+    "tur": "reels",
+    "davomiylik_s": 28,
+    "korishlar": 9800,
+    "havola": "https://instagram.com/reel/namuna03"
+   },
+   "takroriy": 0,
+   "hisobot": {
+    "id": "namuna-kz-009",
+    "kirish_turi": "matn",
+    "yaratilgan": "2026-12-02T06:36:36.687+00:00",
+    "dalil": {
+     "sha256": "a3ba9f17e01eebdd0a621e20702c46793678a8feae895723bf9d6890c54b3065",
+     "havola": "https://instagram.com/reel/namuna03",
+     "olingan_vaqt": "2026-12-02T06:36:36.687+00:00"
+    },
+    "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.",
+    "rejim": {
+     "llm": "none",
+     "llm_xato": null,
+     "model": "category_tfidf.joblib",
+     "foto_oqish": null,
+     "chetga_chiqdi": false
+    },
+    "matn": "Sog'liqni saqlash vazirligi tomonidan ma'qullangan «OrtoPro» matraslari. Umurtqa og'rig'iga barham bering!",
+    "til": "uz_latn",
+    "kategoriya": "boshqa",
+    "kategoriyalar": [],
+    "kategoriya_ballari": {
+     "dori": 0.22,
+     "bfq": 0.03,
+     "xalq_tabobati": 0.5,
+     "investitsiya_kripto": 0.02,
+     "moliya_kredit": 0.1,
+     "kochmas_mulk_avto": 0.12,
+     "aksiya_konkurs": 0.04,
+     "boshqa": 0.28
+    },
+    "daraja": "QIZIL",
+    "reklama_ehtimoli": "noaniq",
+    "reklama_ehtimoli_sabab": [],
+    "topilmalar": [
+     {
+      "qoida_id": "R-DAVLAT-MAQULLAGAN",
+      "nomi": "Tovar davlat organi yoki mansabdor tomonidan ma'qullangan deb ko'rsatilgan",
+      "moddalar": [
+       16
+      ],
+      "daraja": "QIZIL",
+      "iqtiboslar": [
+       {
+        "modda": 16,
+        "modda_nomi": "Reklamaga doir asosiy talablar",
+        "paragraflar": [
+         2,
+         9
+        ],
+        "iqtibos": "Reklamada quyidagilar taqiqlanadi: […] tovar davlat organlari yoki ularning mansabdor shaxslari tomonidan maʼqullanganligini koʻrsatish;"
+       }
+      ],
+      "parchalar": [
+       {
+        "start": 18,
+        "end": 50,
+        "matn": "vazirligi tomonidan ma'qullangan"
+       }
+      ],
+      "signal": "davlat_maqullagan",
+      "tur": "match",
+      "moslik": [
+       "regex"
+      ],
+      "ishonch": 1.0,
+      "izoh": "Tovar davlat organi tomonidan ma'qullangan deb ko'rsatilgan: «vazirligi tomonidan ma'qullangan». 16-modda buni taqiqlaydi.",
+      "tavsiya": "Litsenziya yoki sertifikat haqidagi faktik ma'lumot bo'lsa (ma'qullash emas), topilmani rad eting.",
+      "savol": null,
+      "sanksiya": {
+       "kodlar": [
+        "S70"
+       ],
+       "bhm": [
+        70,
+        70
+       ],
+       "som": [
+        30800000,
+        30800000
+       ],
+       "iqtiboslar": [
+        {
+         "modda": 47,
+         "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+         "paragraflar": [
+          2
+         ],
+         "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+        }
+       ],
+       "izoh": null
+      },
+      "yetishmaydi": [],
+      "dalil": [],
+      "oxshash_qarorlar": [],
+      "id": "T1"
+     }
+    ],
+    "sanksiya": {
+     "kodlar": [
+      "S70"
+     ],
+     "bhm": [
+      70,
+      70
+     ],
+     "som": [
+      30800000,
+      30800000
+     ],
+     "iqtiboslar": [
+      {
+       "modda": 47,
+       "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+       "paragraflar": [
+        2
+       ],
+       "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+      }
+     ],
+     "izoh": null
+    },
+    "eslatmalar": [],
+    "aralash_alifbo_sozlar": [],
+    "kanal": "ortopro.matras",
+    "kanal_turi": null,
+    "sana": "2026-12-02",
+    "sana_manbasi": "tekshiruv sanasi",
+    "vaqt_ms": 1.27,
+    "korib_chiqish": [],
+    "matn_manbasi": "Reels kadrlaridan OCR"
+   }
+  },
+  {
+   "id": "kz-010",
+   "daqiqa_oldin": 5880,
+   "holat": "rad_etilgan",
+   "izoh": "Do'konning o'z kanali, chegirma hujjatlari taqdim etilgan.",
+   "manba": "tg-mebel",
+   "material": {
+    "tur": "post",
+    "korishlar": 3100,
+    "havola": "https://t.me/mebel_markazi_tsh/912"
+   },
+   "takroriy": 0,
+   "hisobot": {
+    "id": "namuna-kz-010",
+    "kirish_turi": "matn",
+    "yaratilgan": "2026-12-02T06:36:36.696+00:00",
+    "dalil": {
+     "sha256": "5ae7d71ebd62caa74cdaff9fde1611b7ad1acc911a5bce1bfcae37b03d2fa6fb",
+     "havola": "https://t.me/mebel_markazi_tsh/912",
+     "olingan_vaqt": "2026-12-02T06:36:36.696+00:00"
+    },
+    "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.",
+    "rejim": {
+     "llm": "none",
+     "llm_xato": null,
+     "model": "category_tfidf.joblib",
+     "foto_oqish": null,
+     "chetga_chiqdi": false
+    },
+    "matn": "Faqat bugun! Barcha mebellarga 70% chegirma. Shahardagi eng arzon narxlar va eng sifatli mebel faqat bizda. Shoshiling, takliflar cheklangan!",
+    "til": "uz_latn",
+    "kategoriya": "boshqa",
+    "kategoriyalar": [],
+    "kategoriya_ballari": {
+     "dori": 0.16,
+     "bfq": 0.02,
+     "xalq_tabobati": 0.07,
+     "investitsiya_kripto": 0.06,
+     "moliya_kredit": 0.04,
+     "kochmas_mulk_avto": 0.29,
+     "aksiya_konkurs": 0.43,
+     "boshqa": 1.09
+    },
+    "daraja": "SARIQ",
+    "reklama_ehtimoli": "reklama",
+    "reklama_ehtimoli_sabab": [
+     "tijoriy: chegirma"
+    ],
+    "topilmalar": [
+     {
+      "qoida_id": "R-SOXTA-CHEGIRMA",
+      "nomi": "Chalg'ituvchi chegirma yoki shoshirish (eski narx yo'q, \"faqat bugun\")",
+      "moddalar": [
+       5
+      ],
+      "daraja": "SARIQ",
+      "iqtiboslar": [
+       {
+        "modda": 5,
+        "modda_nomi": "Asosiy tushunchalar",
+        "paragraflar": [
+         5
+        ],
+        "iqtibos": "notoʻgʻri (insofsiz, bila turib yolgʻon) reklama — noaniqligi, bir xil maʼnoli boʻlmaganligi, boʻrttirib yuborilishi, yashirib ketilishi, tarqatilish vaqti, joyi va usuliga nisbatan talablarning hamda qonunchilikda nazarda tutilgan boshqa talablarning buzilishi natijasida reklamadan foydalanuvchilarni chalgʻitadigan yoki chalgʻitishi mumkin boʻlgan, yuridik va jismoniy shaxslarga, shuningdek jamiyat hamda davlat manfaatlariga moddiy zarar va maʼnaviy ziyon yetkazishi mumkin boʻlgan reklama;"
+       }
+      ],
+      "parchalar": [
+       {
+        "start": 0,
+        "end": 11,
+        "matn": "Faqat bugun"
+       },
+       {
+        "start": 31,
+        "end": 43,
+        "matn": "70% chegirma"
+       },
+       {
+        "start": 108,
+        "end": 118,
+        "matn": "Shoshiling"
+       }
+      ],
+      "signal": "shoshirish+chegirma_eski_narxsiz",
+      "tur": "match",
+      "moslik": [
+       "keyword",
+       "regex"
+      ],
+      "ishonch": 1.0,
+      "izoh": "Shoshiruvchi yoki chegirma da'vosi: «Faqat bugun», «Shoshiling». Eski narx yoki muddat dalili bo'lmasa, noto'g'ri reklama bo'lishi mumkin (5-m.). Katta chegirma: «70% chegirma», lekin eski narx ko'rsatilmagan (5-m.).",
+      "tavsiya": "Kanal tarixida bir xil \"faqat bugun\" takrorlanganini va eski narx haqiqatda bo'lganini tekshiring.",
+      "savol": "Chegirmadan oldingi narx qancha bo'lgan va qancha muddat amal qilgan? Bu da'vo kanalda takrorlanadimi?",
+      "sanksiya": {
+       "kodlar": [
+        "S70"
+       ],
+       "bhm": [
+        70,
+        70
+       ],
+       "som": [
+        30800000,
+        30800000
+       ],
+       "iqtiboslar": [
+        {
+         "modda": 47,
+         "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+         "paragraflar": [
+          2
+         ],
+         "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+        }
+       ],
+       "izoh": null
+      },
+      "yetishmaydi": [],
+      "dalil": [],
+      "oxshash_qarorlar": [],
+      "id": "T1"
+     },
+     {
+      "qoida_id": "R-SUPERLATIV",
+      "nomi": "Asossiz ustunlik yoki qiyos (dalil so'ralsin)",
+      "moddalar": [
+       5,
+       16
+      ],
+      "daraja": "SARIQ",
+      "iqtiboslar": [
+       {
+        "modda": 5,
+        "modda_nomi": "Asosiy tushunchalar",
+        "paragraflar": [
+         5
+        ],
+        "iqtibos": "notoʻgʻri (insofsiz, bila turib yolgʻon) reklama — noaniqligi, bir xil maʼnoli boʻlmaganligi, boʻrttirib yuborilishi, yashirib ketilishi, tarqatilish vaqti, joyi va usuliga nisbatan talablarning hamda qonunchilikda nazarda tutilgan boshqa talablarning buzilishi natijasida reklamadan foydalanuvchilarni chalgʻitadigan yoki chalgʻitishi mumkin boʻlgan, yuridik va jismoniy shaxslarga, shuningdek jamiyat hamda davlat manfaatlariga moddiy zarar va maʼnaviy ziyon yetkazishi mumkin boʻlgan reklama;"
+       },
+       {
+        "modda": 16,
+        "modda_nomi": "Reklamaga doir asosiy talablar",
+        "paragraflar": [
+         1
+        ],
+        "iqtibos": "Agar reklama beruvchi reklama qilinayotgan qiyoslash ishonchliligining faktik dalillarini taqdim etishi mumkin boʻlsa, agar bunda reklama foydalanuvchisini reklama chalgʻitib qoʻymasa va chalgʻitib qoʻyishi mumkin boʻlmasa, raqobatchining ishchanlik obroʻsiga yoki uning tovar belgisiga (xizmat koʻrsatish belgisiga), firma nomiga, tovariga yoki faoliyatiga putur yetkazmasa, qiyosiy reklamaga yoʻl qoʻyiladi."
+       }
+      ],
+      "parchalar": [
+       {
+        "start": 56,
+        "end": 65,
+        "matn": "eng arzon"
+       },
+       {
+        "start": 77,
+        "end": 88,
+        "matn": "eng sifatli"
+       }
+      ],
+      "signal": "eng",
+      "tur": "match",
+      "moslik": [
+       "regex"
+      ],
+      "ishonch": 1.0,
+      "izoh": "Asossiz ustunlik da'vosi: «eng arzon», «eng sifatli». Superlativ o'z-o'zidan taqiqlanmagan, lekin dalilsiz bo'lsa noto'g'ri reklama bo'lishi mumkin (5, 16-m.).",
+      "tavsiya": "Reklama beruvchidan da'voning faktik dalili so'ralsin (tadqiqot, reyting, solishtirma narxlar).",
+      "savol": "«eng arzon», «eng sifatli» da'vosini tasdiqlovchi tadqiqot, reyting yoki solishtirma narxlar bormi?",
+      "sanksiya": {
+       "kodlar": [
+        "S70"
+       ],
+       "bhm": [
+        70,
+        70
+       ],
+       "som": [
+        30800000,
+        30800000
+       ],
+       "iqtiboslar": [
+        {
+         "modda": 47,
+         "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+         "paragraflar": [
+          2
+         ],
+         "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+        }
+       ],
+       "izoh": null
+      },
+      "yetishmaydi": [],
+      "dalil": [],
+      "oxshash_qarorlar": [
+       {
+        "id": "P-TEXNOMART-2024",
+        "holat": "Texnomart, o'z Telegram kanali: \"Eng zo'r taklif\", \"eng yaxshi\" dalilsiz; muddatli to'lov narxi oshirilgan",
+        "moddalar": [
+         5,
+         16
+        ],
+        "natija": "Jarima va ko'rsatma",
+        "manba": "spot.uz/oz/2024/12/24/texnomart",
+        "sana": "2024-12-24",
+        "manba_turi": "OAV"
+       },
+       {
+        "id": "P-KORZINKA-2024",
+        "holat": "Korzinka: \"Самая низкая цена — в Korzinka\" dalilsiz",
+        "moddalar": [
+         5,
+         16
+        ],
+        "natija": "Jarima va 1 oyda tuzatish ko'rsatmasi",
+        "manba": "uz.kursiv.media",
+        "sana": "2024-07-17",
+        "manba_turi": "OAV"
+       },
+       {
+        "id": "P-1FIT-2025",
+        "holat": "1Fit: ijtimoiy tarmoqda bo'rttirilgan da'volar",
+        "moddalar": [
+         5,
+         16
+        ],
+        "natija": "Jarima",
+        "manba": "spot.uz",
+        "sana": "2025-09-19",
+        "manba_turi": "OAV"
+       }
+      ],
+      "id": "T2"
+     }
+    ],
+    "sanksiya": {
+     "kodlar": [
+      "S70"
+     ],
+     "bhm": [
+      70,
+      70
+     ],
+     "som": [
+      30800000,
+      30800000
+     ],
+     "iqtiboslar": [
+      {
+       "modda": 47,
+       "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+       "paragraflar": [
+        2
+       ],
+       "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+      }
+     ],
+     "izoh": null
+    },
+    "eslatmalar": [
+     {
+      "id": "N-OZ-SAHIFA",
+      "nomi": "Sotuvchining o'z sahifasi (2-m. 9-band)",
+      "matn": "Post sotuvchining o'z kanalida. Neytral tovar ma'lumoti (narx, xususiyat, assortiment) 2-m. 9-band istisnosiga kirishi mumkin. Aksiya, chegirma va \"eng zo'r\" kabi da'volar amaliyotda istisnoga kirmagan (Texnomart, Anorbank holatlari). Daraja pasaytirilmaydi.",
+      "iqtiboslar": [
+       {
+        "modda": 2,
+        "modda_nomi": "Ushbu Qonunning amal qilish sohasi",
+        "paragraflar": [
+         1,
+         10,
+         11
+        ],
+        "iqtibos": "Ushbu Qonunning amal qilishi: […] 9) ishlab chiqarilayotgan yoki realizatsiya qilinayotgan tovarlar haqida tovarlarni ishlab chiqaruvchilarning va (yoki) sotuvchilarning saytlariga yoki ijtimoiy tarmoqlardagi sahifalarga joylashtirilgan Internet jahon axborot tarmogʻidagi axborotga, agar koʻrsatilgan maʼlumotlar saytga yoki ijtimoiy tarmoqdagi sahifaga kiruvchilarni realizatsiya qilinayotgan tovarlar, ularning assortimenti, ulardan foydalanish qoidalari va boshqa xususiyatlar (xossalar) toʻgʻrisida xabardor qilish uchun moʻljallangan boʻlsa; […] 10) Internet jahon axborot tarmogʻining axborot-qidiruv tizimlaridagi soʻrovlar boʻyicha berilgan natijalarga nisbatan tatbiq etilmaydi."
+       }
+      ],
+      "parchalar": []
+     }
+    ],
+    "aralash_alifbo_sozlar": [],
+    "kanal": "mebel_markazi_tsh",
+    "kanal_turi": "sotuvchi",
+    "sana": "2026-12-02",
+    "sana_manbasi": "tekshiruv sanasi",
+    "vaqt_ms": 1.69,
+    "korib_chiqish": [],
+    "matn_manbasi": "Post matni"
+   }
+  }
+ ]
+}

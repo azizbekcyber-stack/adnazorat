@@ -1,0 +1,302 @@
+{
+  "meta": {
+    "type": "embedding",
+    "labels": [
+      "aksiya_konkurs",
+      "bfq",
+      "boshqa",
+      "dori",
+      "investitsiya_kripto",
+      "kochmas_mulk_avto",
+      "moliya_kredit",
+      "reklama_emas",
+      "xalq_tabobati"
+    ],
+    "encoder": "intfloat/multilingual-e5-small",
+    "encoder_prefix": "query: ",
+    "seed": 42,
+    "mask": [
+      "anor bank",
+      "anorbank",
+      "app store",
+      "appstore",
+      "arzon apteka",
+      "arzonapteka",
+      "asaxiy",
+      "asaxiyuz",
+      "avtoelon",
+      "avtoelonuz",
+      "buildings",
+      "daryo",
+      "dorixona uz",
+      "dorixona_uz",
+      "facebook",
+      "futboluz",
+      "gazeta",
+      "gazetauz",
+      "google play",
+      "instagram",
+      "kun.uz",
+      "kunuz",
+      "kunuzofficial",
+      "mashina bozori",
+      "mashina_bozori",
+      "moshinabozor",
+      "murad",
+      "muradbuildings",
+      "najot",
+      "najottalim",
+      "obuna boling",
+      "pdp",
+      "pdpuz",
+      "pinned",
+      "play market",
+      "playmarket",
+      "qalampir",
+      "rasmiy kanal",
+      "reklama",
+      "salomatlik",
+      "spot",
+      "spotuz",
+      "stadion",
+      "stadionuz",
+      "tabobat",
+      "telegram",
+      "texnomart",
+      "tiktok",
+      "uybor",
+      "uysot",
+      "uysot uz",
+      "uysot_uz",
+      "uzreport",
+      "uzum",
+      "uzum market",
+      "uzum_market",
+      "xushnudbek",
+      "youtube",
+      "zamon",
+      "zamonuz"
+    ],
+    "yaratilgan": "2026-12-02T07:51:06+00:00",
+    "malumot_xeshi": "a602d0a14a93b0fd",
+    "n": 3280,
+    "sklearn": "1.9.1",
+    "belgilar": "zaif (qoidalar + kanal)"
+  },
+  "malumot": {
+    "manbalar": {
+      "qoida": 441,
+      "lugat": 573,
+      "kanal": 2267
+    },
+    "tashlandi": {
+      "qisqa": 366,
+      "takror": 249,
+      "noaniq": 104
+    },
+    "kam_sinflar_tashlandi": {
+      "alkogol": 1
+    },
+    "sinflar": {
+      "reklama_emas": 2009,
+      "moliya_kredit": 43,
+      "aksiya_konkurs": 79,
+      "kochmas_mulk_avto": 442,
+      "dori": 120,
+      "bfq": 12,
+      "boshqa": 504,
+      "investitsiya_kripto": 13,
+      "xalq_tabobati": 58
+    }
+  },
+  "natija": {
+    "n_train": 2624,
+    "n_test": 656,
+    "sinflar": [
+      "aksiya_konkurs",
+      "bfq",
+      "boshqa",
+      "dori",
+      "investitsiya_kripto",
+      "kochmas_mulk_avto",
+      "moliya_kredit",
+      "reklama_emas",
+      "xalq_tabobati"
+    ],
+    "accuracy": 0.7942,
+    "macro_f1": 0.5551,
+    "weighted_f1": 0.8141,
+    "sinf_boyicha": {
+      "aksiya_konkurs": {
+        "precision": 0.3939,
+        "recall": 0.8125,
+        "f1-score": 0.5306,
+        "support": 16.0
+      },
+      "bfq": {
+        "precision": 0.2,
+        "recall": 0.5,
+        "f1-score": 0.2857,
+        "support": 2.0
+      },
+      "boshqa": {
+        "precision": 0.6792,
+        "recall": 0.7129,
+        "f1-score": 0.6957,
+        "support": 101.0
+      },
+      "dori": {
+        "precision": 0.6875,
+        "recall": 0.9167,
+        "f1-score": 0.7857,
+        "support": 24.0
+      },
+      "investitsiya_kripto": {
+        "precision": 0.2,
+        "recall": 0.5,
+        "f1-score": 0.2857,
+        "support": 2.0
+      },
+      "kochmas_mulk_avto": {
+        "precision": 0.8556,
+        "recall": 0.875,
+        "f1-score": 0.8652,
+        "support": 88.0
+      },
+      "moliya_kredit": {
+        "precision": 0.15,
+        "recall": 0.3333,
+        "f1-score": 0.2069,
+        "support": 9.0
+      },
+      "reklama_emas": {
+        "precision": 0.9641,
+        "recall": 0.801,
+        "f1-score": 0.875,
+        "support": 402.0
+      },
+      "xalq_tabobati": {
+        "precision": 0.3226,
+        "recall": 0.8333,
+        "f1-score": 0.4651,
+        "support": 12.0
+      }
+    },
+    "xatolar_matritsasi": {
+      "qatorlar_kutilgan": [
+        "aksiya_konkurs",
+        "bfq",
+        "boshqa",
+        "dori",
+        "investitsiya_kripto",
+        "kochmas_mulk_avto",
+        "moliya_kredit",
+        "reklama_emas",
+        "xalq_tabobati"
+      ],
+      "matritsa": [
+        [
+          13,
+          0,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          14,
+          0,
+          72,
+          1,
+          0,
+          2,
+          3,
+          7,
+          2
+        ],
+        [
+          0,
+          1,
+          0,
+          22,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          3,
+          0,
+          0,
+          77,
+          2,
+          2,
+          2
+        ],
+        [
+          1,
+          0,
+          2,
+          0,
+          0,
+          1,
+          3,
+          2,
+          0
+        ],
+        [
+          3,
+          3,
+          24,
+          9,
+          4,
+          10,
+          12,
+          322,
+          15
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          10
+        ]
+      ]
+    },
+    "oqitish_s": 104.47,
+    "bashorat_ms_bitta": 0.001
+  }
+}

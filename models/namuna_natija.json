@@ -1,0 +1,1785 @@
+{
+  "matn_tahlili": {
+    "id": "85b7dd7a656f",
+    "kirish_turi": "matn",
+    "yaratilgan": "2026-12-02T07:51:17.652+00:00",
+    "dalil": {
+      "sha256": "d91c26987a740089d13e77305da4fcd797a62539c0370c099db32428c8db09b8",
+      "havola": null,
+      "olingan_vaqt": "2026-12-02T07:51:17.652+00:00"
+    },
+    "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.",
+    "rejim": {
+      "llm": "none",
+      "llm_xato": null,
+      "model": "category_tfidf.joblib",
+      "foto_oqish": null,
+      "chetga_chiqdi": false
+    },
+    "matn": "iPhone 15 Pro atigi 899$! Faqat bugun -50%. Toshkentdagi eng arzon narx!",
+    "til": "uz_latn",
+    "kategoriya": "boshqa",
+    "kategoriyalar": [],
+    "kategoriya_ballari": {
+      "dori": 0.15,
+      "bfq": 0.02,
+      "xalq_tabobati": 0.09,
+      "investitsiya_kripto": 0.05,
+      "moliya_kredit": 0.11,
+      "kochmas_mulk_avto": 0.72,
+      "aksiya_konkurs": 0.18,
+      "boshqa": 0.47
+    },
+    "daraja": "QIZIL",
+    "reklama_ehtimoli": "reklama",
+    "reklama_ehtimoli_sabab": [
+      "tijoriy:  -50%"
+    ],
+    "topilmalar": [
+      {
+        "qoida_id": "R-VALYUTA",
+        "nomi": "Narx chet el valyutasida",
+        "moddalar": [
+          16
+        ],
+        "daraja": "QIZIL",
+        "iqtiboslar": [
+          {
+            "modda": 16,
+            "modda_nomi": "Reklamaga doir asosiy talablar",
+            "paragraflar": [
+              2,
+              13
+            ],
+            "iqtibos": "Reklamada quyidagilar taqiqlanadi: […] narxlarni (tariflarni) chet el valyutasida koʻrsatish;"
+          }
+        ],
+        "parchalar": [
+          {
+            "start": 20,
+            "end": 24,
+            "matn": "899$"
+          }
+        ],
+        "signal": "raqam_va_valyuta",
+        "tur": "match",
+        "moslik": [
+          "regex"
+        ],
+        "ishonch": 1.0,
+        "izoh": "Narx chet el valyutasida ko'rsatilgan: «899$». 16-modda buni to'g'ridan-to'g'ri taqiqlaydi.",
+        "tavsiya": "Narx so'mda ko'rsatilishi kerak. Agar bu narx emas, valyuta kursi haqidagi xabar bo'lsa, topilmani rad eting.",
+        "savol": "Bu tovar yoki xizmat narximi? Reklama beruvchi tadbirkormi?",
+        "sanksiya": {
+          "kodlar": [
+            "S70"
+          ],
+          "bhm": [
+            70,
+            70
+          ],
+          "som": [
+            30800000,
+            30800000
+          ],
+          "iqtiboslar": [
+            {
+              "modda": 47,
+              "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+              "paragraflar": [
+                2
+              ],
+              "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+            }
+          ],
+          "izoh": null
+        },
+        "yetishmaydi": [],
+        "dalil": [],
+        "oxshash_qarorlar": [
+          {
+            "id": "P-KOCHMAS-MULK-2025",
+            "holat": "9 ta ko'chmas mulk Telegram kanali: narx dollarda",
+            "moddalar": [
+              16
+            ],
+            "natija": "Tushuntirish, reklamalar tuzatildi",
+            "manba": "uznews.uz/ru/news/105221",
+            "sana": "2025-11-27",
+            "manba_turi": "OAV"
+          }
+        ],
+        "id": "T1"
+      },
+      {
+        "qoida_id": "R-SOXTA-CHEGIRMA",
+        "nomi": "Chalg'ituvchi chegirma yoki shoshirish (eski narx yo'q, \"faqat bugun\")",
+        "moddalar": [
+          5
+        ],
+        "daraja": "SARIQ",
+        "iqtiboslar": [
+          {
+            "modda": 5,
+            "modda_nomi": "Asosiy tushunchalar",
+            "paragraflar": [
+              5
+            ],
+            "iqtibos": "notoʻgʻri (insofsiz, bila turib yolgʻon) reklama — noaniqligi, bir xil maʼnoli boʻlmaganligi, boʻrttirib yuborilishi, yashirib ketilishi, tarqatilish vaqti, joyi va usuliga nisbatan talablarning hamda qonunchilikda nazarda tutilgan boshqa talablarning buzilishi natijasida reklamadan foydalanuvchilarni chalgʻitadigan yoki chalgʻitishi mumkin boʻlgan, yuridik va jismoniy shaxslarga, shuningdek jamiyat hamda davlat manfaatlariga moddiy zarar va maʼnaviy ziyon yetkazishi mumkin boʻlgan reklama;"
+          }
+        ],
+        "parchalar": [
+          {
+            "start": 26,
+            "end": 37,
+            "matn": "Faqat bugun"
+          },
+          {
+            "start": 38,
+            "end": 42,
+            "matn": "-50%"
+          }
+        ],
+        "signal": "shoshirish+chegirma_eski_narxsiz",
+        "tur": "match",
+        "moslik": [
+          "keyword",
+          "regex"
+        ],
+        "ishonch": 1.0,
+        "izoh": "Shoshiruvchi yoki chegirma da'vosi: «Faqat bugun». Eski narx yoki muddat dalili bo'lmasa, noto'g'ri reklama bo'lishi mumkin (5-m.). Katta chegirma: «-50%», lekin eski narx ko'rsatilmagan (5-m.).",
+        "tavsiya": "Kanal tarixida bir xil \"faqat bugun\" takrorlanganini va eski narx haqiqatda bo'lganini tekshiring.",
+        "savol": "Chegirmadan oldingi narx qancha bo'lgan va qancha muddat amal qilgan? Bu da'vo kanalda takrorlanadimi?",
+        "sanksiya": {
+          "kodlar": [
+            "S70"
+          ],
+          "bhm": [
+            70,
+            70
+          ],
+          "som": [
+            30800000,
+            30800000
+          ],
+          "iqtiboslar": [
+            {
+              "modda": 47,
+              "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+              "paragraflar": [
+                2
+              ],
+              "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+            }
+          ],
+          "izoh": null
+        },
+        "yetishmaydi": [],
+        "dalil": [],
+        "oxshash_qarorlar": [],
+        "id": "T2"
+      },
+      {
+        "qoida_id": "R-SUPERLATIV",
+        "nomi": "Asossiz ustunlik yoki qiyos (dalil so'ralsin)",
+        "moddalar": [
+          5,
+          16
+        ],
+        "daraja": "SARIQ",
+        "iqtiboslar": [
+          {
+            "modda": 5,
+            "modda_nomi": "Asosiy tushunchalar",
+            "paragraflar": [
+              5
+            ],
+            "iqtibos": "notoʻgʻri (insofsiz, bila turib yolgʻon) reklama — noaniqligi, bir xil maʼnoli boʻlmaganligi, boʻrttirib yuborilishi, yashirib ketilishi, tarqatilish vaqti, joyi va usuliga nisbatan talablarning hamda qonunchilikda nazarda tutilgan boshqa talablarning buzilishi natijasida reklamadan foydalanuvchilarni chalgʻitadigan yoki chalgʻitishi mumkin boʻlgan, yuridik va jismoniy shaxslarga, shuningdek jamiyat hamda davlat manfaatlariga moddiy zarar va maʼnaviy ziyon yetkazishi mumkin boʻlgan reklama;"
+          },
+          {
+            "modda": 16,
+            "modda_nomi": "Reklamaga doir asosiy talablar",
+            "paragraflar": [
+              1
+            ],
+            "iqtibos": "Agar reklama beruvchi reklama qilinayotgan qiyoslash ishonchliligining faktik dalillarini taqdim etishi mumkin boʻlsa, agar bunda reklama foydalanuvchisini reklama chalgʻitib qoʻymasa va chalgʻitib qoʻyishi mumkin boʻlmasa, raqobatchining ishchanlik obroʻsiga yoki uning tovar belgisiga (xizmat koʻrsatish belgisiga), firma nomiga, tovariga yoki faoliyatiga putur yetkazmasa, qiyosiy reklamaga yoʻl qoʻyiladi."
+          }
+        ],
+        "parchalar": [
+          {
+            "start": 57,
+            "end": 66,
+            "matn": "eng arzon"
+          }
+        ],
+        "signal": "eng",
+        "tur": "match",
+        "moslik": [
+          "regex"
+        ],
+        "ishonch": 1.0,
+        "izoh": "Asossiz ustunlik da'vosi: «eng arzon». Superlativ o'z-o'zidan taqiqlanmagan, lekin dalilsiz bo'lsa noto'g'ri reklama bo'lishi mumkin (5, 16-m.).",
+        "tavsiya": "Reklama beruvchidan da'voning faktik dalili so'ralsin (tadqiqot, reyting, solishtirma narxlar).",
+        "savol": "«eng arzon» da'vosini tasdiqlovchi tadqiqot, reyting yoki solishtirma narxlar bormi?",
+        "sanksiya": {
+          "kodlar": [
+            "S70"
+          ],
+          "bhm": [
+            70,
+            70
+          ],
+          "som": [
+            30800000,
+            30800000
+          ],
+          "iqtiboslar": [
+            {
+              "modda": 47,
+              "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+              "paragraflar": [
+                2
+              ],
+              "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+            }
+          ],
+          "izoh": null
+        },
+        "yetishmaydi": [],
+        "dalil": [],
+        "oxshash_qarorlar": [
+          {
+            "id": "P-TEXNOMART-2024",
+            "holat": "Texnomart, o'z Telegram kanali: \"Eng zo'r taklif\", \"eng yaxshi\" dalilsiz; muddatli to'lov narxi oshirilgan",
+            "moddalar": [
+              5,
+              16
+            ],
+            "natija": "Jarima va ko'rsatma",
+            "manba": "spot.uz/oz/2024/12/24/texnomart",
+            "sana": "2024-12-24",
+            "manba_turi": "OAV"
+          },
+          {
+            "id": "P-KORZINKA-2024",
+            "holat": "Korzinka: \"Самая низкая цена — в Korzinka\" dalilsiz",
+            "moddalar": [
+              5,
+              16
+            ],
+            "natija": "Jarima va 1 oyda tuzatish ko'rsatmasi",
+            "manba": "uz.kursiv.media",
+            "sana": "2024-07-17",
+            "manba_turi": "OAV"
+          },
+          {
+            "id": "P-1FIT-2025",
+            "holat": "1Fit: ijtimoiy tarmoqda bo'rttirilgan da'volar",
+            "moddalar": [
+              5,
+              16
+            ],
+            "natija": "Jarima",
+            "manba": "spot.uz",
+            "sana": "2025-09-19",
+            "manba_turi": "OAV"
+          }
+        ],
+        "id": "T3"
+      }
+    ],
+    "sanksiya": {
+      "kodlar": [
+        "S70"
+      ],
+      "bhm": [
+        70,
+        70
+      ],
+      "som": [
+        30800000,
+        30800000
+      ],
+      "iqtiboslar": [
+        {
+          "modda": 47,
+          "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+          "paragraflar": [
+            2
+          ],
+          "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+        }
+      ],
+      "izoh": null
+    },
+    "eslatmalar": [],
+    "aralash_alifbo_sozlar": [],
+    "kanal": null,
+    "kanal_turi": null,
+    "sana": "2026-12-02",
+    "sana_manbasi": "tekshiruv sanasi",
+    "vaqt_ms": 1.34,
+    "korib_chiqish": []
+  },
+  "kanal_bilan": {
+    "id": "d245496aaf57",
+    "kirish_turi": "matn",
+    "yaratilgan": "2026-12-02T07:51:17.656+00:00",
+    "dalil": {
+      "sha256": "e366da928b38c76f37acc4e2b6d3827f34d6711dadf1ef538e4b0a48b184a718",
+      "havola": null,
+      "olingan_vaqt": "2026-12-02T07:51:17.656+00:00"
+    },
+    "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.",
+    "rejim": {
+      "llm": "none",
+      "llm_xato": null,
+      "model": "category_tfidf.joblib",
+      "foto_oqish": null,
+      "chetga_chiqdi": false
+    },
+    "matn": "Cobalt 2020 egasidan sotiladi, 11 000$. Tel: +998 90 123 45 67",
+    "til": "uz_latn",
+    "kategoriya": "kochmas_mulk_avto",
+    "kategoriyalar": [
+      "kochmas_mulk_avto"
+    ],
+    "kategoriya_ballari": {
+      "dori": 0.05,
+      "bfq": 0.01,
+      "xalq_tabobati": 0.05,
+      "investitsiya_kripto": 0.01,
+      "moliya_kredit": 0.02,
+      "kochmas_mulk_avto": 2.69,
+      "aksiya_konkurs": 0.01,
+      "boshqa": 0.13
+    },
+    "daraja": "SARIQ",
+    "reklama_ehtimoli": "reklama",
+    "reklama_ehtimoli_sabab": [
+      "tijoriy: +998 90 123 45 67, sotiladi"
+    ],
+    "topilmalar": [
+      {
+        "qoida_id": "R-VALYUTA",
+        "nomi": "Narx chet el valyutasida",
+        "moddalar": [
+          16
+        ],
+        "daraja": "SARIQ",
+        "iqtiboslar": [
+          {
+            "modda": 16,
+            "modda_nomi": "Reklamaga doir asosiy talablar",
+            "paragraflar": [
+              2,
+              13
+            ],
+            "iqtibos": "Reklamada quyidagilar taqiqlanadi: […] narxlarni (tariflarni) chet el valyutasida koʻrsatish;"
+          }
+        ],
+        "parchalar": [
+          {
+            "start": 31,
+            "end": 38,
+            "matn": "11 000$"
+          }
+        ],
+        "signal": "raqam_va_valyuta",
+        "tur": "match",
+        "moslik": [
+          "regex"
+        ],
+        "ishonch": 1.0,
+        "izoh": "Narx chet el valyutasida: «11 000$». Bu jismoniy shaxsning xususiy e'loni bo'lishi mumkin: 2-m. 5-band bo'yicha tadbirkorlik bilan bog'liq bo'lmagan e'longa qonun tatbiq etilmaydi. Istisnoni tekshiring: sotuvchi tadbirkor (avtosalon, rieltor, quruvchi) bo'lsa QIZIL. Kanalning o'zi tadbirkorniki bo'lsa, daraja pasaytirilmaydi.",
+        "tavsiya": "Narx so'mda ko'rsatilishi kerak. Agar bu narx emas, valyuta kursi haqidagi xabar bo'lsa, topilmani rad eting.",
+        "savol": "Sotuvchi tadbirkormi (avtosalon, rieltor, quruvchi) yoki o'z mulkini sotayotgan jismoniy shaxsmi?",
+        "sanksiya": {
+          "kodlar": [
+            "S70"
+          ],
+          "bhm": [
+            70,
+            70
+          ],
+          "som": [
+            30800000,
+            30800000
+          ],
+          "iqtiboslar": [
+            {
+              "modda": 47,
+              "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+              "paragraflar": [
+                2
+              ],
+              "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+            }
+          ],
+          "izoh": null
+        },
+        "yetishmaydi": [],
+        "dalil": [],
+        "oxshash_qarorlar": [
+          {
+            "id": "P-KOCHMAS-MULK-2025",
+            "holat": "9 ta ko'chmas mulk Telegram kanali: narx dollarda",
+            "moddalar": [
+              16
+            ],
+            "natija": "Tushuntirish, reklamalar tuzatildi",
+            "manba": "uznews.uz/ru/news/105221",
+            "sana": "2025-11-27",
+            "manba_turi": "OAV"
+          }
+        ],
+        "id": "T1"
+      }
+    ],
+    "sanksiya": {
+      "kodlar": [
+        "S70"
+      ],
+      "bhm": [
+        70,
+        70
+      ],
+      "som": [
+        30800000,
+        30800000
+      ],
+      "iqtiboslar": [
+        {
+          "modda": 47,
+          "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+          "paragraflar": [
+            2
+          ],
+          "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+        }
+      ],
+      "izoh": null
+    },
+    "eslatmalar": [
+      {
+        "id": "N-XUSUSIY-ELON",
+        "nomi": "Xususiy e'lon bo'lishi mumkin (2-m. 5-band)",
+        "matn": "E'lon tadbirkorlik faoliyati bilan bog'liq bo'lmagan xususiy e'lon bo'lishi mumkin (masalan, o'z mashinasini sotayotgan jismoniy shaxs). Daraja pasaytirilmaydi, inspektor tekshiradi.",
+        "iqtiboslar": [
+          {
+            "modda": 2,
+            "modda_nomi": "Ushbu Qonunning amal qilish sohasi",
+            "paragraflar": [
+              1,
+              6,
+              11
+            ],
+            "iqtibos": "Ushbu Qonunning amal qilishi: […] 5) jismoniy yoki yuridik shaxslarning tadbirkorlik faoliyatini amalga oshirish bilan bogʻliq boʻlmagan eʼlonlariga; […] 10) Internet jahon axborot tarmogʻining axborot-qidiruv tizimlaridagi soʻrovlar boʻyicha berilgan natijalarga nisbatan tatbiq etilmaydi."
+          }
+        ],
+        "parchalar": [
+          {
+            "start": 12,
+            "end": 20,
+            "matn": "egasidan"
+          }
+        ]
+      }
+    ],
+    "aralash_alifbo_sozlar": [],
+    "kanal": "avtoelonuz",
+    "kanal_turi": "elonlar",
+    "sana": "2026-12-02",
+    "sana_manbasi": "tekshiruv sanasi",
+    "vaqt_ms": 1.33,
+    "korib_chiqish": []
+  },
+  "aksiya_muddati": {
+    "id": "d9c7da0fe310",
+    "kirish_turi": "matn",
+    "yaratilgan": "2026-12-02T07:51:17.660+00:00",
+    "dalil": {
+      "sha256": "e0cce7fa741488c0b078b28553462aab2395b544db286a7283c1b48261818a78",
+      "havola": null,
+      "olingan_vaqt": "2026-12-02T07:51:17.660+00:00"
+    },
+    "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.",
+    "rejim": {
+      "llm": "none",
+      "llm_xato": null,
+      "model": "category_tfidf.joblib",
+      "foto_oqish": null,
+      "chetga_chiqdi": false
+    },
+    "matn": "Aksiya 30.11.2026 gacha! Barcha tariflarga 50% chegirma",
+    "til": "uz_latn",
+    "kategoriya": "aksiya_konkurs",
+    "kategoriyalar": [
+      "aksiya_konkurs"
+    ],
+    "kategoriya_ballari": {
+      "dori": 0.04,
+      "bfq": 0.01,
+      "xalq_tabobati": 0.08,
+      "investitsiya_kripto": 0.08,
+      "moliya_kredit": 0.12,
+      "kochmas_mulk_avto": 0.23,
+      "aksiya_konkurs": 1.32,
+      "boshqa": 0.83
+    },
+    "daraja": "SARIQ",
+    "reklama_ehtimoli": "reklama",
+    "reklama_ehtimoli_sabab": [
+      "tijoriy: chegirma"
+    ],
+    "topilmalar": [
+      {
+        "qoida_id": "R-AKSIYA-MUDDAT",
+        "nomi": "Aksiya muddati tugagan, reklama hali tarqatilmoqda",
+        "moddalar": [
+          5,
+          16
+        ],
+        "daraja": "SARIQ",
+        "iqtiboslar": [
+          {
+            "modda": 5,
+            "modda_nomi": "Asosiy tushunchalar",
+            "paragraflar": [
+              5
+            ],
+            "iqtibos": "notoʻgʻri (insofsiz, bila turib yolgʻon) reklama — noaniqligi, bir xil maʼnoli boʻlmaganligi, boʻrttirib yuborilishi, yashirib ketilishi, tarqatilish vaqti, joyi va usuliga nisbatan talablarning hamda qonunchilikda nazarda tutilgan boshqa talablarning buzilishi natijasida reklamadan foydalanuvchilarni chalgʻitadigan yoki chalgʻitishi mumkin boʻlgan, yuridik va jismoniy shaxslarga, shuningdek jamiyat hamda davlat manfaatlariga moddiy zarar va maʼnaviy ziyon yetkazishi mumkin boʻlgan reklama;"
+          },
+          {
+            "modda": 16,
+            "modda_nomi": "Reklamaga doir asosiy talablar",
+            "paragraflar": [
+              0
+            ],
+            "iqtibos": "Nomaqbul reklamaga yoʻl qoʻyilmaydi."
+          }
+        ],
+        "parchalar": [
+          {
+            "start": 7,
+            "end": 17,
+            "matn": "30.11.2026"
+          }
+        ],
+        "signal": "sana:gacha",
+        "tur": "match",
+        "moslik": [
+          "date"
+        ],
+        "ishonch": 0.8,
+        "izoh": "Aksiya muddati «30.11.2026» (2026-11-30) tugagan, reklama esa 2026-12-01 da (post sanasi) hali tarqatilmoqda. Aksiya uzaytirilmagan bo'lsa, tarqatilish vaqti bo'yicha chalg'itadigan noto'g'ri reklama (5-m.); nomaqbul reklamaga yo'l qo'yilmaydi (16-m.).",
+        "tavsiya": "Reklama beruvchidan aksiya uzaytirilganini tasdiqlovchi hujjat so'ralsin; uzaytirilmagan bo'lsa, reklamani olib tashlash talab qilinadi.",
+        "savol": "Aksiya 2026-11-30 dan keyin uzaytirilganmi? Uzaytirilmagan bo'lsa, reklama nega hali tarqatilmoqda?",
+        "sanksiya": {
+          "kodlar": [
+            "S70"
+          ],
+          "bhm": [
+            70,
+            70
+          ],
+          "som": [
+            30800000,
+            30800000
+          ],
+          "iqtiboslar": [
+            {
+              "modda": 47,
+              "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+              "paragraflar": [
+                2
+              ],
+              "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+            }
+          ],
+          "izoh": null
+        },
+        "yetishmaydi": [],
+        "dalil": [],
+        "oxshash_qarorlar": [],
+        "id": "T1"
+      },
+      {
+        "qoida_id": "R-SOXTA-CHEGIRMA",
+        "nomi": "Chalg'ituvchi chegirma yoki shoshirish (eski narx yo'q, \"faqat bugun\")",
+        "moddalar": [
+          5
+        ],
+        "daraja": "SARIQ",
+        "iqtiboslar": [
+          {
+            "modda": 5,
+            "modda_nomi": "Asosiy tushunchalar",
+            "paragraflar": [
+              5
+            ],
+            "iqtibos": "notoʻgʻri (insofsiz, bila turib yolgʻon) reklama — noaniqligi, bir xil maʼnoli boʻlmaganligi, boʻrttirib yuborilishi, yashirib ketilishi, tarqatilish vaqti, joyi va usuliga nisbatan talablarning hamda qonunchilikda nazarda tutilgan boshqa talablarning buzilishi natijasida reklamadan foydalanuvchilarni chalgʻitadigan yoki chalgʻitishi mumkin boʻlgan, yuridik va jismoniy shaxslarga, shuningdek jamiyat hamda davlat manfaatlariga moddiy zarar va maʼnaviy ziyon yetkazishi mumkin boʻlgan reklama;"
+          }
+        ],
+        "parchalar": [
+          {
+            "start": 43,
+            "end": 55,
+            "matn": "50% chegirma"
+          }
+        ],
+        "signal": "chegirma_eski_narxsiz",
+        "tur": "match",
+        "moslik": [
+          "regex"
+        ],
+        "ishonch": 1.0,
+        "izoh": "Katta chegirma: «50% chegirma», lekin eski narx ko'rsatilmagan (5-m.).",
+        "tavsiya": "Kanal tarixida bir xil \"faqat bugun\" takrorlanganini va eski narx haqiqatda bo'lganini tekshiring.",
+        "savol": "Chegirmadan oldingi narx qancha bo'lgan va qancha muddat amal qilgan? Bu da'vo kanalda takrorlanadimi?",
+        "sanksiya": {
+          "kodlar": [
+            "S70"
+          ],
+          "bhm": [
+            70,
+            70
+          ],
+          "som": [
+            30800000,
+            30800000
+          ],
+          "iqtiboslar": [
+            {
+              "modda": 47,
+              "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+              "paragraflar": [
+                2
+              ],
+              "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+            }
+          ],
+          "izoh": null
+        },
+        "yetishmaydi": [],
+        "dalil": [],
+        "oxshash_qarorlar": [],
+        "id": "T2"
+      }
+    ],
+    "sanksiya": {
+      "kodlar": [
+        "S70"
+      ],
+      "bhm": [
+        70,
+        70
+      ],
+      "som": [
+        30800000,
+        30800000
+      ],
+      "iqtiboslar": [
+        {
+          "modda": 47,
+          "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+          "paragraflar": [
+            2
+          ],
+          "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+        }
+      ],
+      "izoh": null
+    },
+    "eslatmalar": [],
+    "aralash_alifbo_sozlar": [],
+    "kanal": null,
+    "kanal_turi": null,
+    "sana": "2026-12-01",
+    "sana_manbasi": "post sanasi",
+    "vaqt_ms": 0.95,
+    "korib_chiqish": []
+  },
+  "rasm_tahlili": {
+    "id": "6186be27fc72",
+    "kirish_turi": "rasm",
+    "yaratilgan": "2026-12-02T07:51:20.080+00:00",
+    "dalil": {
+      "sha256": "b5f4e67f6489136cbe8eeecc20a8545944a1227a3411f34d69dd569939cb76ba",
+      "fayl": "b5f4e67f6489136cbe8eeecc20a8545944a1227a3411f34d69dd569939cb76ba.png",
+      "havola": null,
+      "olingan_vaqt": "2026-12-02T07:51:20.080+00:00"
+    },
+    "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.",
+    "rejim": {
+      "llm": "none",
+      "llm_xato": null,
+      "model": "category_tfidf.joblib",
+      "foto_oqish": null,
+      "chetga_chiqdi": false
+    },
+    "matn": "Kredit 0%*\n5 daqiqada kartangizga!\n*yillik 56% stavka, 24 oy, qo'shimcha komissiya 3%",
+    "til": "uz_latn",
+    "kategoriya": "moliya_kredit",
+    "kategoriyalar": [
+      "moliya_kredit"
+    ],
+    "kategoriya_ballari": {
+      "dori": 0.15,
+      "bfq": 0.03,
+      "xalq_tabobati": 0.14,
+      "investitsiya_kripto": 0.05,
+      "moliya_kredit": 1.41,
+      "kochmas_mulk_avto": 0.23,
+      "aksiya_konkurs": 0.06,
+      "boshqa": 0.57
+    },
+    "daraja": "SARIQ",
+    "reklama_ehtimoli": "reklama",
+    "reklama_ehtimoli_sabab": [
+      "reklama vositasi: Tashqi reklama (banner, bekat, metro)"
+    ],
+    "topilmalar": [
+      {
+        "qoida_id": "R-LITSENZIYA",
+        "nomi": "Litsenziya talab qilinadigan moliyaviy faoliyat: litsenziya ma'lumoti yo'q",
+        "moddalar": [
+          16,
+          42
+        ],
+        "daraja": "SARIQ",
+        "iqtiboslar": [
+          {
+            "modda": 42,
+            "modda_nomi": "Qimmatli qogʻozlarning va aholi mablagʻlarini jalb etish bilan bogʻliq xizmatlarning reklamasi",
+            "paragraflar": [
+              0
+            ],
+            "iqtibos": "Qimmatli qogʻozlar va aholi mablagʻlarini jalb etish bilan bogʻliq xizmatlar (bank, sugʻurta xizmatlari va koʻrsatilishi litsenziya yoki ruxsat etish xususiyatiga ega hujjatlarni olishni talab qiladigan faoliyat bilan bogʻliq boshqa xizmatlar) yoki ushbu xizmatlarni koʻrsatuvchi shaxslar faqat shunday faoliyat turini amalga oshirish huquqini tasdiqlovchi tegishli litsenziya yoki ruxsat etish xususiyatiga ega hujjat mavjud boʻlgan taqdirda reklama qilinishi mumkin."
+          }
+        ],
+        "parchalar": [],
+        "signal": "litsenziya",
+        "tur": "missing",
+        "moslik": [
+          "missing"
+        ],
+        "ishonch": 0.6,
+        "izoh": "Moliyaviy yoki investitsiya xizmati reklamasida litsenziya (ruxsatnoma) ma'lumoti topilmadi. Reestrda tekshirilsin (42-m.). (OCR mayda shriftni o'qimagan bo'lishi mumkin: rasmni tekshiring.)",
+        "tavsiya": "Markaziy bank yoki tegishli reestrda reklama beruvchining litsenziyasini tekshiring. Litsenziya yo'q bo'lsa QIZIL.",
+        "savol": "Reklama beruvchida Markaziy bank (yoki tegishli organ) litsenziyasi bormi? Reestrda tekshiring.",
+        "sanksiya": {
+          "kodlar": [
+            "S100"
+          ],
+          "bhm": [
+            100,
+            100
+          ],
+          "som": [
+            44000000,
+            44000000
+          ],
+          "iqtiboslar": [
+            {
+              "modda": 47,
+              "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+              "paragraflar": [
+                1
+              ],
+              "iqtibos": "ishlab chiqarilishi, realizatsiya qilinishi yoki reklama qilinishi qonunchilikda taqiqlangan yoki cheklangan mahsulot toʻgʻrisida reklama tarqatganlik — bazaviy hisoblash miqdorining yuz baravari miqdorida jarima solishga sabab boʻladi;"
+            }
+          ],
+          "izoh": null
+        },
+        "yetishmaydi": [
+          "litsenziya"
+        ],
+        "dalil": [
+          {
+            "start": 0,
+            "end": 6,
+            "matn": "Kredit"
+          }
+        ],
+        "oxshash_qarorlar": [
+          {
+            "id": "P-QURUVCHILAR-REESTRI-2026",
+            "holat": "Quruvchilar reestrida yo'q uy-joy reklamasi",
+            "moddalar": [
+              16
+            ],
+            "natija": "Jarima",
+            "manba": "spot.uz",
+            "sana": "2026-07-30",
+            "manba_turi": "OAV"
+          }
+        ],
+        "rasmdagi_joylar": [
+          [
+            [
+              36.0,
+              26.0
+            ],
+            [
+              457.0,
+              26.0
+            ],
+            [
+              457.0,
+              116.0
+            ],
+            [
+              36.0,
+              116.0
+            ]
+          ]
+        ],
+        "id": "T1"
+      },
+      {
+        "qoida_id": "R-YASHIRIN-SHART",
+        "nomi": "Muhim shartni yashirish: \"*\" izohsiz, \"shartlar amal qiladi\", \"batafsil menejerdan\"",
+        "moddalar": [
+          16
+        ],
+        "daraja": "SARIQ",
+        "iqtiboslar": [
+          {
+            "modda": 16,
+            "modda_nomi": "Reklamaga doir asosiy talablar",
+            "paragraflar": [
+              2,
+              15
+            ],
+            "iqtibos": "Reklamada quyidagilar taqiqlanadi: […] tovar toʻgʻrisidagi, uni olish yoki undan foydalanish shartlari haqidagi muhim maʼlumotlarni yashirish va (yoki) oʻqish uchun farqlab olishni qiyinlashtiradigan qilib tasvirlash, agar bunda axborotning mazmuni buzib koʻrsatilsa va reklamadan foydalanuvchilarni chalgʻitsa;"
+          }
+        ],
+        "parchalar": [
+          {
+            "start": 8,
+            "end": 10,
+            "matn": "%*"
+          },
+          {
+            "start": 35,
+            "end": 85,
+            "matn": "*yillik 56% stavka, 24 oy, qo'shimcha komissiya 3%"
+          }
+        ],
+        "signal": "yulduzcha+mayda_shrift",
+        "tur": "match",
+        "moslik": [
+          "ocr",
+          "regex"
+        ],
+        "ishonch": 1.0,
+        "izoh": "Muhim shart yashirilgan bo'lishi mumkin: «%*» (16-m.). Rasmda mayda shrift bo'lsa, o'qilishini tekshiring. Rasmda 1 ta satr asosiy matndan ancha mayda (balandligi eng katta yozuvning 26% idan kam): «*yillik 56% stavka, 24 oy, qo'shimcha komissiya 3%». Unda shart bor: muhim shart o'qish qiyin qilib berilmaganini tekshiring (16-m.).",
+        "tavsiya": "Yulduzcha izohi va shartlar asosiy matn bilan bir xil o'qiladigan qilib berilganini tekshiring.",
+        "savol": "Yulduzcha yoki mayda shriftdagi shart asosiy matn bilan bir xil o'qiladimi?",
+        "sanksiya": {
+          "kodlar": [
+            "S70"
+          ],
+          "bhm": [
+            70,
+            70
+          ],
+          "som": [
+            30800000,
+            30800000
+          ],
+          "iqtiboslar": [
+            {
+              "modda": 47,
+              "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+              "paragraflar": [
+                2
+              ],
+              "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+            }
+          ],
+          "izoh": null
+        },
+        "yetishmaydi": [],
+        "dalil": [],
+        "oxshash_qarorlar": [
+          {
+            "id": "P-ROODELL-2025",
+            "holat": "Roodell (Kia Sonet): \"0% muddatli to'lov\", qo'shimcha to'lovlar yashirilgan",
+            "moddalar": [
+              43
+            ],
+            "natija": "Jarima va ko'rsatma",
+            "manba": "raqobat.gov.uz",
+            "sana": "2025-07-01",
+            "manba_turi": "RASMIY"
+          },
+          {
+            "id": "P-ANORBANK-2026",
+            "holat": "Anorbank, o'z Instagram sahifasi: promo postda limit va komissiya ko'rsatilmagan",
+            "moddalar": [
+              16,
+              43
+            ],
+            "natija": "Jarima",
+            "manba": "gazeta.uz/oz/2026/07/09/anorbank",
+            "sana": "2026-07-09",
+            "manba_turi": "OAV"
+          }
+        ],
+        "rasmdagi_joylar": [
+          [
+            [
+              36.0,
+              26.0
+            ],
+            [
+              457.0,
+              26.0
+            ],
+            [
+              457.0,
+              116.0
+            ],
+            [
+              36.0,
+              116.0
+            ]
+          ],
+          [
+            [
+              39.0,
+              193.0
+            ],
+            [
+              383.0,
+              193.0
+            ],
+            [
+              383.0,
+              216.0
+            ],
+            [
+              39.0,
+              216.0
+            ]
+          ]
+        ],
+        "id": "T2"
+      }
+    ],
+    "sanksiya": {
+      "kodlar": [
+        "S100"
+      ],
+      "bhm": [
+        100,
+        100
+      ],
+      "som": [
+        44000000,
+        44000000
+      ],
+      "iqtiboslar": [
+        {
+          "modda": 47,
+          "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+          "paragraflar": [
+            1
+          ],
+          "iqtibos": "ishlab chiqarilishi, realizatsiya qilinishi yoki reklama qilinishi qonunchilikda taqiqlangan yoki cheklangan mahsulot toʻgʻrisida reklama tarqatganlik — bazaviy hisoblash miqdorining yuz baravari miqdorida jarima solishga sabab boʻladi;"
+        }
+      ],
+      "izoh": null
+    },
+    "eslatmalar": [],
+    "aralash_alifbo_sozlar": [],
+    "kanal": null,
+    "kanal_turi": "tashqi",
+    "sana": "2026-12-02",
+    "sana_manbasi": "tekshiruv sanasi",
+    "vaqt_ms": 1.18,
+    "ocr": {
+      "matn": "Kredit 0%*\n5 daqiqada kartangizga!\n*yillik 56% stavka, 24 oy, qo'shimcha komissiya 3%",
+      "satrlar": [
+        {
+          "matn": "Kredit 0%*",
+          "box": [
+            [
+              36.0,
+              26.0
+            ],
+            [
+              457.0,
+              26.0
+            ],
+            [
+              457.0,
+              116.0
+            ],
+            [
+              36.0,
+              116.0
+            ]
+          ],
+          "ishonch": 0.9998,
+          "model": "latin",
+          "balandlik": 90.0,
+          "muqobil": {
+            "cyrillic": {
+              "matn": "Kredit 0%*",
+              "ishonch": 0.9943
+            }
+          }
+        },
+        {
+          "matn": "5 daqiqada kartangizga!",
+          "box": [
+            [
+              39.0,
+              118.0
+            ],
+            [
+              550.0,
+              118.0
+            ],
+            [
+              550.0,
+              181.0
+            ],
+            [
+              39.0,
+              181.0
+            ]
+          ],
+          "ishonch": 0.9985,
+          "model": "cyrillic",
+          "balandlik": 63.0,
+          "muqobil": {
+            "latin": {
+              "matn": "5 daqiqada kartangizga!",
+              "ishonch": 0.996
+            }
+          }
+        },
+        {
+          "matn": "*yillik 56% stavka, 24 oy, qo'shimcha komissiya 3%",
+          "box": [
+            [
+              39.0,
+              193.0
+            ],
+            [
+              383.0,
+              193.0
+            ],
+            [
+              383.0,
+              216.0
+            ],
+            [
+              39.0,
+              216.0
+            ]
+          ],
+          "ishonch": 0.9847,
+          "model": "cyrillic",
+          "balandlik": 23.0,
+          "muqobil": {
+            "latin": {
+              "matn": "*yillik 56% stavka, 24 oy, qo'shimcha komissiya 3%",
+              "ishonch": 0.9814
+            }
+          }
+        }
+      ],
+      "olcham": [
+        1080,
+        252
+      ],
+      "mayda_satrlar": [
+        2
+      ],
+      "oqilmagan_bloklar": 0,
+      "vaqt_ms": 1707.0
+    },
+    "matn_manbasi": "ocr",
+    "korib_chiqish": []
+  },
+  "video_tahlili": {
+    "id": "95888eb5a89d",
+    "kirish_turi": "video",
+    "yaratilgan": "2026-12-02T07:51:20.661+00:00",
+    "dalil": {
+      "sha256": "065fa8323784e4e82621d1fe25dd3370c1475f4ab49fdc9dafbc8ecfc8826807",
+      "fayl": "065fa8323784e4e82621d1fe25dd3370c1475f4ab49fdc9dafbc8ecfc8826807.mp4",
+      "havola": null,
+      "olingan_vaqt": "2026-12-02T07:51:20.661+00:00"
+    },
+    "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.",
+    "rejim": {
+      "llm": "none",
+      "llm_xato": null,
+      "model": "category_tfidf.joblib",
+      "foto_oqish": null,
+      "chetga_chiqdi": false
+    },
+    "matn": "Elf Bar 5000 vape, 150 000 so'\nFaqat bugun! Shoshiling!",
+    "til": "uz_latn",
+    "kategoriya": "tamaki_vape",
+    "kategoriyalar": [
+      "tamaki_vape"
+    ],
+    "kategoriya_ballari": {
+      "tamaki_vape": 4.0,
+      "dori": 0.06,
+      "bfq": 0.01,
+      "xalq_tabobati": 0.05,
+      "investitsiya_kripto": 0.02,
+      "moliya_kredit": 0.04,
+      "kochmas_mulk_avto": 0.27,
+      "aksiya_konkurs": 0.12,
+      "boshqa": 1.34
+    },
+    "daraja": "QIZIL",
+    "reklama_ehtimoli": "noaniq",
+    "reklama_ehtimoli_sabab": [],
+    "topilmalar": [
+      {
+        "qoida_id": "R-TAMAKI",
+        "nomi": "Tamaki, vape va nikotin moslamalari reklamasi",
+        "moddalar": [
+          40
+        ],
+        "daraja": "QIZIL",
+        "iqtiboslar": [
+          {
+            "modda": 40,
+            "modda_nomi": "Tamaki mahsulotlarini hamda tamakini va nikotinni isteʼmol qilish moslamalarini reklama qilish",
+            "paragraflar": [
+              0
+            ],
+            "iqtibos": "Tamaki mahsulotlarini hamda tamakini va nikotinni isteʼmol qilish moslamalarini reklama qilishga yoʻl qoʻyilmaydi."
+          }
+        ],
+        "parchalar": [
+          {
+            "start": 0,
+            "end": 7,
+            "matn": "Elf Bar"
+          },
+          {
+            "start": 13,
+            "end": 17,
+            "matn": "vape"
+          }
+        ],
+        "signal": "tamaki_vape",
+        "tur": "match",
+        "moslik": [
+          "keyword"
+        ],
+        "ishonch": 1.0,
+        "izoh": "Tamaki yoki nikotin moslamasi reklamasi: «Elf Bar», «vape». 40-modda bunday reklamani taqiqlaydi (chegirma va aksiya ham mumkin emas).",
+        "tavsiya": "Tarqatishni to'xtatish talab qilinadi.",
+        "savol": null,
+        "sanksiya": {
+          "kodlar": [
+            "S50"
+          ],
+          "bhm": [
+            50,
+            50
+          ],
+          "som": [
+            22000000,
+            22000000
+          ],
+          "iqtiboslar": [
+            {
+              "modda": 47,
+              "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+              "paragraflar": [
+                3
+              ],
+              "iqtibos": "energetik ichimliklar, alkogolli ichimliklar, tamaki mahsulotlarini hamda tamakini va nikotinni isteʼmol qilish moslamalari, pirotexnika vositalari, qurol va uning oʻq-dorilari, harbiy maqsaddagi mahsulotlar reklamasiga doir talablarni buzganlik, shuningdek tashqi reklama va axborotni joylashtirish tartibini buzganlik — bazaviy hisoblash miqdorining ellik baravari miqdorida jarima solishga sabab boʻladi;"
+            }
+          ],
+          "izoh": "47-m. alkogol va tamaki reklamasiga doir talablar bandi: 50 BHM. Taqiqlangan mahsulot bandi bo'yicha 100 BHM talqini ham bor; qaysi band qo'llanishini inspektor aniqlaydi."
+        },
+        "yetishmaydi": [],
+        "dalil": [],
+        "oxshash_qarorlar": [
+          {
+            "id": "P-ALKOGOL-TAMAKI-2026",
+            "holat": "Alkogol, tamaki, elektron sigaret: 54 holat",
+            "moddalar": [
+              38,
+              40
+            ],
+            "natija": "Qoidabuzarliklar aniqlangan",
+            "manba": "gazeta.uz",
+            "sana": "2026-08-26",
+            "manba_turi": "OAV"
+          }
+        ],
+        "kadrlar": [
+          {
+            "indeks": 0,
+            "vaqt_s": 0.0,
+            "joylar": [
+              [
+                [
+                  25.0,
+                  126.0
+                ],
+                [
+                  638.0,
+                  128.0
+                ],
+                [
+                  638.0,
+                  182.0
+                ],
+                [
+                  25.0,
+                  180.0
+                ]
+              ]
+            ]
+          },
+          {
+            "indeks": 1,
+            "vaqt_s": 2.0,
+            "joylar": [
+              [
+                [
+                  26.0,
+                  127.0
+                ],
+                [
+                  637.0,
+                  130.0
+                ],
+                [
+                  637.0,
+                  181.0
+                ],
+                [
+                  26.0,
+                  178.0
+                ]
+              ]
+            ]
+          }
+        ],
+        "id": "T1"
+      },
+      {
+        "qoida_id": "R-SOXTA-CHEGIRMA",
+        "nomi": "Chalg'ituvchi chegirma yoki shoshirish (eski narx yo'q, \"faqat bugun\")",
+        "moddalar": [
+          5
+        ],
+        "daraja": "SARIQ",
+        "iqtiboslar": [
+          {
+            "modda": 5,
+            "modda_nomi": "Asosiy tushunchalar",
+            "paragraflar": [
+              5
+            ],
+            "iqtibos": "notoʻgʻri (insofsiz, bila turib yolgʻon) reklama — noaniqligi, bir xil maʼnoli boʻlmaganligi, boʻrttirib yuborilishi, yashirib ketilishi, tarqatilish vaqti, joyi va usuliga nisbatan talablarning hamda qonunchilikda nazarda tutilgan boshqa talablarning buzilishi natijasida reklamadan foydalanuvchilarni chalgʻitadigan yoki chalgʻitishi mumkin boʻlgan, yuridik va jismoniy shaxslarga, shuningdek jamiyat hamda davlat manfaatlariga moddiy zarar va maʼnaviy ziyon yetkazishi mumkin boʻlgan reklama;"
+          }
+        ],
+        "parchalar": [
+          {
+            "start": 31,
+            "end": 42,
+            "matn": "Faqat bugun"
+          },
+          {
+            "start": 44,
+            "end": 54,
+            "matn": "Shoshiling"
+          }
+        ],
+        "signal": "shoshirish",
+        "tur": "match",
+        "moslik": [
+          "keyword"
+        ],
+        "ishonch": 1.0,
+        "izoh": "Shoshiruvchi yoki chegirma da'vosi: «Faqat bugun», «Shoshiling». Eski narx yoki muddat dalili bo'lmasa, noto'g'ri reklama bo'lishi mumkin (5-m.).",
+        "tavsiya": "Kanal tarixida bir xil \"faqat bugun\" takrorlanganini va eski narx haqiqatda bo'lganini tekshiring.",
+        "savol": "Chegirmadan oldingi narx qancha bo'lgan va qancha muddat amal qilgan? Bu da'vo kanalda takrorlanadimi?",
+        "sanksiya": {
+          "kodlar": [
+            "S70"
+          ],
+          "bhm": [
+            70,
+            70
+          ],
+          "som": [
+            30800000,
+            30800000
+          ],
+          "iqtiboslar": [
+            {
+              "modda": 47,
+              "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+              "paragraflar": [
+                2
+              ],
+              "iqtibos": "nomaqbul reklama berganlik, aksilreklamani berishni rad etganlik — bazaviy hisoblash miqdorining yetmish baravari miqdorida jarima solishga sabab boʻladi;"
+            }
+          ],
+          "izoh": null
+        },
+        "yetishmaydi": [],
+        "dalil": [],
+        "oxshash_qarorlar": [],
+        "kadrlar": [
+          {
+            "indeks": 2,
+            "vaqt_s": 3.0,
+            "joylar": [
+              [
+                [
+                  26.0,
+                  123.0
+                ],
+                [
+                  552.0,
+                  123.0
+                ],
+                [
+                  552.0,
+                  189.0
+                ],
+                [
+                  26.0,
+                  189.0
+                ]
+              ]
+            ]
+          },
+          {
+            "indeks": 3,
+            "vaqt_s": 5.0,
+            "joylar": [
+              [
+                [
+                  26.0,
+                  123.0
+                ],
+                [
+                  552.0,
+                  123.0
+                ],
+                [
+                  552.0,
+                  187.0
+                ],
+                [
+                  26.0,
+                  187.0
+                ]
+              ]
+            ]
+          }
+        ],
+        "id": "T2"
+      }
+    ],
+    "sanksiya": {
+      "kodlar": [
+        "S50"
+      ],
+      "bhm": [
+        50,
+        50
+      ],
+      "som": [
+        22000000,
+        22000000
+      ],
+      "iqtiboslar": [
+        {
+          "modda": 47,
+          "modda_nomi": "Reklama toʻgʻrisidagi qonunchilikni buzganlik uchun moliyaviy sanksiyalar",
+          "paragraflar": [
+            3
+          ],
+          "iqtibos": "energetik ichimliklar, alkogolli ichimliklar, tamaki mahsulotlarini hamda tamakini va nikotinni isteʼmol qilish moslamalari, pirotexnika vositalari, qurol va uning oʻq-dorilari, harbiy maqsaddagi mahsulotlar reklamasiga doir talablarni buzganlik, shuningdek tashqi reklama va axborotni joylashtirish tartibini buzganlik — bazaviy hisoblash miqdorining ellik baravari miqdorida jarima solishga sabab boʻladi;"
+        }
+      ],
+      "izoh": "47-m. alkogol va tamaki reklamasiga doir talablar bandi: 50 BHM. Taqiqlangan mahsulot bandi bo'yicha 100 BHM talqini ham bor; qaysi band qo'llanishini inspektor aniqlaydi."
+    },
+    "eslatmalar": [],
+    "aralash_alifbo_sozlar": [],
+    "kanal": null,
+    "kanal_turi": null,
+    "sana": "2026-12-02",
+    "sana_manbasi": "tekshiruv sanasi",
+    "vaqt_ms": 0.9,
+    "video": {
+      "davomiylik_s": 6.0,
+      "fps": 10.0,
+      "olcham": [
+        640,
+        360
+      ],
+      "jami_kadrlar": 60,
+      "olingan_kadrlar": 4,
+      "kadrlar": [
+        {
+          "indeks": 0,
+          "vaqt_s": 0.0,
+          "sahna_almashdi": false,
+          "satrlar": 1
+        },
+        {
+          "indeks": 1,
+          "vaqt_s": 2.0,
+          "sahna_almashdi": false,
+          "satrlar": 1
+        },
+        {
+          "indeks": 2,
+          "vaqt_s": 3.0,
+          "sahna_almashdi": true,
+          "satrlar": 1
+        },
+        {
+          "indeks": 3,
+          "vaqt_s": 5.0,
+          "sahna_almashdi": false,
+          "satrlar": 1
+        }
+      ],
+      "satrlar": [
+        {
+          "matn": "Elf Bar 5000 vape, 150 000 so'",
+          "birinchi_vaqt_s": 0.0,
+          "kadrlar": [
+            0,
+            1
+          ]
+        },
+        {
+          "matn": "Faqat bugun! Shoshiling!",
+          "birinchi_vaqt_s": 3.0,
+          "kadrlar": [
+            2,
+            3
+          ]
+        }
+      ],
+      "ocr_vaqt_ms": 401.1,
+      "nutq": null
+    },
+    "korib_chiqish": []
+  },
+  "kanal_skaneri": {
+    "id": "c38c7b67623d",
+    "kanal": "namuna_dokon",
+    "limit": 20,
+    "manba": "kesh",
+    "holat": "tayyor",
+    "boshlangan": "2026-12-02T07:51:20.663+00:00",
+    "tugagan": "2026-12-02T07:51:20.687+00:00",
+    "natija": {
+      "manba": "kesh",
+      "kanal_turi": null,
+      "kanal_nomi": null,
+      "postlar": 5,
+      "reklama_postlar": 5,
+      "daraja": {
+        "SARIQ": 3,
+        "QIZIL": 1,
+        "YASHIL": 1
+      },
+      "qoidabuzarlik_ulushi": 0.8,
+      "xavf_balli": 1.2,
+      "qoidalar": {
+        "R-SOXTA-CHEGIRMA": 3,
+        "R-SUPERLATIV": 1,
+        "R-VALYUTA": 1
+      },
+      "takroriy_shoshirish": [
+        {
+          "ibora": "Faqat bugun",
+          "kunlar_soni": 3,
+          "kunlar": [
+            "2026-11-25",
+            "2026-11-28",
+            "2026-11-30"
+          ],
+          "postlar": [
+            "https://t.me/namuna_dokon/103",
+            "https://t.me/namuna_dokon/104",
+            "https://t.me/namuna_dokon/105"
+          ],
+          "izoh": "«Faqat bugun» 3 xil kunda ishlatilgan: shoshirish soxta bo'lishi mumkin (5-m., noto'g'ri reklama). Kuchli dalil, inspektor tekshiradi."
+        },
+        {
+          "ibora": "Shoshiling",
+          "kunlar_soni": 3,
+          "kunlar": [
+            "2026-11-25",
+            "2026-11-28",
+            "2026-11-30"
+          ],
+          "postlar": [
+            "https://t.me/namuna_dokon/103",
+            "https://t.me/namuna_dokon/104",
+            "https://t.me/namuna_dokon/105"
+          ],
+          "izoh": "«Shoshiling» 3 xil kunda ishlatilgan: shoshirish soxta bo'lishi mumkin (5-m., noto'g'ri reklama). Kuchli dalil, inspektor tekshiradi."
+        }
+      ],
+      "eng_ogir": [
+        {
+          "havola": "https://t.me/namuna_dokon/102",
+          "sana": "2026-11-20",
+          "daraja": "QIZIL",
+          "qoidalar": [
+            "R-VALYUTA"
+          ],
+          "matn": "iPhone 15 Pro — 899$. Muddatli to'lov bor. Buyurtma: @namuna_bot"
+        },
+        {
+          "havola": "https://t.me/namuna_dokon/103",
+          "sana": "2026-11-25",
+          "daraja": "SARIQ",
+          "qoidalar": [
+            "R-SOXTA-CHEGIRMA",
+            "R-SUPERLATIV"
+          ],
+          "matn": "Faqat bugun! Televizorlar eng arzon narxda. Shoshiling!"
+        },
+        {
+          "havola": "https://t.me/namuna_dokon/104",
+          "sana": "2026-11-28",
+          "daraja": "SARIQ",
+          "qoidalar": [
+            "R-SOXTA-CHEGIRMA"
+          ],
+          "matn": "Faqat bugun! Noutbuklarga katta chegirma. Shoshiling, buyurtma: +998 90 123 45 67"
+        },
+        {
+          "havola": "https://t.me/namuna_dokon/105",
+          "sana": "2026-11-30",
+          "daraja": "SARIQ",
+          "qoidalar": [
+            "R-SOXTA-CHEGIRMA"
+          ],
+          "matn": "Faqat bugun! Barcha smartfonlarga -40% chegirma. Shoshiling!"
+        }
+      ],
+      "postlar_royxati": [
+        {
+          "havola": "https://t.me/namuna_dokon/105",
+          "sana": "2026-11-30",
+          "daraja": "SARIQ",
+          "qoidalar": [
+            "R-SOXTA-CHEGIRMA"
+          ],
+          "reklama_ehtimoli": "reklama",
+          "matn": "Faqat bugun! Barcha smartfonlarga -40% chegirma. Shoshiling!"
+        },
+        {
+          "havola": "https://t.me/namuna_dokon/104",
+          "sana": "2026-11-28",
+          "daraja": "SARIQ",
+          "qoidalar": [
+            "R-SOXTA-CHEGIRMA"
+          ],
+          "reklama_ehtimoli": "reklama",
+          "matn": "Faqat bugun! Noutbuklarga katta chegirma. Shoshiling, buyurtma: +998 90 123 45 67"
+        },
+        {
+          "havola": "https://t.me/namuna_dokon/103",
+          "sana": "2026-11-25",
+          "daraja": "SARIQ",
+          "qoidalar": [
+            "R-SOXTA-CHEGIRMA",
+            "R-SUPERLATIV"
+          ],
+          "reklama_ehtimoli": "noaniq",
+          "matn": "Faqat bugun! Televizorlar eng arzon narxda. Shoshiling!"
+        },
+        {
+          "havola": "https://t.me/namuna_dokon/102",
+          "sana": "2026-11-20",
+          "daraja": "QIZIL",
+          "qoidalar": [
+            "R-VALYUTA"
+          ],
+          "reklama_ehtimoli": "reklama",
+          "matn": "iPhone 15 Pro — 899$. Muddatli to'lov bor. Buyurtma: @namuna_bot"
+        },
+        {
+          "havola": "https://t.me/namuna_dokon/101",
+          "sana": "2026-11-18",
+          "daraja": "YASHIL",
+          "qoidalar": [],
+          "reklama_ehtimoli": "noaniq",
+          "matn": "Do'konimiz yangi manzilda: Chilonzor 5. Ish vaqti 9:00–21:00."
+        }
+      ]
+    },
+    "xato": null
+  },
+  "benchmark": {
+    "toplam": "C: 25 ta Telegram posti; B: 18 ta ko'cha banneri",
+    "yangilangan": "2026-12-01T12:06:39+00:00",
+    "rejimlar": [
+      {
+        "rejim": "none",
+        "nomi": "LLM'siz",
+        "model": null,
+        "holat": "tayyor",
+        "claude_oqish": false,
+        "qizil_f1": 0.5,
+        "modda_f1": 0.532,
+        "daraja_aniqligi": 0.651,
+        "toqima_modda": 0,
+        "vaqt_ms": 1081.3,
+        "narx_1000_usd": 0.0,
+        "chetga_chiqadi": false,
+        "asossiz_ayblov": {
+          "soni": 1,
+          "jami": 43,
+          "ulushi": 0.023,
+          "qizil_hukmlar": 3,
+          "qizil_ichida_ulushi": 0.333
+        },
+        "toplamlar": {
+          "B": {
+            "n": 18,
+            "qizil_f1": null,
+            "modda_f1": 0.385,
+            "daraja_aniqligi": 0.667,
+            "belgilandi_f1": 0.667,
+            "toqima_modda": 0,
+            "vaqt_ms": 1964.8,
+            "asossiz_ayblov": {
+              "soni": 0,
+              "jami": 18,
+              "ulushi": 0.0,
+              "qizil_hukmlar": 0,
+              "qizil_ichida_ulushi": 0.0
+            }
+          },
+          "C": {
+            "n": 25,
+            "qizil_f1": 0.5,
+            "modda_f1": 0.604,
+            "daraja_aniqligi": 0.64,
+            "belgilandi_f1": 0.848,
+            "toqima_modda": 0,
+            "vaqt_ms": 445.2,
+            "asossiz_ayblov": {
+              "soni": 1,
+              "jami": 25,
+              "ulushi": 0.04,
+              "qizil_hukmlar": 3,
+              "qizil_ichida_ulushi": 0.333
+            }
+          }
+        }
+      },
+      {
+        "rejim": "local",
+        "nomi": "+ lokal LLM",
+        "model": "qwen3:4b",
+        "holat": "tayyor",
+        "claude_oqish": false,
+        "qizil_f1": 0.444,
+        "modda_f1": 0.512,
+        "daraja_aniqligi": 0.605,
+        "toqima_modda": 21,
+        "vaqt_ms": 15328.3,
+        "narx_1000_usd": 0.0,
+        "chetga_chiqadi": false,
+        "asossiz_ayblov": {
+          "soni": 2,
+          "jami": 43,
+          "ulushi": 0.047,
+          "qizil_hukmlar": 4,
+          "qizil_ichida_ulushi": 0.5
+        },
+        "toplamlar": {
+          "B": {
+            "n": 18,
+            "qizil_f1": null,
+            "modda_f1": 0.385,
+            "daraja_aniqligi": 0.667,
+            "belgilandi_f1": 0.667,
+            "toqima_modda": 10,
+            "vaqt_ms": 25691.0,
+            "asossiz_ayblov": {
+              "soni": 0,
+              "jami": 18,
+              "ulushi": 0.0,
+              "qizil_hukmlar": 0,
+              "qizil_ichida_ulushi": 0.0
+            }
+          },
+          "C": {
+            "n": 25,
+            "qizil_f1": 0.444,
+            "modda_f1": 0.571,
+            "daraja_aniqligi": 0.56,
+            "belgilandi_f1": 0.833,
+            "toqima_modda": 11,
+            "vaqt_ms": 7867.1,
+            "asossiz_ayblov": {
+              "soni": 2,
+              "jami": 25,
+              "ulushi": 0.08,
+              "qizil_hukmlar": 4,
+              "qizil_ichida_ulushi": 0.5
+            }
+          }
+        }
+      },
+      {
+        "rejim": "claude",
+        "nomi": "+ Claude",
+        "model": null,
+        "holat": "kutilmoqda",
+        "claude_oqish": false,
+        "qizil_f1": null,
+        "modda_f1": null,
+        "daraja_aniqligi": null,
+        "toqima_modda": null,
+        "vaqt_ms": null,
+        "narx_1000_usd": null,
+        "chetga_chiqadi": true,
+        "asossiz_ayblov": null,
+        "toplamlar": {}
+      },
+      {
+        "rejim": "claude_only",
+        "nomi": "Faqat Claude",
+        "model": null,
+        "holat": "kutilmoqda",
+        "claude_oqish": false,
+        "qizil_f1": null,
+        "modda_f1": null,
+        "daraja_aniqligi": null,
+        "toqima_modda": null,
+        "vaqt_ms": null,
+        "narx_1000_usd": null,
+        "chetga_chiqadi": true,
+        "asossiz_ayblov": null,
+        "toplamlar": {}
+      }
+    ]
+  }
+}

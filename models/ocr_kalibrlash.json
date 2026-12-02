@@ -1,0 +1,1905 @@
+{
+ "n_rasm": 150,
+ "seed": 7,
+ "satrlar": 379,
+ "tavsiya_reliable_score": 0.9,
+ "cer_chegara": 0.1,
+ "aniqlik_maqsad": 0.95,
+ "qatorlar": [
+  {
+   "olcham": 13,
+   "ishonch": 0.98171,
+   "cer": 0.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.88355,
+   "cer": 0.724
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.97926,
+   "cer": 0.039
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.94537,
+   "cer": 0.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": 0.96315,
+   "cer": 0.868
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.96315,
+   "cer": 0.016
+  },
+  {
+   "olcham": 9,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": 0.9529,
+   "cer": 0.0
+  },
+  {
+   "olcham": 14,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": 0.90606,
+   "cer": 0.086
+  },
+  {
+   "olcham": 7,
+   "ishonch": 0.93315,
+   "cer": 0.118
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.98683,
+   "cer": 0.019
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.99451,
+   "cer": 0.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.82023,
+   "cer": 0.173
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.84669,
+   "cer": 0.113
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.9937,
+   "cer": 0.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.99095,
+   "cer": 0.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.99763,
+   "cer": 0.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.98547,
+   "cer": 0.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.9375,
+   "cer": 0.017
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.53509,
+   "cer": 0.621
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.76742,
+   "cer": 0.4
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.83008,
+   "cer": 0.077
+  },
+  {
+   "olcham": 7,
+   "ishonch": 0.92271,
+   "cer": 0.017
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.97884,
+   "cer": 0.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.99531,
+   "cer": 0.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.99755,
+   "cer": 0.0
+  },
+  {
+   "olcham": 14,
+   "ishonch": 0.97916,
+   "cer": 0.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.98535,
+   "cer": 0.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.68375,
+   "cer": 0.259
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.96487,
+   "cer": 0.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.81998,
+   "cer": 0.207
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.96289,
+   "cer": 0.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.70333,
+   "cer": 0.172
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.98074,
+   "cer": 0.034
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.96023,
+   "cer": 0.069
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.96675,
+   "cer": 0.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.98459,
+   "cer": 0.019
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.95541,
+   "cer": 0.065
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.99344,
+   "cer": 0.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.97614,
+   "cer": 0.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.99448,
+   "cer": 0.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.99838,
+   "cer": 0.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.98907,
+   "cer": 0.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": 0.91592,
+   "cer": 0.922
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.91592,
+   "cer": 0.067
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.9801,
+   "cer": 0.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.93411,
+   "cer": 0.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.83922,
+   "cer": 0.137
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.81328,
+   "cer": 0.224
+  },
+  {
+   "olcham": 13,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 14,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 14,
+   "ishonch": 0.9621,
+   "cer": 0.078
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.92203,
+   "cer": 0.029
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.97566,
+   "cer": 0.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.84171,
+   "cer": 0.128
+  },
+  {
+   "olcham": 12,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.9065,
+   "cer": 0.79
+  },
+  {
+   "olcham": 8,
+   "ishonch": 0.94074,
+   "cer": 0.098
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.96752,
+   "cer": 0.059
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.95323,
+   "cer": 0.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.95798,
+   "cer": 0.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.98094,
+   "cer": 0.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.97935,
+   "cer": 0.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.94961,
+   "cer": 0.014
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.98194,
+   "cer": 0.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.99264,
+   "cer": 0.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.99095,
+   "cer": 0.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.96567,
+   "cer": 0.0
+  },
+  {
+   "olcham": 14,
+   "ishonch": 0.97056,
+   "cer": 0.059
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.98204,
+   "cer": 0.052
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.90539,
+   "cer": 0.032
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.98382,
+   "cer": 0.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.93421,
+   "cer": 0.015
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.98099,
+   "cer": 0.019
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.99505,
+   "cer": 0.0
+  },
+  {
+   "olcham": 14,
+   "ishonch": 0.99518,
+   "cer": 0.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.88429,
+   "cer": 0.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.95017,
+   "cer": 0.052
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.80911,
+   "cer": 0.19
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.6874,
+   "cer": 0.293
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.95124,
+   "cer": 0.014
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.92272,
+   "cer": 0.017
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.99038,
+   "cer": 0.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 14,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.90004,
+   "cer": 0.138
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.96031,
+   "cer": 0.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.98105,
+   "cer": 0.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.96285,
+   "cer": 0.014
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.99912,
+   "cer": 0.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.9877,
+   "cer": 0.052
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.97649,
+   "cer": 0.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": 0.92854,
+   "cer": 0.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 14,
+   "ishonch": 0.98307,
+   "cer": 0.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": 0.90476,
+   "cer": 0.594
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.99347,
+   "cer": 0.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.96385,
+   "cer": 0.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.99603,
+   "cer": 0.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.98612,
+   "cer": 0.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.9909,
+   "cer": 0.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.99667,
+   "cer": 0.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.91826,
+   "cer": 0.086
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.96583,
+   "cer": 0.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.98546,
+   "cer": 0.0
+  },
+  {
+   "olcham": 14,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": 0.95494,
+   "cer": 1.067
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.95494,
+   "cer": 0.014
+  },
+  {
+   "olcham": 8,
+   "ishonch": 0.95161,
+   "cer": 0.417
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.97474,
+   "cer": 0.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.94641,
+   "cer": 0.058
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.97891,
+   "cer": 0.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.97502,
+   "cer": 0.019
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.98432,
+   "cer": 0.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.79866,
+   "cer": 0.931
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.99926,
+   "cer": 0.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.93242,
+   "cer": 0.043
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": 0.76993,
+   "cer": 0.838
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.75233,
+   "cer": 0.145
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.98635,
+   "cer": 0.017
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.99092,
+   "cer": 0.016
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.9604,
+   "cer": 0.078
+  },
+  {
+   "olcham": 7,
+   "ishonch": 0.91013,
+   "cer": 0.064
+  },
+  {
+   "olcham": 7,
+   "ishonch": 0.58733,
+   "cer": 0.586
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.99461,
+   "cer": 0.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": 0.76716,
+   "cer": 0.311
+  },
+  {
+   "olcham": 7,
+   "ishonch": 0.78206,
+   "cer": 0.203
+  },
+  {
+   "olcham": 7,
+   "ishonch": 0.91666,
+   "cer": 0.089
+  },
+  {
+   "olcham": 8,
+   "ishonch": 0.81664,
+   "cer": 0.865
+  },
+  {
+   "olcham": 7,
+   "ishonch": 0.84661,
+   "cer": 0.116
+  },
+  {
+   "olcham": 11,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.85304,
+   "cer": 0.319
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.94372,
+   "cer": 0.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": 0.79104,
+   "cer": 0.034
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.97517,
+   "cer": 0.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.99055,
+   "cer": 0.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.9951,
+   "cer": 0.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.79919,
+   "cer": 0.115
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.96306,
+   "cer": 0.038
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.88335,
+   "cer": 0.016
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.99045,
+   "cer": 0.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.9859,
+   "cer": 0.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.96929,
+   "cer": 0.015
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.99916,
+   "cer": 0.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.9914,
+   "cer": 0.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.98665,
+   "cer": 0.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.55194,
+   "cer": 0.484
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.68698,
+   "cer": 0.19
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.99457,
+   "cer": 0.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.99932,
+   "cer": 0.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.99012,
+   "cer": 0.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.97237,
+   "cer": 0.021
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.92199,
+   "cer": 0.029
+  },
+  {
+   "olcham": 14,
+   "ishonch": 0.88942,
+   "cer": 0.261
+  },
+  {
+   "olcham": 9,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.99349,
+   "cer": 0.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": 0.63914,
+   "cer": 0.984
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.96891,
+   "cer": 0.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.95738,
+   "cer": 0.0
+  },
+  {
+   "olcham": 14,
+   "ishonch": 0.81543,
+   "cer": 0.154
+  },
+  {
+   "olcham": 12,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.57183,
+   "cer": 0.346
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.96837,
+   "cer": 0.029
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.99078,
+   "cer": 0.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.94383,
+   "cer": 0.032
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.99196,
+   "cer": 0.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.9978,
+   "cer": 0.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.99574,
+   "cer": 0.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.9585,
+   "cer": 0.029
+  },
+  {
+   "olcham": 8,
+   "ishonch": 0.89022,
+   "cer": 0.103
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.98574,
+   "cer": 0.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.99877,
+   "cer": 0.0
+  },
+  {
+   "olcham": 14,
+   "ishonch": 0.98764,
+   "cer": 0.019
+  },
+  {
+   "olcham": 7,
+   "ishonch": 0.76564,
+   "cer": 0.724
+  },
+  {
+   "olcham": 7,
+   "ishonch": 0.81304,
+   "cer": 0.159
+  },
+  {
+   "olcham": 9,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.97481,
+   "cer": 0.019
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.99633,
+   "cer": 0.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.59364,
+   "cer": 0.412
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.88808,
+   "cer": 0.453
+  },
+  {
+   "olcham": 10,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.96553,
+   "cer": 0.059
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.88291,
+   "cer": 0.087
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.69954,
+   "cer": 0.173
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.79269,
+   "cer": 0.161
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.95744,
+   "cer": 0.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.87205,
+   "cer": 0.116
+  },
+  {
+   "olcham": 9,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.89585,
+   "cer": 0.028
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.88454,
+   "cer": 0.021
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.95577,
+   "cer": 0.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.82841,
+   "cer": 0.072
+  },
+  {
+   "olcham": 7,
+   "ishonch": 0.84458,
+   "cer": 1.067
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.84458,
+   "cer": 0.176
+  },
+  {
+   "olcham": 14,
+   "ishonch": 0.99496,
+   "cer": 0.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.97015,
+   "cer": 0.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.98911,
+   "cer": 0.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.98542,
+   "cer": 0.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.97639,
+   "cer": 0.0
+  },
+  {
+   "olcham": 14,
+   "ishonch": 0.97763,
+   "cer": 0.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.96868,
+   "cer": 0.022
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.87427,
+   "cer": 0.065
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.9249,
+   "cer": 0.022
+  },
+  {
+   "olcham": 10,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.99287,
+   "cer": 0.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.96136,
+   "cer": 0.059
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.94105,
+   "cer": 0.038
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.99445,
+   "cer": 0.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.98233,
+   "cer": 0.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.98839,
+   "cer": 0.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.9548,
+   "cer": 0.044
+  },
+  {
+   "olcham": 9,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.98783,
+   "cer": 0.019
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.97208,
+   "cer": 0.017
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.98176,
+   "cer": 0.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.76199,
+   "cer": 0.981
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.52962,
+   "cer": 0.69
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.99046,
+   "cer": 0.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.95579,
+   "cer": 0.069
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.94678,
+   "cer": 0.019
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.92136,
+   "cer": 0.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.97282,
+   "cer": 0.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.97609,
+   "cer": 0.014
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.97452,
+   "cer": 0.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": 0.58,
+   "cer": 0.603
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.96095,
+   "cer": 0.034
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.95829,
+   "cer": 0.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.94004,
+   "cer": 0.052
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.97677,
+   "cer": 0.034
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.90889,
+   "cer": 0.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.97657,
+   "cer": 0.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.99937,
+   "cer": 0.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.97888,
+   "cer": 0.039
+  },
+  {
+   "olcham": 14,
+   "ishonch": 0.98315,
+   "cer": 0.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.91991,
+   "cer": 0.043
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.98408,
+   "cer": 0.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.99767,
+   "cer": 0.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.86776,
+   "cer": 0.103
+  },
+  {
+   "olcham": 14,
+   "ishonch": 0.97783,
+   "cer": 0.052
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.93914,
+   "cer": 0.044
+  },
+  {
+   "olcham": 14,
+   "ishonch": 0.74767,
+   "cer": 0.226
+  },
+  {
+   "olcham": 12,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.61676,
+   "cer": 0.69
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.97291,
+   "cer": 0.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": 0.72042,
+   "cer": 0.138
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.86724,
+   "cer": 0.121
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.63555,
+   "cer": 0.392
+  },
+  {
+   "olcham": 14,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 11,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 14,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 8,
+   "ishonch": 0.96579,
+   "cer": 0.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.98885,
+   "cer": 0.0
+  },
+  {
+   "olcham": 16,
+   "ishonch": 0.99393,
+   "cer": 0.0
+  },
+  {
+   "olcham": 14,
+   "ishonch": 0.95672,
+   "cer": 0.0
+  },
+  {
+   "olcham": 7,
+   "ishonch": 0.72357,
+   "cer": 0.276
+  },
+  {
+   "olcham": 7,
+   "ishonch": null,
+   "cer": 1.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.97964,
+   "cer": 0.0
+  },
+  {
+   "olcham": 13,
+   "ishonch": 0.99437,
+   "cer": 0.0
+  },
+  {
+   "olcham": 9,
+   "ishonch": 0.95505,
+   "cer": 0.022
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.99162,
+   "cer": 0.0
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.99583,
+   "cer": 0.019
+  },
+  {
+   "olcham": 7,
+   "ishonch": 0.86775,
+   "cer": 0.346
+  },
+  {
+   "olcham": 11,
+   "ishonch": 0.98431,
+   "cer": 0.0
+  },
+  {
+   "olcham": 10,
+   "ishonch": 0.9591,
+   "cer": 0.078
+  },
+  {
+   "olcham": 8,
+   "ishonch": 0.95818,
+   "cer": 0.912
+  },
+  {
+   "olcham": 12,
+   "ishonch": 0.95818,
+   "cer": 0.017
+  },
+  {
+   "olcham": 18,
+   "ishonch": 0.98424,
+   "cer": 0.0
+  }
+ ]
+}

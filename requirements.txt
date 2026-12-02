@@ -1,0 +1,29 @@
+# Yadro: qoidalar dvigateli, OCR, API, Telegram yig'uvchi. Python 3.13.
+#   py -3.13 -m venv .venv
+#   .venv\Scripts\python -m pip install -r requirements.txt
+# Aniq versiyalar (barcha bilvosita paketlar bilan): requirements-lock.txt
+# Litsenziyalar: THIRD_PARTY.md
+
+# API va yuklab olish
+fastapi==0.165.0
+uvicorn==0.55.0
+httpx==0.29.0
+selectolax==1.0.2
+
+# Qoidalar dvigateli va matn
+PyYAML==6.0.4
+pyahocorasick==2.3.1
+RapidFuzz==3.14.6
+regex==2026.11.30
+UzTransliterator==2.0.2
+
+# OCR (PP-OCRv5 ONNX modellari birinchi ishga tushganda yuklanadi)
+rapidocr==3.10.0
+onnxruntime==1.32.0
+# rapidocr bilan keladi, kodda bevosita ishlatiladi (rasm chizish, massivlar)
+Pillow==13.0.0
+numpy==2.5.5
+
+# LLM (noaniq holatlar, belgilash; lider ruxsati). Kalit .env da: ANTHROPIC_API_KEY
+anthropic==2.15.0
+python-dotenv==1.2.4

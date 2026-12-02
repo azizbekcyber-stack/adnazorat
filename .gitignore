@@ -1,0 +1,44 @@
+# Maxfiy kalitlar
+.env
+
+# Boshqa jamoalarning shaxsiy ma'lumoti (ishtirokchilar ro'yxati)
+data/raw/hakaton/royxat/
+
+# Jamoaning ichki hujjatlari (Telegram orqali kelgan asl fayllar)
+data/raw/jamoa/
+
+# Tashkilotchilar sayti kodi: bizniki emas, aloqa ma'lumotlari bor. Sayt matni matnlar.txt da.
+data/raw/hakaton/sayt/bundle.js
+data/raw/hakaton/sayt/index.html
+
+# Claude Code'ning lokal fayllari
+.claude/
+
+# Telegram'dan yig'ilgan reklamalar: telefon raqamlari, odamlarning yuzi va ismi bor.
+# Public repo'ga chiqarish alohida qaror bilan (yashirilgan nusxa yoki faqat havolalar).
+data/raw/tg/
+data/train/raw/
+data/train/*.log
+data/golden/nomzodlar.csv
+data/golden/nomzodlar_claude.csv
+data/golden/skrinshotlar/
+data/golden/galereya.html
+
+# Ko'cha bannerlari fotolari (asl, katta hajm; odamlar tasviri bo'lishi mumkin). Matni nomzodlar_banner.csv da.
+data/raw/bannerlar/
+
+# Qoidabuzar reklama nomzodlari: Telegram postlari, videolar va ular asosidagi jadvallar
+data/raw/tg_qizil/
+data/raw/video/
+data/golden/qizil_*.csv
+data/golden/video_nomzodlar_*.csv
+
+# Frontend (web/): paketlar, build natijasi, lokal sozlamalar
+node_modules/
+web/dist/
+*.local
+
+# Python
+__pycache__/
+*.pyc
+.venv/

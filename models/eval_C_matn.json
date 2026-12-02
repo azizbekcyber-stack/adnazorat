@@ -1,0 +1,199 @@
+{
+  "golden": "data/golden/nomzodlar_claude.csv",
+  "ocr": false,
+  "faqat_ocr": false,
+  "chiqarildi": [
+    "B009"
+  ],
+  "llm": "none",
+  "llm_model": null,
+  "natijalar": [
+    {
+      "variant": "qoidalar",
+      "n": 25,
+      "daraja_aniqligi": 0.68,
+      "daraja_matritsasi": {
+        "QIZIL": {
+          "QIZIL": 2,
+          "SARIQ": 2,
+          "YASHIL": 1
+        },
+        "SARIQ": {
+          "QIZIL": 1,
+          "SARIQ": 8,
+          "YASHIL": 3
+        },
+        "YASHIL": {
+          "QIZIL": 0,
+          "SARIQ": 1,
+          "YASHIL": 7
+        }
+      },
+      "belgilandi": {
+        "precision": 0.929,
+        "recall": 0.765,
+        "f1": 0.839,
+        "tp": 13,
+        "fp": 1,
+        "fn": 4
+      },
+      "qizil": {
+        "precision": 0.667,
+        "recall": 0.4,
+        "f1": 0.5,
+        "tp": 2,
+        "fp": 1,
+        "fn": 3
+      },
+      "noaniq_sariq_soni": {
+        "kutilgan": 12,
+        "bashorat": 11
+      },
+      "qoidalar": {
+        "precision": 0.688,
+        "recall": 0.393,
+        "f1": 0.5,
+        "tp": 11,
+        "fp": 5,
+        "fn": 17
+      },
+      "qoidalar_boyicha": {
+        "R-AKSIYA": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        "R-BFQ-DAVO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 3
+        },
+        "R-BFQ-OGOH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 1
+        },
+        "R-DORI-DAVO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        "R-DORI-OGOH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 1
+        },
+        "R-LITSENZIYA": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-MOL-SHART": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        "R-SOXTA-CHEGIRMA": {
+          "precision": 0.833,
+          "recall": 0.833,
+          "f1": 0.833,
+          "tp": 5,
+          "fp": 1,
+          "fn": 1
+        },
+        "R-SUPERLATIV": {
+          "precision": 0.333,
+          "recall": 1.0,
+          "f1": 0.5,
+          "tp": 1,
+          "fp": 2,
+          "fn": 0
+        },
+        "R-VALYUTA": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 3,
+          "fp": 0,
+          "fn": 0
+        },
+        "R-VOYAGA": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        "R-XALQ-TABOBAT": {
+          "precision": 1.0,
+          "recall": 0.2,
+          "f1": 0.333,
+          "tp": 1,
+          "fp": 0,
+          "fn": 4
+        }
+      },
+      "moddalar": {
+        "precision": 0.722,
+        "recall": 0.406,
+        "f1": 0.52,
+        "tp": 13,
+        "fp": 5,
+        "fn": 19
+      },
+      "kategoriya_aniqligi": 0.4,
+      "kategoriya_xatolari": {
+        "aksiya_konkurs": {
+          "boshqa": 5
+        },
+        "bfq": {
+          "xalq_tabobati": 1,
+          "dori": 1
+        },
+        "dori": {
+          "boshqa": 1
+        },
+        "moliya_kredit": {
+          "reklama_emas": 1,
+          "boshqa": 1
+        },
+        "reklama_emas": {
+          "dori": 1,
+          "moliya_kredit": 1
+        },
+        "xalq_tabobati": {
+          "dori": 1,
+          "bfq": 1,
+          "boshqa": 1
+        }
+      },
+      "til_aniqligi": 0.8,
+      "vaqt_ms": {
+        "ortacha": 2.8,
+        "p95": 6.59
+      }
+    }
+  ]
+}

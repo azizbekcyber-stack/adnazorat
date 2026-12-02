@@ -1,0 +1,224 @@
+{
+  "postlar": 4000,
+  "matnli_postlar": 3684,
+  "kanallar": {
+    "mashina_bozori": 200,
+    "stadionuz": 200,
+    "qalampir": 199,
+    "zamonuz": 198,
+    "kunuzofficial": 197,
+    "kunuz": 195,
+    "najottalim": 193,
+    "daryo": 192,
+    "tabobat": 186,
+    "spotuz": 182,
+    "uzreport": 182,
+    "anorbank": 181,
+    "gazetauz": 181,
+    "pdpuz": 168,
+    "salomatlik": 165,
+    "uzum_market": 156,
+    "xushnudbek": 146,
+    "uysot_uz": 142,
+    "arzonapteka": 134,
+    "muradbuildings": 129,
+    "futboluz": 124,
+    "asaxiyuz": 102,
+    "dorixona_uz": 83,
+    "texnomart": 79,
+    "uybor": 46,
+    "avtoelonuz": 40
+  },
+  "sana_oraligi": [
+    "2018-10-06",
+    "2026-11-30"
+  ],
+  "media": {
+    "rasm": 3218,
+    "faqat_matn": 711,
+    "matnsiz": 316,
+    "video": 71
+  },
+  "matn_uzunligi": {
+    "median": 320,
+    "ortacha": 431
+  },
+  "til": {
+    "uz_cyrl": 1248,
+    "uz_latn": 937,
+    "aralash": 585,
+    "uz_latn_2026": 453,
+    "ru": 444,
+    "nomalum": 13,
+    "en": 4
+  },
+  "reklama_ehtimoli": {
+    "reklama_emas": 1783,
+    "noaniq": 1027,
+    "reklama": 874
+  },
+  "kategoriya_qoidalar_boyicha": {
+    "reklama_emas": 1783,
+    "boshqa": 1292,
+    "kochmas_mulk_avto": 388,
+    "aksiya_konkurs": 86,
+    "dori": 45,
+    "moliya_kredit": 38,
+    "xalq_tabobati": 22,
+    "investitsiya_kripto": 17,
+    "bfq": 12,
+    "alkogol": 1
+  },
+  "daraja": {
+    "YASHIL": 3036,
+    "SARIQ": 581,
+    "QIZIL": 67
+  },
+  "qoidalar": {
+    "R-VALYUTA": 257,
+    "R-SOXTA-CHEGIRMA": 140,
+    "R-TIL": 130,
+    "R-SUPERLATIV": 94,
+    "R-AKSIYA-MUDDAT": 66,
+    "R-XALQ-TABOBAT": 22,
+    "R-AKSIYA": 20,
+    "R-LITSENZIYA": 12,
+    "R-DORI-OGOH": 12,
+    "R-BFQ-OGOH": 12,
+    "R-MOL-SHART": 7,
+    "R-BFQ-DAVO": 6,
+    "R-INV-OGOH": 4,
+    "R-AKSIYA-TAQIQ": 3,
+    "R-YASHIRIN-SHART": 2,
+    "R-LOTEREYA-OGOH": 1,
+    "R-ALKOGOL": 1,
+    "R-INV-KAFOLAT": 1
+  },
+  "dollar_narx_ulushi": 0.0698,
+  "majburiy_ogohlantirish_yoq": {
+    "R-XALQ-TABOBAT": 22,
+    "R-AKSIYA": 20,
+    "R-LITSENZIYA": 12,
+    "R-DORI-OGOH": 12,
+    "R-BFQ-OGOH": 12,
+    "R-MOL-SHART": 7,
+    "R-INV-OGOH": 4,
+    "R-LOTEREYA-OGOH": 1
+  },
+  "kanal_boyicha_daraja": {
+    "anorbank": {
+      "YASHIL": 100,
+      "SARIQ": 16,
+      "QIZIL": 1
+    },
+    "arzonapteka": {
+      "YASHIL": 98,
+      "SARIQ": 12,
+      "QIZIL": 10
+    },
+    "asaxiyuz": {
+      "YASHIL": 71,
+      "SARIQ": 24,
+      "QIZIL": 3
+    },
+    "avtoelonuz": {
+      "YASHIL": 10,
+      "SARIQ": 29,
+      "QIZIL": 1
+    },
+    "daryo": {
+      "YASHIL": 188,
+      "SARIQ": 4
+    },
+    "dorixona_uz": {
+      "YASHIL": 55,
+      "QIZIL": 10,
+      "SARIQ": 5
+    },
+    "futboluz": {
+      "YASHIL": 117,
+      "SARIQ": 3
+    },
+    "gazetauz": {
+      "YASHIL": 141,
+      "SARIQ": 40
+    },
+    "kunuz": {
+      "YASHIL": 182,
+      "SARIQ": 1
+    },
+    "kunuzofficial": {
+      "YASHIL": 178,
+      "SARIQ": 3
+    },
+    "mashina_bozori": {
+      "SARIQ": 185,
+      "QIZIL": 9,
+      "YASHIL": 6
+    },
+    "muradbuildings": {
+      "YASHIL": 112,
+      "SARIQ": 6
+    },
+    "najottalim": {
+      "YASHIL": 135,
+      "SARIQ": 6
+    },
+    "pdpuz": {
+      "SARIQ": 19,
+      "YASHIL": 145,
+      "QIZIL": 1
+    },
+    "qalampir": {
+      "YASHIL": 193
+    },
+    "salomatlik": {
+      "YASHIL": 156,
+      "QIZIL": 6,
+      "SARIQ": 3
+    },
+    "spotuz": {
+      "YASHIL": 137,
+      "SARIQ": 44,
+      "QIZIL": 1
+    },
+    "stadionuz": {
+      "YASHIL": 199
+    },
+    "tabobat": {
+      "YASHIL": 102,
+      "QIZIL": 19,
+      "SARIQ": 4
+    },
+    "texnomart": {
+      "SARIQ": 69,
+      "YASHIL": 6
+    },
+    "uybor": {
+      "SARIQ": 34,
+      "QIZIL": 4,
+      "YASHIL": 7
+    },
+    "uysot_uz": {
+      "YASHIL": 102,
+      "SARIQ": 17,
+      "QIZIL": 2
+    },
+    "uzreport": {
+      "YASHIL": 177,
+      "SARIQ": 5
+    },
+    "uzum_market": {
+      "YASHIL": 94,
+      "SARIQ": 46
+    },
+    "xushnudbek": {
+      "YASHIL": 140,
+      "SARIQ": 6
+    },
+    "zamonuz": {
+      "YASHIL": 185
+    }
+  },
+  "qoidalar_tezligi_ms": 1.7
+}

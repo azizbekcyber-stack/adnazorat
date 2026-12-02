@@ -1,0 +1,1534 @@
+{
+ "papka": "data\\raw\\bannerlar\\dev\\fotolar",
+ "fotolar": 9,
+ "transkripsiya": 9,
+ "oqimlar": 4,
+ "chegara_s": 5.0,
+ "variantlar": {
+  "hozirgi": {
+   "sozlama": {},
+   "natija": {
+    "vaqt_ortacha_s": 1.24,
+    "vaqt_max_s": 1.73,
+    "chegarada": 1.0,
+    "satrlar_ortacha": 8.1,
+    "cer_ortacha": 0.262,
+    "soz_recall_ortacha": 0.589
+   },
+   "fotolar": [
+    {
+     "fayl": "dev_01.jpg",
+     "vaqt_s": 1.17,
+     "satrlar": 5,
+     "oqilmagan": 3,
+     "mayda": 0,
+     "ishonch_median": 0.966,
+     "cer": 0.309,
+     "soz_recall": 0.357
+    },
+    {
+     "fayl": "dev_02.jpg",
+     "vaqt_s": 1.12,
+     "satrlar": 5,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.989,
+     "cer": 0.183,
+     "soz_recall": 0.571
+    },
+    {
+     "fayl": "dev_03.jpg",
+     "vaqt_s": 1.14,
+     "satrlar": 6,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.948,
+     "cer": 0.185,
+     "soz_recall": 0.538
+    },
+    {
+     "fayl": "dev_04.jpg",
+     "vaqt_s": 1.11,
+     "satrlar": 7,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.973,
+     "cer": 0.148,
+     "soz_recall": 0.692
+    },
+    {
+     "fayl": "dev_05.jpg",
+     "vaqt_s": 1.06,
+     "satrlar": 2,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.929,
+     "cer": 0.423,
+     "soz_recall": 0.25
+    },
+    {
+     "fayl": "dev_06.jpg",
+     "vaqt_s": 1.22,
+     "satrlar": 7,
+     "oqilmagan": 4,
+     "mayda": 0,
+     "ishonch_median": 0.947,
+     "cer": 0.109,
+     "soz_recall": 0.818
+    },
+    {
+     "fayl": "dev_07.jpg",
+     "vaqt_s": 1.16,
+     "satrlar": 8,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.816,
+     "cer": 0.078,
+     "soz_recall": 1.0
+    },
+    {
+     "fayl": "dev_08.jpg",
+     "vaqt_s": 1.73,
+     "satrlar": 20,
+     "oqilmagan": 4,
+     "mayda": 4,
+     "ishonch_median": 0.936,
+     "cer": 0.338,
+     "soz_recall": 0.737
+    },
+    {
+     "fayl": "dev_09.jpg",
+     "vaqt_s": 1.42,
+     "satrlar": 13,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.971,
+     "cer": 0.587,
+     "soz_recall": 0.34
+    }
+   ]
+  },
+  "det_v5_server": {
+   "sozlama": {
+    "det": [
+     "PP-OCRv5",
+     "server"
+    ]
+   },
+   "natija": {
+    "vaqt_ortacha_s": 10.94,
+    "vaqt_max_s": 11.33,
+    "chegarada": 0.0,
+    "satrlar_ortacha": 8.6,
+    "cer_ortacha": 0.286,
+    "soz_recall_ortacha": 0.571
+   },
+   "fotolar": [
+    {
+     "fayl": "dev_01.jpg",
+     "vaqt_s": 11.33,
+     "satrlar": 5,
+     "oqilmagan": 4,
+     "mayda": 0,
+     "ishonch_median": 0.934,
+     "cer": 0.358,
+     "soz_recall": 0.286
+    },
+    {
+     "fayl": "dev_02.jpg",
+     "vaqt_s": 10.84,
+     "satrlar": 5,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.987,
+     "cer": 0.183,
+     "soz_recall": 0.571
+    },
+    {
+     "fayl": "dev_03.jpg",
+     "vaqt_s": 10.9,
+     "satrlar": 8,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.957,
+     "cer": 0.173,
+     "soz_recall": 0.615
+    },
+    {
+     "fayl": "dev_04.jpg",
+     "vaqt_s": 10.8,
+     "satrlar": 8,
+     "oqilmagan": 0,
+     "mayda": 0,
+     "ishonch_median": 0.96,
+     "cer": 0.222,
+     "soz_recall": 0.769
+    },
+    {
+     "fayl": "dev_05.jpg",
+     "vaqt_s": 10.67,
+     "satrlar": 2,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.84,
+     "cer": 0.462,
+     "soz_recall": 0.25
+    },
+    {
+     "fayl": "dev_06.jpg",
+     "vaqt_s": 10.86,
+     "satrlar": 8,
+     "oqilmagan": 5,
+     "mayda": 1,
+     "ishonch_median": 0.939,
+     "cer": 0.172,
+     "soz_recall": 0.818
+    },
+    {
+     "fayl": "dev_07.jpg",
+     "vaqt_s": 10.81,
+     "satrlar": 7,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.891,
+     "cer": 0.118,
+     "soz_recall": 0.75
+    },
+    {
+     "fayl": "dev_08.jpg",
+     "vaqt_s": 11.26,
+     "satrlar": 22,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.853,
+     "cer": 0.356,
+     "soz_recall": 0.684
+    },
+    {
+     "fayl": "dev_09.jpg",
+     "vaqt_s": 10.98,
+     "satrlar": 12,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.985,
+     "cer": 0.53,
+     "soz_recall": 0.4
+    }
+   ]
+  },
+  "det_v6_small": {
+   "sozlama": {
+    "det": [
+     "PP-OCRv6",
+     "small"
+    ]
+   },
+   "natija": {
+    "vaqt_ortacha_s": 1.84,
+    "vaqt_max_s": 2.22,
+    "chegarada": 1.0,
+    "satrlar_ortacha": 8.1,
+    "cer_ortacha": 0.289,
+    "soz_recall_ortacha": 0.593
+   },
+   "fotolar": [
+    {
+     "fayl": "dev_01.jpg",
+     "vaqt_s": 1.74,
+     "satrlar": 5,
+     "oqilmagan": 0,
+     "mayda": 0,
+     "ishonch_median": 0.937,
+     "cer": 0.333,
+     "soz_recall": 0.357
+    },
+    {
+     "fayl": "dev_02.jpg",
+     "vaqt_s": 1.75,
+     "satrlar": 5,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.978,
+     "cer": 0.183,
+     "soz_recall": 0.571
+    },
+    {
+     "fayl": "dev_03.jpg",
+     "vaqt_s": 1.75,
+     "satrlar": 4,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.956,
+     "cer": 0.531,
+     "soz_recall": 0.385
+    },
+    {
+     "fayl": "dev_04.jpg",
+     "vaqt_s": 1.79,
+     "satrlar": 7,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.986,
+     "cer": 0.198,
+     "soz_recall": 0.692
+    },
+    {
+     "fayl": "dev_05.jpg",
+     "vaqt_s": 1.71,
+     "satrlar": 3,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.858,
+     "cer": 0.038,
+     "soz_recall": 0.75
+    },
+    {
+     "fayl": "dev_06.jpg",
+     "vaqt_s": 1.8,
+     "satrlar": 7,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.965,
+     "cer": 0.125,
+     "soz_recall": 0.818
+    },
+    {
+     "fayl": "dev_07.jpg",
+     "vaqt_s": 1.81,
+     "satrlar": 8,
+     "oqilmagan": 1,
+     "mayda": 1,
+     "ishonch_median": 0.858,
+     "cer": 0.275,
+     "soz_recall": 0.75
+    },
+    {
+     "fayl": "dev_08.jpg",
+     "vaqt_s": 2.22,
+     "satrlar": 22,
+     "oqilmagan": 0,
+     "mayda": 1,
+     "ishonch_median": 0.927,
+     "cer": 0.351,
+     "soz_recall": 0.632
+    },
+    {
+     "fayl": "dev_09.jpg",
+     "vaqt_s": 2.0,
+     "satrlar": 12,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.987,
+     "cer": 0.567,
+     "soz_recall": 0.38
+    }
+   ]
+  },
+  "det_v6_medium": {
+   "sozlama": {
+    "det": [
+     "PP-OCRv6",
+     "medium"
+    ]
+   },
+   "natija": {
+    "vaqt_ortacha_s": 17.33,
+    "vaqt_max_s": 17.66,
+    "chegarada": 0.0,
+    "satrlar_ortacha": 7.8,
+    "cer_ortacha": 0.245,
+    "soz_recall_ortacha": 0.602
+   },
+   "fotolar": [
+    {
+     "fayl": "dev_01.jpg",
+     "vaqt_s": 17.37,
+     "satrlar": 5,
+     "oqilmagan": 0,
+     "mayda": 0,
+     "ishonch_median": 0.977,
+     "cer": 0.309,
+     "soz_recall": 0.286
+    },
+    {
+     "fayl": "dev_02.jpg",
+     "vaqt_s": 17.21,
+     "satrlar": 5,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.994,
+     "cer": 0.183,
+     "soz_recall": 0.571
+    },
+    {
+     "fayl": "dev_03.jpg",
+     "vaqt_s": 17.33,
+     "satrlar": 6,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.966,
+     "cer": 0.148,
+     "soz_recall": 0.692
+    },
+    {
+     "fayl": "dev_04.jpg",
+     "vaqt_s": 17.16,
+     "satrlar": 7,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.994,
+     "cer": 0.173,
+     "soz_recall": 0.769
+    },
+    {
+     "fayl": "dev_05.jpg",
+     "vaqt_s": 17.17,
+     "satrlar": 2,
+     "oqilmagan": 0,
+     "mayda": 0,
+     "ishonch_median": 0.927,
+     "cer": 0.423,
+     "soz_recall": 0.25
+    },
+    {
+     "fayl": "dev_06.jpg",
+     "vaqt_s": 17.34,
+     "satrlar": 7,
+     "oqilmagan": 4,
+     "mayda": 0,
+     "ishonch_median": 0.973,
+     "cer": 0.109,
+     "soz_recall": 0.818
+    },
+    {
+     "fayl": "dev_07.jpg",
+     "vaqt_s": 17.29,
+     "satrlar": 7,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.863,
+     "cer": 0.059,
+     "soz_recall": 0.875
+    },
+    {
+     "fayl": "dev_08.jpg",
+     "vaqt_s": 17.66,
+     "satrlar": 17,
+     "oqilmagan": 3,
+     "mayda": 2,
+     "ishonch_median": 0.948,
+     "cer": 0.244,
+     "soz_recall": 0.737
+    },
+    {
+     "fayl": "dev_09.jpg",
+     "vaqt_s": 17.41,
+     "satrlar": 14,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.975,
+     "cer": 0.553,
+     "soz_recall": 0.42
+    }
+   ]
+  },
+  "rec_v6_small": {
+   "sozlama": {
+    "rec": {
+     "latin": [
+      "PP-OCRv6",
+      "small",
+      "en"
+     ],
+     "cyrillic": [
+      "PP-OCRv5",
+      "mobile",
+      "cyrillic"
+     ]
+    }
+   },
+   "natija": {
+    "vaqt_ortacha_s": 1.21,
+    "vaqt_max_s": 1.73,
+    "chegarada": 1.0,
+    "satrlar_ortacha": 8.3,
+    "cer_ortacha": 0.306,
+    "soz_recall_ortacha": 0.549
+   },
+   "fotolar": [
+    {
+     "fayl": "dev_01.jpg",
+     "vaqt_s": 1.11,
+     "satrlar": 6,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.927,
+     "cer": 0.235,
+     "soz_recall": 0.5
+    },
+    {
+     "fayl": "dev_02.jpg",
+     "vaqt_s": 1.09,
+     "satrlar": 5,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.995,
+     "cer": 0.183,
+     "soz_recall": 0.571
+    },
+    {
+     "fayl": "dev_03.jpg",
+     "vaqt_s": 1.13,
+     "satrlar": 7,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.968,
+     "cer": 0.21,
+     "soz_recall": 0.692
+    },
+    {
+     "fayl": "dev_04.jpg",
+     "vaqt_s": 1.12,
+     "satrlar": 7,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.999,
+     "cer": 0.198,
+     "soz_recall": 0.615
+    },
+    {
+     "fayl": "dev_05.jpg",
+     "vaqt_s": 1.02,
+     "satrlar": 2,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.932,
+     "cer": 0.5,
+     "soz_recall": 0.25
+    },
+    {
+     "fayl": "dev_06.jpg",
+     "vaqt_s": 1.21,
+     "satrlar": 9,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.956,
+     "cer": 0.344,
+     "soz_recall": 0.727
+    },
+    {
+     "fayl": "dev_07.jpg",
+     "vaqt_s": 1.17,
+     "satrlar": 7,
+     "oqilmagan": 2,
+     "mayda": 1,
+     "ishonch_median": 0.897,
+     "cer": 0.255,
+     "soz_recall": 0.625
+    },
+    {
+     "fayl": "dev_08.jpg",
+     "vaqt_s": 1.73,
+     "satrlar": 19,
+     "oqilmagan": 5,
+     "mayda": 4,
+     "ishonch_median": 0.904,
+     "cer": 0.276,
+     "soz_recall": 0.579
+    },
+    {
+     "fayl": "dev_09.jpg",
+     "vaqt_s": 1.33,
+     "satrlar": 13,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.97,
+     "cer": 0.553,
+     "soz_recall": 0.38
+    }
+   ]
+  },
+  "rec_v6_medium": {
+   "sozlama": {
+    "rec": {
+     "latin": [
+      "PP-OCRv6",
+      "medium",
+      "en"
+     ],
+     "cyrillic": [
+      "PP-OCRv5",
+      "mobile",
+      "cyrillic"
+     ]
+    }
+   },
+   "natija": {
+    "vaqt_ortacha_s": 5.82,
+    "vaqt_max_s": 14.62,
+    "chegarada": 0.56,
+    "satrlar_ortacha": 9.1,
+    "cer_ortacha": 0.445,
+    "soz_recall_ortacha": 0.594
+   },
+   "fotolar": [
+    {
+     "fayl": "dev_01.jpg",
+     "vaqt_s": 4.25,
+     "satrlar": 6,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.945,
+     "cer": 0.259,
+     "soz_recall": 0.5
+    },
+    {
+     "fayl": "dev_02.jpg",
+     "vaqt_s": 3.85,
+     "satrlar": 6,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.999,
+     "cer": 0.25,
+     "soz_recall": 0.571
+    },
+    {
+     "fayl": "dev_03.jpg",
+     "vaqt_s": 4.22,
+     "satrlar": 7,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.978,
+     "cer": 0.173,
+     "soz_recall": 0.769
+    },
+    {
+     "fayl": "dev_04.jpg",
+     "vaqt_s": 4.25,
+     "satrlar": 7,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 1.0,
+     "cer": 0.198,
+     "soz_recall": 0.615
+    },
+    {
+     "fayl": "dev_05.jpg",
+     "vaqt_s": 2.2,
+     "satrlar": 2,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.941,
+     "cer": 0.423,
+     "soz_recall": 0.25
+    },
+    {
+     "fayl": "dev_06.jpg",
+     "vaqt_s": 5.92,
+     "satrlar": 11,
+     "oqilmagan": 0,
+     "mayda": 0,
+     "ishonch_median": 0.898,
+     "cer": 1.375,
+     "soz_recall": 0.909
+    },
+    {
+     "fayl": "dev_07.jpg",
+     "vaqt_s": 5.12,
+     "satrlar": 7,
+     "oqilmagan": 2,
+     "mayda": 1,
+     "ishonch_median": 0.897,
+     "cer": 0.49,
+     "soz_recall": 0.75
+    },
+    {
+     "fayl": "dev_08.jpg",
+     "vaqt_s": 14.62,
+     "satrlar": 23,
+     "oqilmagan": 1,
+     "mayda": 1,
+     "ishonch_median": 0.93,
+     "cer": 0.298,
+     "soz_recall": 0.579
+    },
+    {
+     "fayl": "dev_09.jpg",
+     "vaqt_s": 7.99,
+     "satrlar": 13,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.967,
+     "cer": 0.538,
+     "soz_recall": 0.4
+    }
+   ]
+  },
+  "tiling_1280": {
+   "sozlama": {
+    "tiling": true,
+    "tile_size": 1280
+   },
+   "natija": {
+    "vaqt_ortacha_s": 6.35,
+    "vaqt_max_s": 6.7,
+    "chegarada": 0.0,
+    "satrlar_ortacha": 8.7,
+    "cer_ortacha": 0.301,
+    "soz_recall_ortacha": 0.57
+   },
+   "fotolar": [
+    {
+     "fayl": "dev_01.jpg",
+     "vaqt_s": 6.33,
+     "satrlar": 6,
+     "oqilmagan": 10,
+     "mayda": 0,
+     "ishonch_median": 0.836,
+     "cer": 0.37,
+     "soz_recall": 0.286
+    },
+    {
+     "fayl": "dev_02.jpg",
+     "vaqt_s": 6.24,
+     "satrlar": 6,
+     "oqilmagan": 6,
+     "mayda": 0,
+     "ishonch_median": 0.981,
+     "cer": 0.25,
+     "soz_recall": 0.571
+    },
+    {
+     "fayl": "dev_03.jpg",
+     "vaqt_s": 6.2,
+     "satrlar": 6,
+     "oqilmagan": 4,
+     "mayda": 0,
+     "ishonch_median": 0.937,
+     "cer": 0.173,
+     "soz_recall": 0.538
+    },
+    {
+     "fayl": "dev_04.jpg",
+     "vaqt_s": 6.25,
+     "satrlar": 8,
+     "oqilmagan": 4,
+     "mayda": 0,
+     "ishonch_median": 0.97,
+     "cer": 0.21,
+     "soz_recall": 0.769
+    },
+    {
+     "fayl": "dev_05.jpg",
+     "vaqt_s": 6.24,
+     "satrlar": 2,
+     "oqilmagan": 5,
+     "mayda": 0,
+     "ishonch_median": 0.983,
+     "cer": 0.423,
+     "soz_recall": 0.25
+    },
+    {
+     "fayl": "dev_06.jpg",
+     "vaqt_s": 6.37,
+     "satrlar": 7,
+     "oqilmagan": 7,
+     "mayda": 0,
+     "ishonch_median": 0.966,
+     "cer": 0.094,
+     "soz_recall": 0.818
+    },
+    {
+     "fayl": "dev_07.jpg",
+     "vaqt_s": 6.19,
+     "satrlar": 7,
+     "oqilmagan": 3,
+     "mayda": 0,
+     "ishonch_median": 0.851,
+     "cer": 0.098,
+     "soz_recall": 0.875
+    },
+    {
+     "fayl": "dev_08.jpg",
+     "vaqt_s": 6.7,
+     "satrlar": 21,
+     "oqilmagan": 6,
+     "mayda": 1,
+     "ishonch_median": 0.903,
+     "cer": 0.484,
+     "soz_recall": 0.684
+    },
+    {
+     "fayl": "dev_09.jpg",
+     "vaqt_s": 6.61,
+     "satrlar": 15,
+     "oqilmagan": 5,
+     "mayda": 0,
+     "ishonch_median": 0.954,
+     "cer": 0.604,
+     "soz_recall": 0.34
+    }
+   ]
+  },
+  "tiling_2048": {
+   "sozlama": {
+    "tiling": true,
+    "tile_size": 2048
+   },
+   "natija": {
+    "vaqt_ortacha_s": 8.25,
+    "vaqt_max_s": 8.54,
+    "chegarada": 0.0,
+    "satrlar_ortacha": 8.6,
+    "cer_ortacha": 0.31,
+    "soz_recall_ortacha": 0.561
+   },
+   "fotolar": [
+    {
+     "fayl": "dev_01.jpg",
+     "vaqt_s": 8.2,
+     "satrlar": 5,
+     "oqilmagan": 8,
+     "mayda": 0,
+     "ishonch_median": 0.933,
+     "cer": 0.333,
+     "soz_recall": 0.286
+    },
+    {
+     "fayl": "dev_02.jpg",
+     "vaqt_s": 8.07,
+     "satrlar": 5,
+     "oqilmagan": 4,
+     "mayda": 0,
+     "ishonch_median": 0.989,
+     "cer": 0.183,
+     "soz_recall": 0.571
+    },
+    {
+     "fayl": "dev_03.jpg",
+     "vaqt_s": 8.14,
+     "satrlar": 6,
+     "oqilmagan": 4,
+     "mayda": 0,
+     "ishonch_median": 0.948,
+     "cer": 0.185,
+     "soz_recall": 0.538
+    },
+    {
+     "fayl": "dev_04.jpg",
+     "vaqt_s": 8.17,
+     "satrlar": 7,
+     "oqilmagan": 6,
+     "mayda": 0,
+     "ishonch_median": 0.98,
+     "cer": 0.173,
+     "soz_recall": 0.769
+    },
+    {
+     "fayl": "dev_05.jpg",
+     "vaqt_s": 8.13,
+     "satrlar": 3,
+     "oqilmagan": 4,
+     "mayda": 0,
+     "ishonch_median": 0.954,
+     "cer": 0.5,
+     "soz_recall": 0.25
+    },
+    {
+     "fayl": "dev_06.jpg",
+     "vaqt_s": 8.34,
+     "satrlar": 7,
+     "oqilmagan": 10,
+     "mayda": 0,
+     "ishonch_median": 0.947,
+     "cer": 0.078,
+     "soz_recall": 0.818
+    },
+    {
+     "fayl": "dev_07.jpg",
+     "vaqt_s": 8.24,
+     "satrlar": 9,
+     "oqilmagan": 5,
+     "mayda": 0,
+     "ishonch_median": 0.828,
+     "cer": 0.235,
+     "soz_recall": 0.875
+    },
+    {
+     "fayl": "dev_08.jpg",
+     "vaqt_s": 8.54,
+     "satrlar": 20,
+     "oqilmagan": 7,
+     "mayda": 1,
+     "ishonch_median": 0.903,
+     "cer": 0.498,
+     "soz_recall": 0.579
+    },
+    {
+     "fayl": "dev_09.jpg",
+     "vaqt_s": 8.38,
+     "satrlar": 15,
+     "oqilmagan": 5,
+     "mayda": 0,
+     "ishonch_median": 0.977,
+     "cer": 0.604,
+     "soz_recall": 0.36
+    }
+   ]
+  },
+  "qiyalik": {
+   "sozlama": {
+    "deskew": true
+   },
+   "natija": {
+    "vaqt_ortacha_s": 1.24,
+    "vaqt_max_s": 1.73,
+    "chegarada": 1.0,
+    "satrlar_ortacha": 9,
+    "cer_ortacha": 0.197,
+    "soz_recall_ortacha": 0.669
+   },
+   "fotolar": [
+    {
+     "fayl": "dev_01.jpg",
+     "vaqt_s": 1.15,
+     "satrlar": 5,
+     "oqilmagan": 3,
+     "mayda": 0,
+     "ishonch_median": 0.966,
+     "cer": 0.309,
+     "soz_recall": 0.357
+    },
+    {
+     "fayl": "dev_02.jpg",
+     "vaqt_s": 1.08,
+     "satrlar": 5,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.989,
+     "cer": 0.183,
+     "soz_recall": 0.571
+    },
+    {
+     "fayl": "dev_03.jpg",
+     "vaqt_s": 1.13,
+     "satrlar": 6,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.948,
+     "cer": 0.16,
+     "soz_recall": 0.615
+    },
+    {
+     "fayl": "dev_04.jpg",
+     "vaqt_s": 1.12,
+     "satrlar": 7,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.973,
+     "cer": 0.148,
+     "soz_recall": 0.692
+    },
+    {
+     "fayl": "dev_05.jpg",
+     "vaqt_s": 1.04,
+     "satrlar": 2,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.969,
+     "cer": 0.423,
+     "soz_recall": 0.25
+    },
+    {
+     "fayl": "dev_06.jpg",
+     "vaqt_s": 1.21,
+     "satrlar": 7,
+     "oqilmagan": 4,
+     "mayda": 0,
+     "ishonch_median": 0.934,
+     "cer": 0.109,
+     "soz_recall": 0.818
+    },
+    {
+     "fayl": "dev_07.jpg",
+     "vaqt_s": 1.14,
+     "satrlar": 8,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.816,
+     "cer": 0.078,
+     "soz_recall": 1.0
+    },
+    {
+     "fayl": "dev_08.jpg",
+     "vaqt_s": 1.73,
+     "satrlar": 20,
+     "oqilmagan": 4,
+     "mayda": 4,
+     "ishonch_median": 0.936,
+     "cer": 0.338,
+     "soz_recall": 0.737
+    },
+    {
+     "fayl": "dev_09.jpg",
+     "vaqt_s": 1.56,
+     "satrlar": 21,
+     "oqilmagan": 0,
+     "mayda": 0,
+     "ishonch_median": 0.98,
+     "cer": 0.028,
+     "soz_recall": 0.98
+    }
+   ]
+  },
+  "skript": {
+   "sozlama": {
+    "script_rule": true
+   },
+   "natija": {
+    "vaqt_ortacha_s": 1.21,
+    "vaqt_max_s": 1.72,
+    "chegarada": 1.0,
+    "satrlar_ortacha": 8.1,
+    "cer_ortacha": 0.248,
+    "soz_recall_ortacha": 0.61
+   },
+   "fotolar": [
+    {
+     "fayl": "dev_01.jpg",
+     "vaqt_s": 1.14,
+     "satrlar": 5,
+     "oqilmagan": 3,
+     "mayda": 0,
+     "ishonch_median": 0.966,
+     "cer": 0.309,
+     "soz_recall": 0.357
+    },
+    {
+     "fayl": "dev_02.jpg",
+     "vaqt_s": 1.11,
+     "satrlar": 5,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.989,
+     "cer": 0.183,
+     "soz_recall": 0.571
+    },
+    {
+     "fayl": "dev_03.jpg",
+     "vaqt_s": 1.1,
+     "satrlar": 6,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.948,
+     "cer": 0.185,
+     "soz_recall": 0.538
+    },
+    {
+     "fayl": "dev_04.jpg",
+     "vaqt_s": 1.12,
+     "satrlar": 7,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.973,
+     "cer": 0.136,
+     "soz_recall": 0.769
+    },
+    {
+     "fayl": "dev_05.jpg",
+     "vaqt_s": 1.02,
+     "satrlar": 2,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.929,
+     "cer": 0.423,
+     "soz_recall": 0.25
+    },
+    {
+     "fayl": "dev_06.jpg",
+     "vaqt_s": 1.19,
+     "satrlar": 7,
+     "oqilmagan": 4,
+     "mayda": 0,
+     "ishonch_median": 0.947,
+     "cer": 0.109,
+     "soz_recall": 0.818
+    },
+    {
+     "fayl": "dev_07.jpg",
+     "vaqt_s": 1.14,
+     "satrlar": 8,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.816,
+     "cer": 0.078,
+     "soz_recall": 1.0
+    },
+    {
+     "fayl": "dev_08.jpg",
+     "vaqt_s": 1.72,
+     "satrlar": 20,
+     "oqilmagan": 4,
+     "mayda": 4,
+     "ishonch_median": 0.936,
+     "cer": 0.28,
+     "soz_recall": 0.789
+    },
+    {
+     "fayl": "dev_09.jpg",
+     "vaqt_s": 1.31,
+     "satrlar": 13,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.97,
+     "cer": 0.533,
+     "soz_recall": 0.4
+    }
+   ]
+  },
+  "tuzatilgan": {
+   "sozlama": {
+    "deskew": true,
+    "script_rule": true
+   },
+   "natija": {
+    "vaqt_ortacha_s": 1.23,
+    "vaqt_max_s": 1.76,
+    "chegarada": 1.0,
+    "satrlar_ortacha": 9,
+    "cer_ortacha": 0.188,
+    "soz_recall_ortacha": 0.685
+   },
+   "fotolar": [
+    {
+     "fayl": "dev_01.jpg",
+     "vaqt_s": 1.12,
+     "satrlar": 5,
+     "oqilmagan": 3,
+     "mayda": 0,
+     "ishonch_median": 0.966,
+     "cer": 0.309,
+     "soz_recall": 0.357
+    },
+    {
+     "fayl": "dev_02.jpg",
+     "vaqt_s": 1.09,
+     "satrlar": 5,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.989,
+     "cer": 0.183,
+     "soz_recall": 0.571
+    },
+    {
+     "fayl": "dev_03.jpg",
+     "vaqt_s": 1.12,
+     "satrlar": 6,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.948,
+     "cer": 0.16,
+     "soz_recall": 0.615
+    },
+    {
+     "fayl": "dev_04.jpg",
+     "vaqt_s": 1.11,
+     "satrlar": 7,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.973,
+     "cer": 0.136,
+     "soz_recall": 0.769
+    },
+    {
+     "fayl": "dev_05.jpg",
+     "vaqt_s": 1.01,
+     "satrlar": 2,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.969,
+     "cer": 0.423,
+     "soz_recall": 0.25
+    },
+    {
+     "fayl": "dev_06.jpg",
+     "vaqt_s": 1.18,
+     "satrlar": 7,
+     "oqilmagan": 4,
+     "mayda": 0,
+     "ishonch_median": 0.934,
+     "cer": 0.109,
+     "soz_recall": 0.818
+    },
+    {
+     "fayl": "dev_07.jpg",
+     "vaqt_s": 1.13,
+     "satrlar": 8,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.816,
+     "cer": 0.078,
+     "soz_recall": 1.0
+    },
+    {
+     "fayl": "dev_08.jpg",
+     "vaqt_s": 1.76,
+     "satrlar": 20,
+     "oqilmagan": 4,
+     "mayda": 4,
+     "ishonch_median": 0.936,
+     "cer": 0.28,
+     "soz_recall": 0.789
+    },
+    {
+     "fayl": "dev_09.jpg",
+     "vaqt_s": 1.58,
+     "satrlar": 21,
+     "oqilmagan": 0,
+     "mayda": 0,
+     "ishonch_median": 0.977,
+     "cer": 0.011,
+     "soz_recall": 1.0
+    }
+   ]
+  },
+  "tuzatilgan_det_v6_small": {
+   "sozlama": {
+    "deskew": true,
+    "script_rule": true,
+    "det": [
+     "PP-OCRv6",
+     "small"
+    ]
+   },
+   "natija": {
+    "vaqt_ortacha_s": 1.86,
+    "vaqt_max_s": 2.21,
+    "chegarada": 1.0,
+    "satrlar_ortacha": 9.1,
+    "cer_ortacha": 0.223,
+    "soz_recall_ortacha": 0.646
+   },
+   "fotolar": [
+    {
+     "fayl": "dev_01.jpg",
+     "vaqt_s": 1.72,
+     "satrlar": 5,
+     "oqilmagan": 0,
+     "mayda": 0,
+     "ishonch_median": 0.937,
+     "cer": 0.333,
+     "soz_recall": 0.357
+    },
+    {
+     "fayl": "dev_02.jpg",
+     "vaqt_s": 1.75,
+     "satrlar": 5,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.978,
+     "cer": 0.183,
+     "soz_recall": 0.571
+    },
+    {
+     "fayl": "dev_03.jpg",
+     "vaqt_s": 1.77,
+     "satrlar": 6,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.953,
+     "cer": 0.173,
+     "soz_recall": 0.692
+    },
+    {
+     "fayl": "dev_04.jpg",
+     "vaqt_s": 1.79,
+     "satrlar": 7,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.986,
+     "cer": 0.198,
+     "soz_recall": 0.692
+    },
+    {
+     "fayl": "dev_05.jpg",
+     "vaqt_s": 1.66,
+     "satrlar": 2,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.92,
+     "cer": 0.423,
+     "soz_recall": 0.25
+    },
+    {
+     "fayl": "dev_06.jpg",
+     "vaqt_s": 1.81,
+     "satrlar": 7,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.965,
+     "cer": 0.125,
+     "soz_recall": 0.818
+    },
+    {
+     "fayl": "dev_07.jpg",
+     "vaqt_s": 1.79,
+     "satrlar": 8,
+     "oqilmagan": 1,
+     "mayda": 1,
+     "ishonch_median": 0.858,
+     "cer": 0.275,
+     "soz_recall": 0.75
+    },
+    {
+     "fayl": "dev_08.jpg",
+     "vaqt_s": 2.21,
+     "satrlar": 22,
+     "oqilmagan": 0,
+     "mayda": 1,
+     "ishonch_median": 0.927,
+     "cer": 0.293,
+     "soz_recall": 0.684
+    },
+    {
+     "fayl": "dev_09.jpg",
+     "vaqt_s": 2.21,
+     "satrlar": 20,
+     "oqilmagan": 0,
+     "mayda": 0,
+     "ishonch_median": 0.981,
+     "cer": 0.003,
+     "soz_recall": 1.0
+    }
+   ]
+  },
+  "tuzatilgan_det_v6_medium": {
+   "sozlama": {
+    "deskew": true,
+    "script_rule": true,
+    "det": [
+     "PP-OCRv6",
+     "medium"
+    ]
+   },
+   "natija": {
+    "vaqt_ortacha_s": 17.29,
+    "vaqt_max_s": 17.59,
+    "chegarada": 0.0,
+    "satrlar_ortacha": 8.3,
+    "cer_ortacha": 0.211,
+    "soz_recall_ortacha": 0.646
+   },
+   "fotolar": [
+    {
+     "fayl": "dev_01.jpg",
+     "vaqt_s": 17.25,
+     "satrlar": 5,
+     "oqilmagan": 0,
+     "mayda": 0,
+     "ishonch_median": 0.977,
+     "cer": 0.309,
+     "soz_recall": 0.286
+    },
+    {
+     "fayl": "dev_02.jpg",
+     "vaqt_s": 17.15,
+     "satrlar": 5,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.994,
+     "cer": 0.183,
+     "soz_recall": 0.571
+    },
+    {
+     "fayl": "dev_03.jpg",
+     "vaqt_s": 17.22,
+     "satrlar": 6,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.966,
+     "cer": 0.148,
+     "soz_recall": 0.692
+    },
+    {
+     "fayl": "dev_04.jpg",
+     "vaqt_s": 17.21,
+     "satrlar": 7,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.994,
+     "cer": 0.173,
+     "soz_recall": 0.769
+    },
+    {
+     "fayl": "dev_05.jpg",
+     "vaqt_s": 17.1,
+     "satrlar": 2,
+     "oqilmagan": 0,
+     "mayda": 0,
+     "ishonch_median": 0.982,
+     "cer": 0.423,
+     "soz_recall": 0.25
+    },
+    {
+     "fayl": "dev_06.jpg",
+     "vaqt_s": 17.25,
+     "satrlar": 7,
+     "oqilmagan": 4,
+     "mayda": 0,
+     "ishonch_median": 0.973,
+     "cer": 0.109,
+     "soz_recall": 0.818
+    },
+    {
+     "fayl": "dev_07.jpg",
+     "vaqt_s": 17.32,
+     "satrlar": 7,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.863,
+     "cer": 0.059,
+     "soz_recall": 0.875
+    },
+    {
+     "fayl": "dev_08.jpg",
+     "vaqt_s": 17.59,
+     "satrlar": 17,
+     "oqilmagan": 3,
+     "mayda": 2,
+     "ishonch_median": 0.948,
+     "cer": 0.244,
+     "soz_recall": 0.737
+    },
+    {
+     "fayl": "dev_09.jpg",
+     "vaqt_s": 17.51,
+     "satrlar": 19,
+     "oqilmagan": 0,
+     "mayda": 0,
+     "ishonch_median": 0.984,
+     "cer": 0.254,
+     "soz_recall": 0.82
+    }
+   ]
+  },
+  "tuzatilgan_rec_v6_small": {
+   "sozlama": {
+    "deskew": true,
+    "script_rule": true,
+    "rec": {
+     "latin": [
+      "PP-OCRv6",
+      "small",
+      "en"
+     ],
+     "cyrillic": [
+      "PP-OCRv5",
+      "mobile",
+      "cyrillic"
+     ]
+    }
+   },
+   "natija": {
+    "vaqt_ortacha_s": 1.23,
+    "vaqt_max_s": 1.68,
+    "chegarada": 1.0,
+    "satrlar_ortacha": 9.4,
+    "cer_ortacha": 0.283,
+    "soz_recall_ortacha": 0.618
+   },
+   "fotolar": [
+    {
+     "fayl": "dev_01.jpg",
+     "vaqt_s": 1.14,
+     "satrlar": 6,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.927,
+     "cer": 0.235,
+     "soz_recall": 0.5
+    },
+    {
+     "fayl": "dev_02.jpg",
+     "vaqt_s": 1.09,
+     "satrlar": 5,
+     "oqilmagan": 2,
+     "mayda": 0,
+     "ishonch_median": 0.995,
+     "cer": 0.183,
+     "soz_recall": 0.571
+    },
+    {
+     "fayl": "dev_03.jpg",
+     "vaqt_s": 1.11,
+     "satrlar": 7,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.978,
+     "cer": 0.21,
+     "soz_recall": 0.692
+    },
+    {
+     "fayl": "dev_04.jpg",
+     "vaqt_s": 1.12,
+     "satrlar": 7,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.999,
+     "cer": 0.198,
+     "soz_recall": 0.615
+    },
+    {
+     "fayl": "dev_05.jpg",
+     "vaqt_s": 1.0,
+     "satrlar": 2,
+     "oqilmagan": 1,
+     "mayda": 0,
+     "ishonch_median": 0.996,
+     "cer": 0.423,
+     "soz_recall": 0.25
+    },
+    {
+     "fayl": "dev_06.jpg",
+     "vaqt_s": 1.21,
+     "satrlar": 11,
+     "oqilmagan": 0,
+     "mayda": 0,
+     "ishonch_median": 0.891,
+     "cer": 0.75,
+     "soz_recall": 0.727
+    },
+    {
+     "fayl": "dev_07.jpg",
+     "vaqt_s": 1.14,
+     "satrlar": 7,
+     "oqilmagan": 2,
+     "mayda": 1,
+     "ishonch_median": 0.897,
+     "cer": 0.255,
+     "soz_recall": 0.625
+    },
+    {
+     "fayl": "dev_08.jpg",
+     "vaqt_s": 1.68,
+     "satrlar": 19,
+     "oqilmagan": 5,
+     "mayda": 4,
+     "ishonch_median": 0.904,
+     "cer": 0.276,
+     "soz_recall": 0.579
+    },
+    {
+     "fayl": "dev_09.jpg",
+     "vaqt_s": 1.54,
+     "satrlar": 21,
+     "oqilmagan": 0,
+     "mayda": 0,
+     "ishonch_median": 0.98,
+     "cer": 0.017,
+     "soz_recall": 1.0
+    }
+   ]
+  }
+ }
+}

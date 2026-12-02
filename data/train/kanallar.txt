@@ -1,0 +1,36 @@
+# Trening uchun ochiq Telegram kanallari (t.me/s/ ishlaydi). Manba: docs/11 "Yangi kelishuvlar".
+# alifshop ishlatilmaydi (Tojikistonniki).
+# do'konlar
+texnomart
+uzum_market
+asaxiyuz
+# bank
+anorbank
+# ko'chmas mulk
+uybor
+muradbuildings
+uysot_uz
+# avto
+avtoelonuz
+mashina_bozori
+# dori, BFQ, tabobat
+dorixona_uz
+salomatlik
+tabobat
+arzonapteka
+# ta'lim
+pdpuz
+najottalim
+# yangiliklar (pullik postlar belgili)
+daryo
+gazetauz
+spotuz
+kunuzofficial
+kunuz
+qalampir
+zamonuz
+uzreport
+xushnudbek
+# sport
+stadionuz
+futboluz

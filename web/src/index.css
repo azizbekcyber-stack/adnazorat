@@ -1,0 +1,39 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+@theme {
+  --font-sans: 'Inter Variable', 'Noto Sans', system-ui, sans-serif;
+
+  /* Asosiy amal rangi: daraja ranglaridan (qizil, sariq, yashil) ajralib tursin. */
+  --color-brand: #1d4ed8;
+  --color-brand-hover: #1e40af;
+  --color-brand-bg: #eff6ff;
+
+  --color-qizil: #c62828;
+  --color-qizil-bg: #fdecea;
+  --color-qizil-mark: #f8c9c4;
+  --color-sariq: #a86b00;
+  --color-sariq-bg: #fff6dc;
+  --color-sariq-mark: #fde59a;
+  --color-sariq-chart: #e0a100;
+  --color-yashil: #2e7d32;
+  --color-yashil-bg: #e8f5e9;
+  --color-yashil-mark: #c8e6c9;
+}
+
+html {
+  background: var(--color-slate-50);
+  color: var(--color-slate-900);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

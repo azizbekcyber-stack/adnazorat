@@ -1,0 +1,74 @@
+# Kanal ro'yxati: kanal turi va tili. Manba: docs/11 "Trening uchun tekshirilgan ochiq kanallar" va liderning
+# javoblari (docs/11: 4-, 6-, 10-bandlar). Dvigatel (app/rules.py) uni kanal nomi bo'yicha o'qiydi:
+#   analyze(text, channel="daryo")  yoki  analyze(text, channel="https://t.me/Daryo/139706")
+#
+# Turi nimaga ta'sir qiladi:
+#   * R-IDENT (18-m.) faqat asosiy mazmuni reklama bo'lmagan kanallarda ishlaydi: yangiliklar, sport, bloger.
+#     E'lonlar kanalida va sotuvchining o'z kanalida hamma post reklama ekani ko'rinib turadi (lider, 10-javob).
+#   * R-VALYUTA, xususiy e'lon (2-m. 5-band): e'lonlar kanalida SARIQ qoladi; kanal rieltor, agentlik, avtosalon,
+#     quruvchi yoki boshqa tadbirkorning o'z kanali bo'lsa, pasaytirilmaydi (QIZIL; lider, 4-javob).
+#   * N-OZ-SAHIFA (2-m. 9-band) eslatmasi sotuvchining o'z kanalida chiqadi.
+#   * til: kanal faqat shu chet tilida yuritiladi (o'lchov: yig'ilgan postlarning 99% dan ko'pi). 6-m. istisnosi
+#     (faqat chet tilida yuritiladigan nashr, OAV va saytlar): R-TIL ishlamaydi, eslatma beriladi (lider, 6-javob).
+#     Faqat OAV turlari uchun (yangiliklar, sport, bloger): do'konning ruscha kanali istisnoga kirmaydi.
+#
+# Manba turi (golden CSV `manba_turi`) kanal noma'lum bo'lganda turga aylanadi: source_type_map.
+
+types:
+  yangiliklar: {nomi: "Yangilik kanali (OAV)", ident: true, oav: true}
+  sport: {nomi: "Sport kanali (OAV)", ident: true, oav: true}
+  bloger: {nomi: "Bloger kanali", ident: true, oav: true}
+  elonlar: {nomi: "E'lonlar kanali (xususiy va tadbirkor e'lonlari)"}
+  dokon: {nomi: "Do'konning o'z kanali", oz_sahifa: true, tadbirkor: true}
+  bank: {nomi: "Bankning o'z kanali", oz_sahifa: true, tadbirkor: true}
+  talim: {nomi: "Ta'lim tashkilotining o'z kanali", oz_sahifa: true, tadbirkor: true}
+  sotuvchi: {nomi: "Sotuvchining o'z kanali (mahsulot yoki xizmat)", oz_sahifa: true, tadbirkor: true}
+  quruvchi: {nomi: "Quruvchi kompaniyaning o'z kanali", oz_sahifa: true, tadbirkor: true}
+  rieltor: {nomi: "Rieltor yoki agentlik kanali", oz_sahifa: true, tadbirkor: true}
+  avtosalon: {nomi: "Avtosalon yoki diler kanali", oz_sahifa: true, tadbirkor: true}
+  tashqi: {nomi: "Tashqi reklama (banner, bekat, metro)", reklama_vositasi: true}
+  sayt: {nomi: "Veb-sayt"}
+
+source_type_map:
+  tg_oz_kanali: sotuvchi
+  bloger: bloger
+  banner: tashqi
+  sayt: sayt
+
+channels:
+  # do'konlar
+  texnomart: {turi: dokon, nomi: Texnomart}
+  uzum_market: {turi: dokon, nomi: Uzum Market}
+  asaxiyuz: {turi: dokon, nomi: Asaxiy}
+  # bank
+  anorbank: {turi: bank, nomi: Anorbank}
+  # ko'chmas mulk
+  uybor: {turi: elonlar, nomi: Uybor}
+  uysot_uz: {turi: elonlar, nomi: Uysot (yangi uylar portali)}
+  muradbuildings: {turi: quruvchi, nomi: Murad Buildings}
+  # avto (lider, 10-javob: "avtoelon, mashina bozori" e'lonlar kanali)
+  avtoelonuz: {turi: elonlar, nomi: Avtoelon}
+  mashina_bozori: {turi: elonlar, nomi: Mashina bozori}
+  moshinabozor: {turi: elonlar, nomi: Moshina bozor}
+  # dori, BFQ, tabobat: o'z mahsuloti yoki xizmatini sotadi
+  dorixona_uz: {turi: sotuvchi, nomi: Dorixona}
+  arzonapteka: {turi: sotuvchi, nomi: ArzonApteka}
+  salomatlik: {turi: sotuvchi, nomi: Salomatlik}
+  tabobat: {turi: sotuvchi, nomi: Tabobat}
+  # ta'lim
+  pdpuz: {turi: talim, nomi: PDP}
+  najottalim: {turi: talim, nomi: Najot Ta'lim}
+  # yangiliklar (pullik postlar belgili)
+  daryo: {turi: yangiliklar, nomi: Daryo}
+  gazetauz: {turi: yangiliklar, nomi: Gazeta.uz, til: ru}
+  spotuz: {turi: yangiliklar, nomi: Spot.uz, til: ru}
+  kunuzofficial: {turi: yangiliklar, nomi: Kun.uz (kirill)}
+  kunuz: {turi: yangiliklar, nomi: Kun.uz}
+  qalampir: {turi: yangiliklar, nomi: Qalampir}
+  zamonuz: {turi: yangiliklar, nomi: Zamon}
+  uzreport: {turi: yangiliklar, nomi: UzReport}
+  # bloger
+  xushnudbek: {turi: bloger, nomi: Xushnudbek}
+  # sport
+  stadionuz: {turi: sport, nomi: Stadion.uz}
+  futboluz: {turi: sport, nomi: Futbol.uz}

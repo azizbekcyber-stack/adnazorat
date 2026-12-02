@@ -1,0 +1,583 @@
+{
+  "golden": "data/golden/nomzodlar_claude.csv",
+  "ocr": true,
+  "faqat_ocr": false,
+  "chiqarildi": [
+    "B009"
+  ],
+  "llm": "none",
+  "llm_model": null,
+  "tamoyil": "yangi",
+  "mayda_shrift": "yangi",
+  "natijalar": [
+    {
+      "variant": "qoidalar",
+      "n": 25,
+      "daraja_aniqligi": 0.64,
+      "daraja_matritsasi": {
+        "QIZIL": {
+          "QIZIL": 2,
+          "SARIQ": 3,
+          "YASHIL": 0
+        },
+        "SARIQ": {
+          "QIZIL": 1,
+          "SARIQ": 8,
+          "YASHIL": 3
+        },
+        "YASHIL": {
+          "QIZIL": 0,
+          "SARIQ": 2,
+          "YASHIL": 6
+        }
+      },
+      "belgilandi": {
+        "precision": 0.875,
+        "recall": 0.824,
+        "f1": 0.848,
+        "tp": 14,
+        "fp": 2,
+        "fn": 3
+      },
+      "qizil": {
+        "precision": 0.667,
+        "recall": 0.4,
+        "f1": 0.5,
+        "tp": 2,
+        "fp": 1,
+        "fn": 3
+      },
+      "noaniq_sariq_soni": {
+        "kutilgan": 12,
+        "bashorat": 13
+      },
+      "qoidalar": {
+        "precision": 0.611,
+        "recall": 0.393,
+        "f1": 0.478,
+        "tp": 11,
+        "fp": 7,
+        "fn": 17
+      },
+      "qoidalar_boyicha": {
+        "R-AKSIYA": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        "R-BFQ-DAVO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 3
+        },
+        "R-BFQ-OGOH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 1
+        },
+        "R-DORI-DAVO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        "R-DORI-OGOH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 2,
+          "fn": 1
+        },
+        "R-IDENT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "R-LITSENZIYA": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-MOL-SHART": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        "R-SOXTA-CHEGIRMA": {
+          "precision": 0.833,
+          "recall": 0.833,
+          "f1": 0.833,
+          "tp": 5,
+          "fp": 1,
+          "fn": 1
+        },
+        "R-SUPERLATIV": {
+          "precision": 0.333,
+          "recall": 1.0,
+          "f1": 0.5,
+          "tp": 1,
+          "fp": 2,
+          "fn": 0
+        },
+        "R-VALYUTA": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 3,
+          "fp": 0,
+          "fn": 0
+        },
+        "R-VOYAGA": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        "R-XALQ-TABOBAT": {
+          "precision": 1.0,
+          "recall": 0.2,
+          "f1": 0.333,
+          "tp": 1,
+          "fp": 0,
+          "fn": 4
+        }
+      },
+      "moddalar": {
+        "precision": 0.75,
+        "recall": 0.469,
+        "f1": 0.577,
+        "tp": 15,
+        "fp": 5,
+        "fn": 17
+      },
+      "kategoriya_aniqligi": 0.44,
+      "kategoriya_xatolari": {
+        "aksiya_konkurs": {
+          "boshqa": 4
+        },
+        "bfq": {
+          "xalq_tabobati": 1,
+          "dori": 1
+        },
+        "dori": {
+          "boshqa": 1
+        },
+        "moliya_kredit": {
+          "reklama_emas": 1,
+          "boshqa": 1
+        },
+        "reklama_emas": {
+          "dori": 1,
+          "moliya_kredit": 1
+        },
+        "xalq_tabobati": {
+          "dori": 1,
+          "bfq": 1,
+          "boshqa": 1
+        }
+      },
+      "til_aniqligi": 0.76,
+      "vaqt_ms": {
+        "ortacha": 509.91,
+        "p95": 1707.07
+      }
+    },
+    {
+      "variant": "model",
+      "n": 25,
+      "daraja_aniqligi": 0.32,
+      "daraja_matritsasi": {
+        "QIZIL": {
+          "QIZIL": 0,
+          "SARIQ": 0,
+          "YASHIL": 5
+        },
+        "SARIQ": {
+          "QIZIL": 0,
+          "SARIQ": 0,
+          "YASHIL": 12
+        },
+        "YASHIL": {
+          "QIZIL": 0,
+          "SARIQ": 0,
+          "YASHIL": 8
+        }
+      },
+      "belgilandi": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 17
+      },
+      "qizil": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 5
+      },
+      "noaniq_sariq_soni": {
+        "kutilgan": 12,
+        "bashorat": 0
+      },
+      "qoidalar": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 28
+      },
+      "qoidalar_boyicha": {
+        "R-AKSIYA": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-BFQ-DAVO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 3
+        },
+        "R-BFQ-OGOH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-DORI-DAVO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        "R-DORI-OGOH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-LITSENZIYA": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-MOL-SHART": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        "R-SOXTA-CHEGIRMA": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 6
+        },
+        "R-SUPERLATIV": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-VALYUTA": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 3
+        },
+        "R-VOYAGA": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        "R-XALQ-TABOBAT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 5
+        }
+      },
+      "moddalar": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 32
+      },
+      "kategoriya_aniqligi": 0.44,
+      "kategoriya_xatolari": {
+        "aksiya_konkurs": {
+          "boshqa": 5
+        },
+        "bfq": {
+          "xalq_tabobati": 1,
+          "dori": 1
+        },
+        "moliya_kredit": {
+          "reklama_emas": 1,
+          "boshqa": 1
+        },
+        "reklama_emas": {
+          "dori": 1,
+          "moliya_kredit": 1
+        },
+        "xalq_tabobati": {
+          "dori": 2,
+          "bfq": 1
+        }
+      },
+      "til_aniqligi": 0.0,
+      "vaqt_ms": {
+        "ortacha": 3.83,
+        "p95": 7.6
+      }
+    },
+    {
+      "variant": "gibrid",
+      "n": 25,
+      "daraja_aniqligi": 0.64,
+      "daraja_matritsasi": {
+        "QIZIL": {
+          "QIZIL": 2,
+          "SARIQ": 3,
+          "YASHIL": 0
+        },
+        "SARIQ": {
+          "QIZIL": 1,
+          "SARIQ": 8,
+          "YASHIL": 3
+        },
+        "YASHIL": {
+          "QIZIL": 0,
+          "SARIQ": 2,
+          "YASHIL": 6
+        }
+      },
+      "belgilandi": {
+        "precision": 0.875,
+        "recall": 0.824,
+        "f1": 0.848,
+        "tp": 14,
+        "fp": 2,
+        "fn": 3
+      },
+      "qizil": {
+        "precision": 0.667,
+        "recall": 0.4,
+        "f1": 0.5,
+        "tp": 2,
+        "fp": 1,
+        "fn": 3
+      },
+      "noaniq_sariq_soni": {
+        "kutilgan": 12,
+        "bashorat": 13
+      },
+      "qoidalar": {
+        "precision": 0.632,
+        "recall": 0.429,
+        "f1": 0.511,
+        "tp": 12,
+        "fp": 7,
+        "fn": 16
+      },
+      "qoidalar_boyicha": {
+        "R-AKSIYA": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        "R-BFQ-DAVO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 3
+        },
+        "R-BFQ-OGOH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 1
+        },
+        "R-DORI-DAVO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        "R-DORI-OGOH": {
+          "precision": 0.333,
+          "recall": 1.0,
+          "f1": 0.5,
+          "tp": 1,
+          "fp": 2,
+          "fn": 0
+        },
+        "R-IDENT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "R-LITSENZIYA": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-MOL-SHART": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        "R-SOXTA-CHEGIRMA": {
+          "precision": 0.833,
+          "recall": 0.833,
+          "f1": 0.833,
+          "tp": 5,
+          "fp": 1,
+          "fn": 1
+        },
+        "R-SUPERLATIV": {
+          "precision": 0.333,
+          "recall": 1.0,
+          "f1": 0.5,
+          "tp": 1,
+          "fp": 2,
+          "fn": 0
+        },
+        "R-VALYUTA": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 3,
+          "fp": 0,
+          "fn": 0
+        },
+        "R-VOYAGA": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        "R-XALQ-TABOBAT": {
+          "precision": 1.0,
+          "recall": 0.2,
+          "f1": 0.333,
+          "tp": 1,
+          "fp": 0,
+          "fn": 4
+        }
+      },
+      "moddalar": {
+        "precision": 0.762,
+        "recall": 0.5,
+        "f1": 0.604,
+        "tp": 16,
+        "fp": 5,
+        "fn": 16
+      },
+      "kategoriya_aniqligi": 0.52,
+      "kategoriya_xatolari": {
+        "aksiya_konkurs": {
+          "boshqa": 3
+        },
+        "bfq": {
+          "xalq_tabobati": 1,
+          "dori": 1
+        },
+        "moliya_kredit": {
+          "reklama_emas": 1,
+          "boshqa": 1
+        },
+        "reklama_emas": {
+          "dori": 1,
+          "moliya_kredit": 1
+        },
+        "xalq_tabobati": {
+          "dori": 2,
+          "bfq": 1
+        }
+      },
+      "til_aniqligi": 0.76,
+      "vaqt_ms": {
+        "ortacha": 445.16,
+        "p95": 898.99
+      }
+    }
+  ]
+}

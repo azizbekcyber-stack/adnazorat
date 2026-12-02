@@ -1,0 +1,37 @@
+"""Run the HTTP API (app/api.py) with uvicorn.
+
+Uploaded images and downloaded Telegram pages are untrusted data, so run in isolated mode; this launcher adds
+the project root to sys.path itself:
+
+    .venv\\Scripts\\python -I scripts\\serve.py                       ->  http://127.0.0.1:8000/docs
+    If web/dist exists (Lochinbek: cd web && npm run build), the UI is at http://127.0.0.1:8000/ too.
+    .venv\\Scripts\\python -I scripts\\serve.py --host 0.0.0.0 --port 8000   (frontend on another machine)
+
+Environment: AI17_CORS_ORIGINS, LLM_MODE (none|local|claude), LLM_MODEL, AI17_MODEL, AI17_DATA, AI17_KESH
+(see app/api.py). LLM_MODE may also be set in .env.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+
+def main(argv: list[str] | None = None) -> int:
+    import uvicorn
+
+    ap = argparse.ArgumentParser(description="Reklama nazorati API serveri")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8000)
+    args = ap.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    uvicorn.run("app.api:app", host=args.host, port=args.port, log_level="info")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,122 @@
+# "O'xshash qo'mita qarorlari": har bir topilma yonida Raqobat qo'mitasining shunga o'xshash real ishi.
+# Manba: docs/09_amaliyot_va_reestrlar.md, 1- va 2-bo'limlar (reja sessiyasi yig'gan). Bu yerga faqat o'sha
+# hujjatdagi holatlar yoziladi; yangi holat avval docs/09 ga qo'shiladi.
+# manba_turi: RASMIY (qo'mita sayti yoki kanali) | OAV (ommaviy axborot vositasi, qo'mitaga tayanib)
+
+cases:
+  - id: P-TEXNOMART-2024
+    holat: "Texnomart, o'z Telegram kanali: \"Eng zo'r taklif\", \"eng yaxshi\" dalilsiz; muddatli to'lov narxi oshirilgan"
+    moddalar: [5, 16]
+    natija: "Jarima va ko'rsatma"
+    manba: "spot.uz/oz/2024/12/24/texnomart"
+    sana: "2024-12-24"
+    manba_turi: OAV
+    rules: [R-SUPERLATIV, R-MOL-SHART]
+
+  - id: P-KORZINKA-2024
+    holat: "Korzinka: \"Самая низкая цена — в Korzinka\" dalilsiz"
+    moddalar: [5, 16]
+    natija: "Jarima va 1 oyda tuzatish ko'rsatmasi"
+    manba: "uz.kursiv.media"
+    sana: "2024-07-17"
+    manba_turi: OAV
+    rules: [R-SUPERLATIV]
+
+  - id: P-1FIT-2025
+    holat: "1Fit: ijtimoiy tarmoqda bo'rttirilgan da'volar"
+    moddalar: [5, 16]
+    natija: "Jarima"
+    manba: "spot.uz"
+    sana: "2025-09-19"
+    manba_turi: OAV
+    rules: [R-SUPERLATIV]
+
+  - id: P-KOCHMAS-MULK-2025
+    holat: "9 ta ko'chmas mulk Telegram kanali: narx dollarda"
+    moddalar: [16]
+    natija: "Tushuntirish, reklamalar tuzatildi"
+    manba: "uznews.uz/ru/news/105221"
+    sana: "2025-11-27"
+    manba_turi: OAV
+    rules: [R-VALYUTA]
+
+  - id: P-ROODELL-2025
+    holat: "Roodell (Kia Sonet): \"0% muddatli to'lov\", qo'shimcha to'lovlar yashirilgan"
+    moddalar: [43]
+    natija: "Jarima va ko'rsatma"
+    manba: "raqobat.gov.uz"
+    sana: "2025-07-01"
+    manba_turi: RASMIY
+    rules: [R-MOL-SHART, R-YASHIRIN-SHART]
+
+  - id: P-ANORBANK-2026
+    holat: "Anorbank, o'z Instagram sahifasi: promo postda limit va komissiya ko'rsatilmagan"
+    moddalar: [16, 43]
+    natija: "Jarima"
+    manba: "gazeta.uz/oz/2026/07/09/anorbank"
+    sana: "2026-07-09"
+    manba_turi: OAV
+    rules: [R-MOL-SHART, R-YASHIRIN-SHART]
+
+  - id: P-QURUVCHILAR-REESTRI-2026
+    holat: "Quruvchilar reestrida yo'q uy-joy reklamasi"
+    moddalar: [16]
+    natija: "Jarima"
+    manba: "spot.uz"
+    sana: "2026-07-30"
+    manba_turi: OAV
+    rules: [R-LITSENZIYA]
+
+  - id: P-1XBET-BILLBORD-2024
+    holat: "1XBET billbordlari"
+    moddalar: [46]
+    natija: "Reklama agentligiga maksimal jarima, materiallar prokuraturaga"
+    manba: "t.me/RaqobatGovUz/9234"
+    sana: "2024-09"
+    manba_turi: RASMIY
+    rules: [R-QIMOR]
+
+  - id: P-MELBET-BLOGERLAR-2025
+    holat: "Melbet reklama qilgan 4 bloger"
+    moddalar: [46]
+    natija: "Ma'muriy javobgarlik, ishlar sudga yuborilgan"
+    manba: "raqobat.gov.uz"
+    sana: "2025-06-23"
+    manba_turi: RASMIY
+    rules: [R-QIMOR]
+
+  - id: P-STAVKA-VLOGERLAR-2026
+    holat: "3 vloger: sahnalashtirilgan stavka videolari"
+    moddalar: [46]
+    natija: "Ma'muriy bayonnoma"
+    manba: "gazeta.uz/oz/2026/08/26/advertising"
+    sana: "2026-08-26"
+    manba_turi: OAV
+    rules: [R-QIMOR]
+
+  - id: P-DORI-BFQ-2026
+    holat: "Dori va BFQ: 545 ta reklamadan 51 tasi talabga mos emas, 30+ SSV ekspert xulosasi"
+    moddalar: [34, 35]
+    natija: "Qoidabuzarliklar aniqlangan"
+    manba: "gazeta.uz"
+    sana: "2026-08-26"
+    manba_turi: OAV
+    rules: [R-BFQ-DAVO, R-BFQ-OGOH, R-DORI-DAVO, R-DORI-OGOH, R-DORI-TAVSIYA, R-DORI-RETSEPT]
+
+  - id: P-ALKOGOL-TAMAKI-2026
+    holat: "Alkogol, tamaki, elektron sigaret: 54 holat"
+    moddalar: [38, 40]
+    natija: "Qoidabuzarliklar aniqlangan"
+    manba: "gazeta.uz"
+    sana: "2026-08-26"
+    manba_turi: OAV
+    rules: [R-ALKOGOL, R-TAMAKI]
+
+  - id: P-YASHIRIN-REKLAMA-2026
+    holat: "2026-yil boshidan 20+ kanal admini, bloger va vayner yashirin reklama uchun choralar ko'rilgan; ijtimoiy tarmoqdagi reklama \"reklama\" deb belgilanishi kerak (qo'mita talqini)"
+    moddalar: [18]
+    natija: "Choralar ko'rilgan"
+    manba: "gazeta.uz/oz/2026/09/03/reklama; spot.uz/ru/2026/09/03/ad-regulations"
+    sana: "2026-09-03"
+    manba_turi: OAV
+    rules: [R-IDENT]

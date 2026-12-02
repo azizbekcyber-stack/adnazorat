@@ -1,0 +1,3 @@
+# GitHub til statistikasi: data/ ichidagi fayllar kod emas (masalan lex.uz'dan yuklangan qonun sahifalari, HTML).
+# Ular hisobga olinsa, GitHub loyihani "74% HTML" deb ko'rsatadi.
+data/** linguist-vendored

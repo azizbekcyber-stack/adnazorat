@@ -1,0 +1,19 @@
+id,kutilgan_daraja,bashorat_daraja,kutilgan_qoidalar,bashorat_qoidalar,kutilgan_kategoriya,bashorat_kategoriya,reklama_ehtimoli,cer
+B001,SARIQ,YASHIL,R-SUPERLATIV,,boshqa,boshqa,reklama,0.466
+B002,SARIQ,SARIQ,R-MOL-SHART R-TIL,R-TIL,moliya_kredit,moliya_kredit,reklama,0.496
+B003,SARIQ,SARIQ,R-MOL-SHART,R-TIL,moliya_kredit,moliya_kredit,reklama,0.202
+B004,YASHIL,SARIQ,,R-SUPERLATIV,boshqa,boshqa,reklama,0.539
+B005,SARIQ,YASHIL,R-DORI-DAVO R-DORI-OGOH,,dori,boshqa,reklama,0.375
+B006,YASHIL,YASHIL,,,boshqa,boshqa,reklama,0.27
+B007,SARIQ,YASHIL,R-YASHIRIN-SHART,,boshqa,boshqa,reklama,0.432
+B008,SARIQ,SARIQ,R-TIL,R-TIL R-YASHIRIN-SHART,dori,boshqa,reklama,0.673
+B010,SARIQ,SARIQ,R-AKSIYA,R-AKSIYA R-YASHIRIN-SHART,aksiya_konkurs,aksiya_konkurs,reklama,0.443
+B011,YASHIL,SARIQ,,R-YASHIRIN-SHART,boshqa,boshqa,reklama,0.821
+B012,YASHIL,SARIQ,,R-YASHIRIN-SHART,boshqa,boshqa,reklama,0.754
+B013,YASHIL,SARIQ,,R-TIL R-YASHIRIN-SHART,dori,boshqa,reklama,0.847
+B014,SARIQ,SARIQ,R-SUPERLATIV,R-YASHIRIN-SHART,boshqa,boshqa,reklama,0.642
+B015,YASHIL,SARIQ,,R-YASHIRIN-SHART,boshqa,boshqa,reklama,0.576
+B016,YASHIL,SARIQ,,R-YASHIRIN-SHART,moliya_kredit,boshqa,reklama,0.592
+B017,YASHIL,SARIQ,,R-TIL R-YASHIRIN-SHART,boshqa,boshqa,reklama,0.745
+B018,SARIQ,SARIQ,R-TIL,R-BFQ-OGOH R-TIL,boshqa,bfq,reklama,1.197
+B019,YASHIL,SARIQ,,R-YASHIRIN-SHART,dori,boshqa,reklama,0.272

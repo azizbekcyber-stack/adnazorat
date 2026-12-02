@@ -1,0 +1,144 @@
+# AdNazorat
+
+**"Reklama to'g'risida"gi Qonun (O'RQ-776) bo'yicha reklamani avtomatik tekshiruvchi inspektor yordamchisi.**
+
+Tizim matn, rasm, video, Telegram post havolasi yoki butun kanalni tekshiradi. Har bir reklama uchun quyidagilarni
+beradi:
+- daraja: QIZIL, SARIQ yoki YASHIL;
+- buzilgan modda va qonundan so'zma-so'z iqtibos;
+- reklamadagi aniq joy;
+- taxminiy sanksiya;
+- inspektorga savol;
+- dalil-hisobot (PDF).
+
+Yakuniy qarorni inspektor qabul qiladi.
+
+*An assistant for Uzbekistan's Competition Committee inspectors: checks ads (text, image, video, Telegram) against
+the Law "On Advertising" and returns a level, the violated article with a verbatim quote, and an evidence report.*
+
+Competition & Consumer Protection AI Challenge 2026, AI-17 "Aldamchi reklamani aniqlash" · Jamoa **Tensor**
+
+## Muammo
+
+Telegram kanallari, ko'cha bannerlari va videolardagi reklamalar soni juda ko'p, ularni qo'lda tekshirib bo'lmaydi.
+Bunday reklamalarda odatiy qoidabuzarliklar uchraydi:
+- narx dollarda;
+- BFQ "davolaydi" deb sotiladi;
+- vape va bukmeker reklamasi;
+- "faqat bugun" degan soxta shoshirish;
+- yashirin kredit shartlari.
+
+Inspektorga reklamani tez saralaydigan, har bir topilmani qonun moddasi bilan asoslaydigan va noto'g'ri ayblov
+bermaydigan vosita kerak.
+
+## Imkoniyatlar
+
+- **Kirish:** matn, rasm (OCR), video (kadrlar + OCR), Telegram post havolasi.
+- **Kanal skaneri:** kanal tarixida bir xil shoshirish iborasi har xil kunlarda takrorlansa ("faqat bugun"), uni
+  topadi.
+- **Har bir topilmada:**
+  - qoida va modda, qonundan iqtibos;
+  - reklamadagi parcha yoki rasmdagi ramka;
+  - inspektorga savol;
+  - 47-modda bo'yicha sanksiya;
+  - qo'mitaning o'xshash qarorlari.
+- **Dalil-hisobot:** HTML va PDF. Unda SHA-256, tekshiruv vaqti va manba havolasi bor.
+- **Inspektor ishi:** inspektor topilmani tasdiqlaydi yoki rad etadi, oldingi tahlillar tarixda saqlanadi.
+- **Telegram bot:** inspektor shubhali postni, rasmni, videoni yoki havolani botga yuboradi. Bot qisqa javob va PDF
+  hisobot qaytaradi. Botdan faqat ruxsat etilgan foydalanuvchilar foydalanadi.
+- **Benchmark (4 rejim):** LLM'siz, lokal LLM, noaniq holatlarda Claude, faqat Claude.
+- **Qonun sahifasi:** mundarija, qidiruv, lotin va kirill yozuvi.
+
+## Qanday ishlaydi
+
+```
+Kirish: matn | rasm | video | havola | kanal
+  → OCR: rasm va kadrlardagi yozuv koordinatalari bilan (PaddleOCR modellari, RapidOCR, ONNX)
+  → Normalizatsiya: lotin, kirill va yangi lotin alifbosi; yashirin va aldovchi belgilar
+  → Qoidalar dvigateli: qonundan olingan 32 ta qoida (knowledge/rules.yaml)
+    + o'qitilgan model: reklama kategoriyasi (TF-IDF + logistik regressiya, tushuntirish bilan)
+  → Noaniq holatda LLM (ixtiyoriy): lokal (Ollama) yoki Claude
+  → Iqtibos qo'riqchisi: modda va iqtibos faqat qonun matnidan, o'ylab topilgan modda o'tmaydi
+  → Hisobot
+```
+
+| Daraja | Ma'nosi |
+|---|---|
+| QIZIL | Qonunda aniq taqiq bor yoki majburiy element yo'q |
+| SARIQ | Dalil yoki kontekst kerak. Inspektorga aniq savol beriladi |
+| YASHIL | Qoidabuzarlik belgisi topilmadi |
+
+**Asosiy tamoyil:** kod va open-source birinchi, AI oxirgi. Asosiy rejim LLM'siz ishlaydi: tez, bepul, ma'lumot
+qo'mita serveridan chiqmaydi. LLM faqat qoidalar hal qila olmagan noaniq holatda yordam beradi.
+
+## Natijalar
+
+- **Test to'plami:** 90 ta real reklama, qo'lda belgilangan: Telegram postlari, ko'cha va metro fotolari, bannerlar,
+  video.
+- Test to'plami tizimni sozlashda ishlatilmagan.
+- Yakuniy raqamlar: `GET /api/benchmark` va `models/eval_*.json`.
+
+Yakuniy o'lchov natijalari shu yerga qo'shiladi.
+
+## Ishga tushirish
+
+```bat
+py -3.13 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+cd web && npm install && npm run build && cd ..
+.venv\Scripts\python -I scripts\serve.py
+```
+
+- Interfeys: http://127.0.0.1:8000, API hujjati: http://127.0.0.1:8000/docs
+- LLM rejimi `.env` faylida sozlanadi: `LLM_MODE=none|local|claude`. Claude uchun `ANTHROPIC_API_KEY` kerak.
+- Telegram bot ikkinchi oynada ishga tushiriladi: `.venv\Scripts\python -I scripts\bot.py`. `.env` da
+  `TELEGRAM_BOT_TOKEN` va `TELEGRAM_RUXSAT` (ruxsat etilgan ID'lar) bo'lishi kerak.
+- Testlar: `.venv\Scripts\python -m unittest discover -s tests -t .`
+
+## Tuzilma
+
+| Papka | Mazmuni |
+|---|---|
+| `app/` | Normalizatsiya, qoidalar dvigateli, OCR, video, klassifikator, LLM qatlami, iqtibos qo'riqchisi, API |
+| `knowledge/` | Qoidalar (`rules.yaml`), kanal turlari, qo'mita qarorlari |
+| `data/law/` | Qonun matni modda bo'yicha (lex.uz rasmiy matni) |
+| `models/` | O'qitilgan model va baholash natijalari |
+| `web/` | Inspektor paneli (React, TypeScript) |
+| `scripts/` | Server, ma'lumot yig'ish, o'qitish, baholash |
+| `tests/` | Testlar |
+
+## Vazifalar
+
+- [x] Qonun matni modda bo'yicha ajratilgan (`data/law/`)
+- [x] Qoidalar dvigateli: 32 ta qoida, darajalar, qonundan iqtibos, 47-m. sanksiyasi, inspektorga savol
+- [x] Normalizatsiya: lotin, kirill, yangi lotin alifbosi, aldovchi belgilar
+- [x] OCR: rasm, mayda shrift, rasmdagi ramkalar, telefon fotosining burilishi, EXIF sanasi
+- [x] O'qitilgan model: reklama kategoriyasi, tushuntirish bilan
+- [x] Kanal skaneri va takroriy soxta shoshirish
+- [x] Iqtibos qo'riqchisi: o'ylab topilgan modda va iqtibos o'tmaydi
+- [x] API: matn, rasm, video, Telegram havola, kanal, hisobot (HTML, PDF), inspektor qarori, tahlillar tarixi
+- [x] Inspektor paneli: tekshirish, natija, tarix, kanal tarixi, benchmark, qonun sahifasi
+- [x] Benchmark: LLM'siz va lokal LLM rejimlari
+- [x] Telegram bot: post, rasm, video yoki havola yuboriladi, javob va PDF hisobot qaytadi
+- [x] OCR sinovi kamera fotolarida (PP-OCRv6, server detektor, tiling solishtirildi): qiya fotolar va yozuv tanlash
+  tuzatildi
+- [ ] OCR tuzatishlarini ishlab chiqarishda yoqish
+- [ ] Benchmark: Claude rejimlari (noaniq holatlarda va faqat Claude)
+- [ ] Test to'plamida yakuniy o'lchov
+- [ ] Mentor tavsiyalari jurnali (`docs/mentor_tavsiyalari.md`)
+- [ ] Videoda nutqni matnga aylantirish (STT)
+- [ ] Instagram va TikTok havolasi
+- [ ] Rivojlanish: reestrlar bilan integratsiya, boshqa qonunlar
+
+## Jamoa
+
+| A'zo | Vazifasi |
+|---|---|
+| Azizbek | Lider: yadro, API, integratsiya, huquqiy tahlil, taqdimot |
+| Sardorbek | ML va ma'lumot: test to'plami, benchmark grafiklari |
+| Lochinbek | Frontend: inspektor paneli |
+| Muhammadjon | Dizayn: interfeys, hisobot, taqdimot |
+
+## Litsenziya
+
+MIT (`LICENSE`). Uchinchi tomon komponentlari va ularning litsenziyalari: `THIRD_PARTY.md`.

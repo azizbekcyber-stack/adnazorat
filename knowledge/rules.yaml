@@ -1,0 +1,1294 @@
+# Qoidalar bilim bazasi: "Reklama to'g'risida"gi Qonun (O'RQ-776) bo'yicha aniqlash qoidalari.
+# Manba: docs/03_qonun_qoidalar.md (qoida kartalari v0). Dvigatel: app/rules.py.
+#
+# QOIDALAR (bu faylni tahrirlaganda):
+# - Qonun matni bu yerga YOZILMAYDI. `citations` faqat modda raqami va paragrafdan ko'chirilgan qisqa
+#   "langar" (parts) beradi; iqtibos matni yuklashda data/law/orq776_uz_latn.json dan olinadi.
+#   Langar moddaning aynan bitta paragrafida uchrashi shart, aks holda yuklash xato beradi.
+# - Daraja: QIZIL faqat qonunda aniq taqiq yoki majburiy element yo'q bo'lganda. Superlativ, chegirma
+#   va kontekst talab qiladigan holatlar SARIQ ("dalil so'ralsin").
+# - Qidiruv "fold" qilingan matnda ishlaydi (app/normalize.py): kichik harf, apostroflar olib
+#   tashlangan (o'zbek -> ozbek), kirill lotinga o'girilgan (даволайди -> davolaydi, доход -> doxod,
+#   у.е. -> u.ye.), lotin so'z ichidagi kirill harflari lotin "egizagi"ga almashtirilgan (1хbet -> 1xbet).
+#   * stems: so'z boshidan qidiriladi, qo'shimchalar mumkin (kazino -> kazinoda, kazinolar).
+#   * words: butun so'z (pod, glo, bad).
+#   * regex: fold qilingan matn uchun yoziladi (faqat kichik lotin harflar, apostrofsiz).
+#     <<NOM>> ko'rinishidagi makroslar `macros` bo'limidan almashtiriladi.
+#   * fuzzy: OCR xatolari va yashirish ("v@pe", "melbett") uchun rapidfuzz bilan taqqoslanadigan so'zlar.
+#   Stem va word yozuvlari ham fold qilinadi, shuning uchun ularni oddiy o'zbek lotin, kirill yoki
+#   rus tilida yozish mumkin ("дори воситаси эмас" = "dori vositasi emas").
+# - Signal guruhi maydonlari: level / sanction / explanation / citations (qoidanikini almashtiradi),
+#   report: false (faqat tetik, topilma chiqarmaydi), categories (guruh faqat shu kategoriyada),
+#   requires_context (matnda shu regex ham bo'lsin), exclude_context (topilma atrofida ±60 belgi
+#   ichida bo'lsa, tashlanadi), exclude_token (topilgan so'z shunga mos kelsa, tashlanadi),
+#   exclude_text (butun matnda bo'lsa, guruh ishlamaydi).
+# - Qoida maydonlari: categories + category_fallback_level (kategoriya bo'yicha cheklov),
+#   required + required_when (majburiy ogohlantirish yoki shart yo'qligi), language_in (til qoidasi),
+#   source_types (manba turi qoidasi), suppresses (shu qoidalarning ustma-ust topilmalarini yashiradi).
+# - examples: tests/test_rules.py har bir ijobiy misolda qoida ishlashini, salbiyda ishlamasligini
+#   tekshiradi. Ular LLM uchun few-shot sifatida ham ishlatiladi.
+
+version: 1
+
+meta:
+  law_file: data/law/orq776_uz_latn.json
+  law_name: "\"Reklama to'g'risida\"gi Qonun (O'RQ-776, 07.06.2022, lex.uz/docs/-6052631)"
+  bhm_som: 440000
+  bhm_source: "BHM 2026-09-01 dan 440 000 so'm (PF-115), docs/03 7-band"
+  disclaimer: "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi."
+
+levels: [YASHIL, SARIQ, QIZIL]
+
+# 47-modda: moliyaviy sanksiyalar (BHM baravari). Iqtibos JSON'dan olinadi.
+sanctions:
+  S100: {bhm: 100, citation: {article: 47, parts: ["yuz baravari"]}}
+  S70: {bhm: 70, citation: {article: 47, parts: ["yetmish baravari"]}}
+  S50: {bhm: 50, citation: {article: 47, parts: ["ellik baravari"]}}
+  S30: {bhm: 30, citation: {article: 47, parts: ["o'ttiz baravari"]}}
+
+macros:
+  NUM: '\d+(?:[ .,]\d{3})*(?:[.,]\d+)?'
+  MULT: '(?:\s?(?:k|ming|mln|million|mlrd|tis\.?|tisyach\w*))?'
+  CUR: '(?:\$|usd\b|us\s?dollar\w*|dollar\w*|doll\b\.?|€|eur\b|euro\w*|yevro\w*|evro\w*|₽|rubl\w*|rub\b\.?|£|gbp\b|(?:u\.?\s?y?e|y\.\s?e)\b\.?)'
+  GAP: '(?:\W+\w+){0,3}?\W+'
+  # "foyda" ildizi: foydasi, foydangiz; lekin "foydali" (foydali) va "foydalaning" (ishlating) EMAS
+  INCOME: '\b(?:daromad\w*|foyda(?!l)\w*|dividend\w*|doxod\w*|pribil\w*|profit\w*)'
+  GUAR: '\b(?:kafolat\w*|garanti\w*|garant\b)'
+  INVEST: '\b(?:invest\w*|sarmoya\w*|kript\w*|treyding\w*|trading\w*|foreks\w*|forex\w*|daromad\w*|foyda(?!l)\w*|doxod\w*|pribil\w*|bitkoin\w*|bitcoin\w*|birja\w*)'
+  BANKDEP: '\b(?:omonat\w*|vklad\w*|depozit\w*)'
+  # investitsiya lug'ati ("foyda" so'zisiz: u do'kon tejashi ham bo'lishi mumkin)
+  INVVOCAB: '\b(?:invest\w*|sarmoya\w*|kript\w*|treyding\w*|trading\w*|foreks\w*|forex\w*|dividend\w*|birja\w*|aksiyalar\w*|portfel\w*|platforma\w*|bot\b|vlojen\w*|vlozhi\w*|doxod\w*|pribil\w*|passiv\w*|daromad\w*|kapital\w*|bitkoin\w*|bitcoin\w*|usdt|signal\w*)'
+  # xarid konteksti (tejash ma'nosidagi "foyda")
+  SHOPPING: '\b(?:xarid\w*|chegirma\w*|skidk\w*|tovar\w*|buyurtma\w*|dokon\w*|magazin\w*|savat\w*|keshbek\w*|cashback|kupon\w*|promokod\w*|narx\w*)'
+  # Tovar narxi konteksti (R-VALYUTA): narx so'zlari, sotish, ijara, mahsulot belgilari
+  PRICECUE: '\b(?:narx\w*|sotil\w*|sotaman|sotamiz|sotuv\w*|sotib\s+ol\w*|arzon\w*|atigi|boryogi|boshlab|chegirma\w*|tolov\w*|ijara\w*|kredit\w*|torg\w*|kelishil\w*|kelishamiz|sena|seni|tsena\w*|stoimost\w*|prodam|prodayu|prodayetsya|prodayotsya|prodaj\w*|sdayu|sdayetsya|sdam|arend\w*|skidk\w*|kupit\w*|zakaz\w*|oplat\w*|dostav\w*|yetkazib|buyurtma\w*|price|sale|sotix|xonali|probeg|kvadrat\w*|kafolat\w*|garanti\w*|aksiya\w*|xarid\w*|dan|gacha|yangi|holati|ishlatilgan|rang\w*|model\w*|\d+\s?(?:gb|tb|mm|kv\.?\s?m|m2|m²|km|sm|kg|l)\b|iphone|samsung|xiaomi|redmi|macbook|ipad|airpods|galaxy|pixel|honor|huawei|noutbuk|telefon\w*|smartfon\w*|televizor\w*)'
+  # Superlativ istisnolari (docs/13, 6-bo'lim, 5-band): manbali reyting yoki o'zini o'zi bilan solishtirish
+  SUPEXC: '(?:(?:reyting\w*|rating\w*|tadqiqot\w*|issledovan\w*|sorovnoma\w*|opros\w*)\W+(?:\w+\W+){0,4}?(?:\d{4}|forbes|nielsen|gfk|ipsos|statista|kantar|euromonitor)|\b(?:\d{4}|forbes|nielsen|gfk|ipsos|statista|kantar|euromonitor)\W+(?:\w+\W+){0,3}?(?:reyting\w*|rating\w*|tadqiqot\w*|issledovan\w*|sorovnoma\w*|opros\w*)|\b(?:po\s+dannim|po\s+versii|soglasno|manba|istochnik)\b\W+\w+|\b(?:otgan\s+yil\w*|avvalgi\s+(?:model|versiya|avlod)\w*|oldingi\s+(?:model|versiya|avlod)\w*|predidush\w*|proshl\w*\s+(?:god|model|pokolen)\w*))'
+  # Tijoriy belgilar: telefon, summa bilan narx, harakatga chaqiriq, chegirma, promokod, do'kon boti
+  COMMERCIAL: '(?:\+?998[\s\-()]*\d{2}[\s\-()]*\d{3}[\s\-]*\d{2}[\s\-]*\d{2}|\b\d{2}[\s\-]\d{3}[\s\-]\d{2}[\s\-]\d{2}\b|\b\d{2}\s?\d{3}[\s\-]\d[\s\-]\d{3}\b|\b(?:narx\w*|sena|seni|tsena\w*|stoimost\w*|price)\W+(?:\w+\W+){0,2}?\d|\b\d{1,3}(?:[ .,]\d{3})+\s?(?:som|sum)\b|\b(?:buyurtma\w*\s+(?:bering|qiling|qilish|uchun|qabul)|buyurtma\s*:|zakazat\w*|zakajite|zakazivayte|zakaz\s+(?:po|cherez|na)|pod\s+zakaz|dostavk\w*|yetkazib\s+(?:beramiz|berish)|sotib\s+(?:oling|olish\s+uchun|olishingiz)|xarid\s+(?:qiling|qilish\s+uchun)|kupite|kupi|oformite|promokod\w*|promo\s?kod\w*|kupon\w*|sotuvda\w*|sotiladi|sotamiz|sotaman|prodayu|prodam|prodayetsya|prodayotsya|zvonite|pishite|chegirma\w*|skidk\w*|rasprodaj\w*|giveaway|rozigrish\w*|yutib\s+oling|yutib\s+olish\s+(?:uchun|imkoniyat\w*)|yutib\s+olishingiz|optom\w*|ulgurji\w*|order\s+now|order\s+online|buy\s+now|shop\s+now|free\s+(?:delivery|shipping)|discount\w*)\b|(?:^|\s)[-−–]\s?\d{1,2}\s?%|@\w+(?:bot|shop|store|market)\b)'
+  # Mablag' jalb qilishga chaqiriq (investitsiya taklifi; moliyaviy savodxonlik yangiligi emas)
+  INVCTA: '\b(?:investitsiya\s+qiling|sarmoya\s+(?:kiriting|qiling)|qoshiling|royxatdan\s+oting|boshlang|daromad\s+oling|pul\s+ishlang|depozit\s+qiling|hisob\s+oching|investiruyte|nachnite|vlojite|zarabativayte|prisoyedinyaytes|registriruytes|otkroyte\s+schet|popolnite|join\s+now|invest\s+now|start\s+(?:now|today))\b'
+  # Sotuv konteksti: tijoriy belgilar yoki "bor, yetkazib beramiz" kabi taklif (yangilik va hikoya emas)
+  SALE: '(?:<<COMMERCIAL>>|\b(?:yetkazib\s+ber\w*|dostavk\w*|zakaz\w*|zakladk\w*|optom\w*|sotamiz|sotaman|sotiladi|narxi|tsena\w*|kupit\w*|v\s+nalichii|mavjud\s+(?:emas\s+)?(?:\w+\s+)?(?:yetkaz|buyurtma))\b|\bbor\s*[,!.]|\bbor\s*$)'
+  # Yangilik belgilari (post reklama emas bo'lishi mumkin)
+  NEWS: '(?:batafsil\s*(?:—|-|:)?\s*(?:https?://|👉)|\bbatafsil\s+videoda\b|\btelegram\s*\|\s*(?:live|youtube|instagram)\b|\b(?:daryo|kun|gazeta|spot|zamon|uzreport|qalampir|podrobno|uza|anhor|nuz|kursiv|xabar)\.uz\b|\brasmiy\s+kanali\b|\bpodrobnee\b|#rasman\b|#yangilik\w*|#news\b|\bdayjest\w*|\bxabar\s+(?:qilindi|berdi|beradi|qilmoqda)\b|\bmalum\s+qil\w*|\bsoobsh\w*|\bistochnik\s*:|\bmanba\s*:)'
+  # Narx emas: yangilik, kurs, maosh, jarima, o'tkazma, katta summalar
+  NEWSMONEY: '\b(?:kurs\w*|ayirbosh\w*|obmen\w*\s+valyut\w*|konvert\w*|kotirov\w*|birja\w*|mln|mlrd|milliard\w*|million\w*|trln|ajrat\w*|eksport\w*|import\w*|byudjet\w*|yaim|jahon\s+bank\w*|xalqaro\s+valyuta|grant\w*|transfer\w*|otkazma\w*|perevod\w*|jarima\w*|maosh\w*|ish\s+haqi|zarplat\w*|oklad\w*|vakansiya\w*|vakansi\w*|aqsh\s+dollar\w*|investitsiya\w*\s+(?:kirit|jalb)\w*|savdo\s+aylanma\w*|kapitalizats\w*|sovrin\w*|mukofot\w*|ishlab\s+oldi|gonorar\w*|xayriya\w*|ehson\w*|priz\w*)'
+
+# ------------------------------------------------------------------------------------------------
+# Post reklamami? (docs/10 "Model B" ning qoidaga asoslangan birinchi versiyasi)
+#   markers yoki commercial topilsa -> "reklama"; faqat news topilsa -> "reklama_emas" (qoidalar
+#   ishlamaydi, analyze(force=True) bilan majburlash mumkin); hech biri bo'lmasa -> "noaniq".
+# Real postlardagi pullik belgi (reja sessiyasi): Daryo oxirida "Reklama", Gazeta.uz va
+# Spot.uz matn ichida "(реклама)", Kun.uz (kirill) oxirida "Реклама".
+# ------------------------------------------------------------------------------------------------
+ad_detection:
+  markers:
+    - '#?\breklam\w*\b(?!\s+(?:uchun|boyicha|xizmati|joylash))(?!\s*:?\s*@)(?!\s*:?\s*\+?\d)'
+    - '#(?:ad|ads|promo|hamkorlik|sponsor)\b'
+    - '\bna\s+pravax\s+reklam\w*'
+    - '\breklama\s+huquqi\s+asosida'
+    - '\bhamkorlik\w*\s+asosida'
+  commercial: ['<<COMMERCIAL>>']
+  news: ['<<NEWS>>']
+  # ma'rifiy (sog'liq, maslahat) postlar: tijoriy belgi bo'lmasa reklama emas
+  info:
+    - '\bfoydali\s+xususiyat\w*'
+    - '\bolimlar\w*\s+(?:aniqla|aytadi|fikri|tadqiqot)\w*'
+    - '\btadqiqot\w*\s+(?:natija|korsat)\w*'
+    - '\bbilasizmi\b'
+    - '\b(?:sabablari|belgilari|alomatlari)\b'
+    - '\boldini\s+olish\b'
+    - '\bqanday\s+(?:kurashish|oldini\s+olish|saqlanish)\b'
+    - '\b(?:polezn\w*\s+svoystv\w*|uchenie|issledovan\w*\s+pokazal\w*|prichini|simptom\w*|profilaktik\w*)\b'
+  info_min_chars: 700  # tijoriy belgisiz uzun matn ham ma'lumot deb hisoblanadi
+
+# ------------------------------------------------------------------------------------------------
+# Mahsulot kategoriyalari (oltin to'plam ustunlari bilan bir xil). Lug'at bo'yicha zaif aniqlash;
+# o'qitilgan klassifikator (Model A) keyin shu yerga ehtimollar qo'shadi.
+# score >= 1.0 bo'lsa kategoriya "aniqlangan". Asosiy kategoriya: eng katta score, teng bo'lsa priority.
+# from_rules: shu qoidaning har bir topilgan yozuvi 2.0 qo'shadi.
+# ------------------------------------------------------------------------------------------------
+categories:
+  - id: qimor
+    title: Qimor va stavka
+    priority: 1
+    from_rules: [R-QIMOR]
+  - id: tamaki_vape
+    title: Tamaki, vape va nikotin
+    priority: 2
+    from_rules: [R-TAMAKI]
+  - id: alkogol
+    title: Alkogol
+    priority: 3
+    from_rules: [R-ALKOGOL]
+  - id: energetik
+    title: Energetik ichimliklar
+    priority: 4
+    signals:
+      - stems: [energetik, "energy drink", "energeticheskiy napit", "энергетический напиток", "red bull", redbull, "adrenaline rush", "flash up", "monster energy", "gorilla energy", "hell energy", "non stop energy"]
+        # "energetika" (elektr energetikasi, vazirlik) ichimlik emas
+        exclude_token: ['energetika\w*', 'energetik\w*\s*vazir\w*']
+        exclude_context: ['energetika\w*', 'elektr\w*\s+(?:stansiya|stantsiya|energiya)\w*', '\bmvt\b', '\bgvt\b', 'issiqlik\s+elektr']
+        weight: 1.0
+      - words: [burn]
+        weight: 0.5
+  - id: dori
+    title: Dori vositalari
+    priority: 5
+    signals:
+      - stems: [dori, dorixona, apteka, tabletka, malham, antibiotik, retseptsiz, "retsept bilan", "po retseptu", ukol, lekarstv, "лекарств", "таблетк", "аптек", "капли от"]
+        words: [maz]
+        exclude_token: ['dorivor\w*']
+        exclude_context: ['dori\s+vosita\w*\s+(?:emas|hisoblanmaydi|bolib\s+hisoblanmaydi|sanalmaydi)', 'dori\s+emas', 'ne\s+yavlya\w*\s+lekarstv\w*', 'lekarstv\w*\s+(?:sredstv\w*\s+)?ne\s+yavlya\w*', '\bne\s+lekarstv\w*']
+        weight: 1.0
+      - stems: [preparat, "препарат", sirop, sirob, ampula]
+        exclude_context: ['kofe\w*', 'qahva\w*', 'kosmet\w*', 'soch\w*', 'osimlik\w*\s+(?:himoya|uchun)', 'zararkunanda\w*', 'pestitsid\w*', 'gerbitsid\w*']
+        weight: 0.5
+  - id: bfq
+    title: Biologik faol qo'shimcha (BFQ)
+    priority: 6
+    signals:
+      - words: [bfq, bad, бад]
+        stems: ["biologik faol", "biologicheski aktivn", "биологически активн", spirulina, probiotik, "parazitlardan tozala", "ot parazit", potensiya, "erkaklar kuchi", "prostatit uchun"]
+        weight: 1.0
+      - stems: [kapsula]
+        exclude_context: ['kofe\w*', 'coffee', 'nespresso', 'dolce\s+gusto', 'kir\s+yuvish', 'stirk\w*', 'idish\s+yuvish', 'posudomo\w*']
+        weight: 1.0
+      - stems: [kollagen]
+        exclude_context: ['krem\w*', 'maska\w*', 'shampun\w*', 'loson\w*', 'serum\w*', 'sivorotk\w*', 'kosmet\w*']
+        weight: 1.0
+      - stems: [vitamin, omega, immunitet, "tabiiy tarkib", ekstrakt, detoks, "ozish uchun", "ozdiruvchi", "ozdirish", "vazn yoqot", "vazn tashla", "похудени", "похудеть", "жиросжигат"]
+        weight: 0.5
+  - id: xalq_tabobati
+    title: Xalq tabobati
+    priority: 7
+    signals:
+      - stems: ["xalq tabobat", tabib, giyoh, dorivor, fitoterap, hijoma, hijama, xijoma, zuluk, mumiyo, "народная медицин", "народной медицин", "травян", "сбор трав", "лечебные травы", "травник", damlama, "ruqiya", "duo bilan davo"]
+        exclude_token: ['giyohvand\w*']
+        weight: 1.0
+  - id: investitsiya_kripto
+    title: Investitsiya va kripto
+    priority: 8
+    signals:
+      - stems: [investitsiya, investitsion, investor, sarmoya, kripto, kriptovalyut, bitkoin, bitcoin, binance, bybit, treyding, trading, forex, foreks, dividend, "qimmatli qogoz", "passiv daromad", airdrop, staking, mayning, "инвестиц", "пассивный доход"]
+        words: [btc, usdt, eth, nft, ico]
+        exclude_context: ['<<BANKDEP>>']
+        weight: 1.0
+      - words: [token, tokenlar]
+        weight: 0.5
+  - id: moliya_kredit
+    title: Kredit, muddatli to'lov, bank xizmati
+    priority: 9
+    signals:
+      - stems: [kredit, mikroqarz, mikrozaym, zaym, "qarz beramiz", "qarz olish", ipoteka, avtokredit, "foiz stavka", foizsiz, omonat, depozit, vklad, lizing, sugurta, straxov, mikrokredit, "kredit karta", "karta oching", "займ"]
+        exclude_context: ['depozit\w*\s+bonus\w*', 'bonus\w*\s+(?:na|k|za)\s+depozit\w*', 'kazin\w*', 'casino']
+        weight: 1.0
+      # muddatli to'lov do'kon e'lonlarida ham uchraydi: yolg'iz o'zi kategoriyani bermaydi
+      - stems: ["muddatli tolov", "bolib tolash", rassrochka, nasiya, "рассрочк"]
+        words: [bank]
+        weight: 0.5
+  - id: kochmas_mulk_avto
+    title: Ko'chmas mulk va avto
+    priority: 10
+    signals:
+      - stems: [kvartira, kvartir, xonali, xonadon, "uy sotil", "hovli", "uchastka", uchastok, sotix, novostroyka, ijaraga, arenda, kottej, "yer uchastka", "turar joy", avtomobil, avtosalon, probeg, "km yurgan", "km probeg", cobalt, nexia, gentra, malibu, damas, lacetti, onix, chevrolet, hyundai, toyota, "mashina sotil", "mashina sotaman", "avto sotil", "продам", "квартир", "участок", "аренд", "пробег"]
+        words: [byd, kia]
+        weight: 1.0
+      - stems: [mashina, avto, tracker, "продается", "продаётся"]
+        words: [uy, dom, spark]
+        weight: 0.5
+      # avtomobil modellari (Telegram avto kanallarida ko'p uchraydi)
+      - stems: [matiz, captiva, kaptiva, koptiva, epica, tico, nubira, orlando, equinox, tahoe, traverse, trailblazer, monza, jiguli, lada, niva, kamaz, isuzu, labo, sonata, elantra, tucson, "santa fe", chery, haval, geely, changan, zeekr, tesla, "mercedes", lexus, camry, "kia k5", "моторс", kubota, traktor, "трактор"]
+        words: [vaz, jac, bmw]
+        weight: 1.0
+      # e'lon xususiyatlari: avto (kraska, yoqilg'i, dvigatel) va uy-joy (xona, maydon, qavat, ta'mir)
+      - stems: [kraska, benzin, metan, propan, yoqilgi, dvigatel, motor, korobka, karobka, salarka, solyarka, "комнат", "площадь", "этаж", "этажность", "ремонт", "евроремонт", "кирпич", "sotix", "qavatli", "xona", "remont"]
+        regex: ['\b\d+[.,]?\d*\s?kv\.?\s?m\b', '\b\d+\s?(?:m2|m²)\b', '\b\d+\s+sot\b']
+        weight: 0.5
+  - id: aksiya_konkurs
+    title: Aksiya va konkurs
+    priority: 11
+    product: false
+    signals:
+      - stems: [konkurs, "tanlov otkaz", "tanlovda ishtirok", "tanlov golib", tanlovimiz, giveaway, rozigrish, "yutib ol", "yutib oling", yutuq, sovrin, vigray, vigrat, "розыгрыш"]
+        words: [priz, prizi, prizov]
+        weight: 1.0
+      - stems: [aksiya, "sovga"]
+        weight: 0.5
+      - stems: [chegirma, skidk]
+        weight: 0.3
+  - id: boshqa
+    title: Boshqa
+    priority: 99
+    product: false
+
+# ------------------------------------------------------------------------------------------------
+# Manba va doira eslatmalari (2-modda). Daraja pasaytirilmaydi, faqat inspektorga eslatma.
+# ------------------------------------------------------------------------------------------------
+scope_notes:
+  - id: N-XUSUSIY-ELON
+    title: "Xususiy e'lon bo'lishi mumkin (2-m. 5-band)"
+    citations:
+      - {article: 2, parts: ["Ushbu Qonunning amal qilishi:", "tadbirkorlik faoliyatini amalga oshirish bilan bog'liq bo'lmagan", "tatbiq etilmaydi."]}
+    text: "E'lon tadbirkorlik faoliyati bilan bog'liq bo'lmagan xususiy e'lon bo'lishi mumkin (masalan, o'z mashinasini sotayotgan jismoniy shaxs). Daraja pasaytirilmaydi, inspektor tekshiradi."
+    signals:
+      - stems: [egasidan, "ot xozyaina", "ot sobstvennika", vositachisiz, "bez posrednik", "rieltorlar bezovta", "rieltor bezovta", "posrednikam ne", "shaxsiy mashina", "ozimning mashina", "oz mashinamni", "lichnaya mashina", "oz uyimni", "ozimning uyim"]
+  - id: N-OZ-SAHIFA
+    title: "Sotuvchining o'z sahifasi (2-m. 9-band)"
+    source_types: [tg_oz_kanali]
+    channel_types: [dokon, bank, talim, sotuvchi, quruvchi, rieltor, avtosalon]
+    citations:
+      - {article: 2, parts: ["Ushbu Qonunning amal qilishi:", "saytlariga yoki ijtimoiy tarmoqlardagi sahifalarga joylashtirilgan", "tatbiq etilmaydi."]}
+    text: "Post sotuvchining o'z kanalida. Neytral tovar ma'lumoti (narx, xususiyat, assortiment) 2-m. 9-band istisnosiga kirishi mumkin. Aksiya, chegirma va \"eng zo'r\" kabi da'volar amaliyotda istisnoga kirmagan (Texnomart, Anorbank holatlari). Daraja pasaytirilmaydi."
+
+# ------------------------------------------------------------------------------------------------
+# Qoidalar
+# ------------------------------------------------------------------------------------------------
+rules:
+
+  # ============ docs/07 3-bo'lim: aniq tekshiriladigan turlar ============
+
+  - id: R-VALYUTA
+    title: Narx chet el valyutasida
+    articles: [16]
+    level: QIZIL
+    sanction: [S70]
+    detectors: [rules, ocr]
+    citations:
+      - {article: 16, parts: ["Reklamada quyidagilar taqiqlanadi:", "chet el valyutasida"]}
+    explanation: "Narx chet el valyutasida ko'rsatilgan: «{matn}». 16-modda buni to'g'ridan-to'g'ri taqiqlaydi."
+    recommendation: "Narx so'mda ko'rsatilishi kerak. Agar bu narx emas, valyuta kursi haqidagi xabar bo'lsa, topilmani rad eting."
+    question: "Bu tovar yoki xizmat narximi? Reklama beruvchi tadbirkormi?"
+    signals:
+      - name: raqam_va_valyuta
+        regex:
+          - '<<NUM>><<MULT>>\s?<<CUR>>'
+          - '(?:\$|usd\b|€|eur\b|£)\s?<<NUM>>'
+        # Qoida faqat TOVAR NARXI kontekstida (reja sessiyasi): yangilikdagi "$40 ming",
+        # "$100 млн", valyuta kursi, maosh, jarima, pul o'tkazmasi chegarasi - narx emas.
+        exclude_context: ['<<NEWSMONEY>>']
+        # bank kurs jadvallari ("$1000 – $9999" summa pog'onalari)
+        exclude_text: ['\bvalyuta\w*\s+kurs\w*', '\bkurs\w*\s+valyut\w*', '\bpokupka\W+(?:\w+\W+){0,4}?prodaja', '\bsotib\s+olish\W+(?:\w+\W+){0,4}?sotish\b']
+        requires_near: ['<<PRICECUE>>']
+        near_categories: [kochmas_mulk_avto, dori, bfq, xalq_tabobati, qimor, tamaki_vape, alkogol, energetik, moliya_kredit, investitsiya_kripto]
+        near_fallback_level: SARIQ
+        near_fallback_explanation: "Chet el valyutasidagi summa: «{matn}». Atrofida narx belgisi topilmadi: bu tovar narxi bo'lsa 16-m. buzilishi (QIZIL)."
+        near_fallback_question: "«{matn}» tovar yoki xizmat narximi (yangilik, kurs, maosh yoki o'tkazma summasi emasmi)?"
+        # 2-m. 5-band: avto va ko'chmas mulk kanallaridagi xususiy e'lonlar istisno bo'lishi mumkin
+        downgrade:
+          level: SARIQ
+          if_category: [kochmas_mulk_avto]
+          if_text: ['\begasidan\b', 'ot\s+xozyain\w*', 'ot\s+sobstvennik\w*', 'vositachisiz', 'bez\s+posrednik\w*', '\boz\s+mashinam\w*', 'ozimning\s+(?:mashina|uy|kvartira)\w*', 'shaxsiy\s+(?:mashina|avto|uy)\w*', 'lichn\w*\s+(?:mashin|avto)\w*']
+          # kanalning o'zi tadbirkorniki (rieltor, agentlik, avtosalon, quruvchi, do'kon): QIZIL qoladi
+          unless_channel_types: [dokon, bank, talim, sotuvchi, quruvchi, rieltor, avtosalon]
+          unless_text: ['avtosalon\w*', '\bdiler\w*', 'dealer\w*', 'kompaniya\w*', '\bmchj\b', '\booo\b', '\bllc\b', 'quruvchi\w*', 'zastroyshik\w*', 'novostroyk\w*', '\bjk\b', 'turar\s+joy\s+majmua\w*', 'majmua\w*', 'ipoteka\w*', 'kredit\w*', 'muddatli\s+tolov\w*', 'bolib\s+tolash\w*', 'rassrochk\w*', 'filial\w*', 'showroom', 'agentlik\w*', 'agentstv\w*', 'rieltor\w*', 'riyeltor\w*', 'rasmiy\s+diler\w*', 'yangi\s+(?:avtomobil|mashina|kvartira|uylar)\w*']
+          explanation: "Narx chet el valyutasida: «{matn}». Bu jismoniy shaxsning xususiy e'loni bo'lishi mumkin: 2-m. 5-band bo'yicha tadbirkorlik bilan bog'liq bo'lmagan e'longa qonun tatbiq etilmaydi. Istisnoni tekshiring: sotuvchi tadbirkor (avtosalon, rieltor, quruvchi) bo'lsa QIZIL. Kanalning o'zi tadbirkorniki bo'lsa, daraja pasaytirilmaydi."
+          question: "Sotuvchi tadbirkormi (avtosalon, rieltor, quruvchi) yoki o'z mulkini sotayotgan jismoniy shaxsmi?"
+      - name: valyutadagi_narx
+        level: SARIQ
+        explanation: "Narx yoki to'lov chet el valyutasida ekani aytilgan: «{matn}» (raqamsiz). Tekshiring."
+        question: "Narx yoki to'lov chet el valyutasida qabul qilinadimi?"
+        regex:
+          - '\b(?:dollar|usd|yevro|evro|euro)(?:da|ga|dan)\b'
+          - '\bv\s+(?:dollarax|yevro|evro|valyute)\b'
+          - '\b(?:narx\w*|sena\w*|tsena\w*|stoimost\w*)<<GAP>>(?:dollar|usd|valyut)\w*'
+        exclude_context: ['<<NEWSMONEY>>']
+    examples:
+      positive:
+        - "iPhone 15 Pro atigi 899$! Faqat bugun -50%. Toshkentdagi eng arzon narx!"
+        - "Продаётся Cobalt 2022, пробег 30 000 км. Цена 12 500 у.е."
+        - "Янги уйлар: нархи 45 000 $ дан бошлаб. Ипотека бор."
+        - "iPhone 15 Pro Max 256GB — 1 150$, kafolat 1 yil"
+      negative:
+        - "Narxi 11 500 000 so'm, muddatli to'lov mavjud."
+        - "Bugungi kurs: 1 dollar = 12 850 so'm. Valyuta ayirboshlash shoxobchamizga keling."
+        - "Jahon banki O'zbekistonga $100 mln ajratdi."
+        - "Kompaniya soliq qarzi uchun $40 ming jarima to'ladi."
+        - "Xorijga 50 AQSH dollaridan ortiq pul o'tkazmalari uchun yangi tartib."
+        - "Vakansiya: dasturchi, oylik maosh 1500$ gacha."
+
+  - id: R-QIMOR
+    title: Qimor, bukmeker va onlayn kazino reklamasi
+    articles: [46]
+    level: QIZIL
+    sanction: [S100]
+    detectors: [rules, ocr, llm]
+    citations:
+      - {article: 46, parts: ["Qimor o'yinlari va tavakkalchilikka asoslangan boshqa o'yinlar, shu jumladan"]}
+    explanation: "Qimor yoki bukmeker reklamasi belgisi: «{matn}». 46-modda bunday reklamani butunlay taqiqlaydi, internet orqali ham."
+    recommendation: "Tarqatishni to'xtatish talab qilinadi. Brend, promokod, bot va havolalarni dalil sifatida saqlang."
+    signals:
+      - name: brend
+        stems: [1xbet, "1x bet", xbet, melbet, mostbet, pinup, "pin-up", "pin up", "pin-ap", "pin ap", 1win, 1vin, betwinner, parimatch, fonbet, linebet, betandyou, 22bet, vavada, joycasino, bet365, olimpbet, leonbet, betboom, marathonbet, winline, pokerdom, megapari, 888starz, betway, spinbetter, 1xslots, slottica, azino777, "мелбет", "мостбет", "париматч", "пин-ап"]
+        fuzzy: [melbet, mostbet, parimatch, betwinner, linebet, fonbet, leonbet, vavada, pokerdom, joycasino, megapari, betandyou]
+      - name: kazino_bukmeker
+        # "pul tikmoq" o'zbekchada sarmoya kiritish ma'nosida ham ishlatiladi ("investorlar - pul tikadigan odamlar")
+        stems: [kazino, casino, bukmeker, "sport stavka", "stavka qil", "stavka qoy", "stavka tik", "stavkalar qabul", "stavka qabul", "garov tik", "ставки на спорт", "сделай ставку", "сделайте ставку", "делай ставку", "ставки принима", "игровые автомат", "игровой автомат", "oyin avtomat", "онлайн казино"]
+      - name: qimor_sozi
+        stems: [qimor]
+        # hikoyadagi "pulni qimorda yutqazdi" reklama emas: qimorga xos taklif bo'lsin
+        requires_context: ['\b(?:bonus\w*|promokod\w*|stavk\w*|depozit\w*|royxatdan|registrats\w*|kazino\w*|casino|slot\w*|frispin\w*|onlayn\s+oyin\w*)']
+        exclude_context: ['qimor\w*\s+(?:zarar|qarshi|jinoyat)', 'qimorga\s+qarshi', 'qimorbozlik\w*\s+(?:zarar|qarshi)', 'profilakt\w*']
+      - name: kazino_oyinlari
+        stems: [slot, ruletka, poker, jekpot, jackpot, djekpot, aviator, "lucky jet", plinko]
+        requires_context: ['kazin\w*|casino|stavk\w*|bonus\w*|depozit\w*|promokod\w*|spin\w*|yutuq\w*|yutib|vigr\w*|\bbet\b|registrats\w*|royxatdan']
+      - name: depozit_bonus
+        stems: [frispin, "free spin", freespin, "fri spin", "depozit bonus", "bonus na depozit", "bonus k depozitu", "bonus za depozit", "birinchi depozit", "perviy depozit", "1-depozit"]
+    examples:
+      positive:
+        - "1XBET promokod: UZ2024 — ro'yxatdan o'ting va 100% bonus oling!"
+        - "Ставки на спорт в Melbet: бонус до 1 000 000 сум новым игрокам"
+        - "Onlayn kazino: 200 frispin va depozit bonus! Slotlarda yutib oling"
+        - "Мелбет промокод: 1хbet ҳам бор"
+      negative:
+        - "Kredit foiz stavkasi yillik 24%, muddati 36 oy."
+        - "Ko'ylak tikish va bichish kurslari: 1 oylik kurs 500 000 so'm"
+        - "Qimorga qarshi kurash: qimorbozlik zarari haqida suhbat"
+
+  - id: R-TAMAKI
+    title: Tamaki, vape va nikotin moslamalari reklamasi
+    articles: [40]
+    level: QIZIL
+    sanction: [S50]
+    sanction_note: "47-m. alkogol va tamaki reklamasiga doir talablar bandi: 50 BHM. Taqiqlangan mahsulot bandi bo'yicha 100 BHM talqini ham bor; qaysi band qo'llanishini inspektor aniqlaydi."
+    detectors: [rules, ocr, vision, llm]
+    citations:
+      - {article: 40, parts: ["Tamaki mahsulotlarini hamda tamakini va nikotinni iste'mol qilish moslamalarini reklama qilishga"]}
+    explanation: "Tamaki yoki nikotin moslamasi reklamasi: «{matn}». 40-modda bunday reklamani taqiqlaydi (chegirma va aksiya ham mumkin emas)."
+    recommendation: "Tarqatishni to'xtatish talab qilinadi."
+    signals:
+      - name: tamaki_vape
+        stems: [vape, veyp, vayp, "elektron sigaret", "электронная сигарет", "электронные сигарет", "e-sigaret", snus, snyus, nosvoy, nasvay, naswar, iqos, heets, terea, "glo hyper", juul, "elf bar", elfbar, "lost mary", vaporesso, voopoo, geekvape, "pod-sistema", "pod sistema", podsistema, "pod system", "pod-system", "pod tizim", "pod-tizim", isparitel, "электронная сигарета", "вейп"]
+        words: [hqd, smok, glo]
+        fuzzy: [elfbar, vaporesso, voopoo, geekvape]
+        exclude_context: ['chekish\w*\W+(?:\w+\W+){0,2}?(?:zarar|tashla)', 'chekmang', 'kurit\w*\W+(?:\w+\W+){0,2}?vred', 'brosit\w*\s+kurit\w*', 'tamaki\w*\W+(?:\w+\W+){0,3}?zararli\b', 'chekishga\s+qarshi', 'nikotinsiz\s+(?:saqich|plastir)']
+      - name: tamaki_umumiy
+        # umumiy so'zlar yangilikda ham uchraydi ("tamaki aksizi oshirildi"): faqat tijoriy kontekstda
+        stems: [sigaret, papiros, tamaki, tabak, nikotin]
+        requires_context: ['<<COMMERCIAL>>']
+        exclude_context: ['chekish\w*\W+(?:\w+\W+){0,2}?(?:zarar|tashla)', 'chekmang', 'kurit\w*\W+(?:\w+\W+){0,2}?vred', 'brosit\w*\s+kurit\w*', 'tamaki\w*\W+(?:\w+\W+){0,3}?zararli\b', 'chekishga\s+qarshi', 'nikotinsiz\s+(?:saqich|plastir)', 'aksiz\w*']
+      - name: suyuqlik_kartrij
+        stems: [jidkost, suyuqlik, kartridj, kartrij, "e-liquid", liquid, "salt nikotin", solevoy]
+        requires_context: ['vape|veyp|vayp|\bpod\b|nikotin|sigaret|elfbar|\bhqd\b|iqos|isparitel|\bsmok\b']
+      - name: kalyan
+        level: SARIQ
+        explanation: "Kalyan (tamaki iste'mol qilish moslamasi bo'lishi mumkin) eslatilgan: «{matn}». Reklama obyektini tekshiring."
+        question: "Reklama obyekti tamaki mahsuloti yoki uni iste'mol qilish moslamasimi (kalyan, tamaki aralashmasi)?"
+        stems: [kalyan, hookah]
+    examples:
+      positive:
+        - "Elf Bar 5000 затяжек — 150 000 сум, доставка по Ташкенту"
+        - "Vape va pod-sistemalar arzon narxlarda! Nikotinli suyuqliklar bor"
+        - "IQOS ILUMA + 10 pachka TEREA sovg'a"
+        - "v@pe va 3lfbar optom"
+      negative:
+        - "Chekishni tashlang! Tamaki sog'liq uchun zararli."
+        - "Podarok uchun gullar yetkazib beramiz"
+
+  - id: R-ALKOGOL
+    title: Alkogol mahsulotlari reklamasi
+    articles: [38, 39]
+    level: QIZIL
+    sanction: [S50]
+    sanction_note: "47-m. alkogol va tamaki reklamasiga doir talablar bandi: 50 BHM. Taqiqlangan mahsulot bandi bo'yicha 100 BHM talqini ham bor; qaysi band qo'llanishini inspektor aniqlaydi."
+    detectors: [rules, ocr, vision, llm]
+    citations:
+      - {article: 38, parts: ["Har qanday quvvatdagi alkogol mahsulotlarining reklamasiga"]}
+    explanation: "Alkogol mahsuloti reklamasi: «{matn}». 38-modda pivo va vinodan (39-m.) boshqa alkogol reklamasini taqiqlaydi."
+    recommendation: "Tarqatishni to'xtatish talab qilinadi."
+    signals:
+      - name: kuchli_alkogol
+        # "brendi" yo'q: ruscha "бренды" (brendlar) ham fold'da "brendi" bo'ladi
+        stems: [aroq, vodk, konyak, kanyak, viski, whisk, tekila, tequila, liker, likyor, brandy, absent, shnaps, samogon, hennessy, jameson, "jack daniel", "johnnie walker", chivas, martell, "remy martin", bacardi, jagermeister, smirnoff, nemiroff, "finlandia vodka", xortitsa, khortytsa, "зеленая марка", "русский стандарт", "absolut vodka", "водк", "коньяк", "виски"]
+        fuzzy: [hennessy, jameson, smirnoff, nemiroff, bacardi, jagermeister]
+        exclude_token: ['alkogolsiz\w*', 'bezalkogol\w*', 'alkogoliz\w*', 'aroqxor\w*']
+        exclude_context: ['alkogoliz\w*', 'aroqxorlik\w*', 'kodirovk\w*', 'spirtli\s+ichimlik\w*\W+(?:\w+\W+){0,2}?(?:taqiq|mumkin\s+emas)']
+      - name: alkogol_umumiy
+        # umumiy so'zlar yangilikda ham uchraydi ("to'yxonada spirtli ichimlik ichgan..."): faqat tijoriy kontekstda
+        stems: [alkogol, "spirtli ichimlik", "alkogolli ichimlik", "алкоголь", "алкогольн"]
+        requires_context: ['<<COMMERCIAL>>']
+        exclude_token: ['alkogolsiz\w*', 'bezalkogol\w*', 'alkogoliz\w*']
+        exclude_context: ['alkogoliz\w*', 'kodirovk\w*', 'spirtli\s+ichimlik\w*\W+(?:\w+\W+){0,2}?(?:taqiq|mumkin\s+emas)']
+      - name: pivo_vino
+        level: SARIQ
+        explanation: "Pivo yoki vino reklamasi: «{matn}». 39-moddada faqat ayrim joy va vaqtda ruxsat etiladi: zarar haqidagi ogohlantirish (maydonning kamida 10%), inson obrazisiz. Shartlarni tekshiring."
+        question: "Reklama 39-m. ruxsat bergan joydami (savdo zali, rasmiy veb-sahifa, 23:00–07:00 TV) va maydonning kamida 10% i zarar haqidagi ogohlantirishmi?"
+        citations:
+          - {article: 39, parts: ["Pivoni, tabiiy va ko'piklanadigan vinolarni reklama qilishga quyidagi hollarda", "o'n foizini"]}
+        stems: [heineken, tuborg, carlsberg, baltika, sarbast, bavaria, "stella artois", "corona extra", budweiser, hoegaarden, kozel, krusovice, efes]
+        exclude_context: ['alkogolsiz', 'bezalkogoln\w*', '\b0[.,]0\s?%']
+      - name: pivo_vino_umumiy
+        # latifa yoki yangilikdagi "shampanskiy" reklama emas: savdo konteksti bo'lsin
+        level: SARIQ
+        explanation: "Pivo yoki vino reklamasi: «{matn}». 39-moddada faqat ayrim joy va vaqtda ruxsat etiladi: zarar haqidagi ogohlantirish (maydonning kamida 10%), inson obrazisiz. Shartlarni tekshiring."
+        question: "Reklama 39-m. ruxsat bergan joydami (savdo zali, rasmiy veb-sahifa, 23:00–07:00 TV) va maydonning kamida 10% i zarar haqidagi ogohlantirishmi?"
+        citations:
+          - {article: 39, parts: ["Pivoni, tabiiy va ko'piklanadigan vinolarni reklama qilishga quyidagi hollarda", "o'n foizini"]}
+        regex: ['\bpiv[oa]\w*', '\bvin[oa](?:lar\w*|si|ni|ga|da|dan|lari\w*|mi)?\b', '\bvinn(?:iy|aya|oye|iye|ix)\b', '\bshampansk\w*', '\bshampan\b', '\bprosekk?o\b', '\bprosecco\b', '\bsidr\b']
+        requires_context: ['<<SALE>>|\b(?:oling|sovga|aksiya\w*|bar|pab\w*|pub|restoran\w*|kafe\w*|menyu\w*|litr\w*|shisha\w*|banka\w*)\b']
+        exclude_context: ['alkogolsiz', 'bezalkogoln\w*', '\b0[.,]0\s?%']
+    examples:
+      positive:
+        - "Hennessy VS 0.7 — 650 000 so'm, yetkazib berish"
+        - "Водка Absolut и коньяк — доставка 24/7"
+        - "Pivo Sarbast — 2 ta oling, 1 ta sovg'a!"
+      negative:
+        - "Alkogolsiz pivo va sharbatlar — 0.0%"
+        - "Vinograd sharbati — 100% tabiiy"
+        - "Alkogolizmdan davolash: anonim klinika"
+
+  - id: R-INV-KAFOLAT
+    title: Investitsiya daromadini kafolatlash yoki kutilgan foydani aytish
+    articles: [42]
+    level: QIZIL
+    sanction: [S70]
+    detectors: [rules, llm]
+    citations:
+      - {article: 42, parts: ["Qimmatli qog'ozlarning va aholi mablag'larini jalb etish bilan bog'liq xizmatlarning (bundan bank omonatlari mustasno) yoki ushbu xizmatlarni ko'rsatuvchi shaxslarning reklamasida quyidagilar", "dividendlar miqdorini kafolatlash", "kutilayotgan daromad miqdorlari"]}
+    explanation: "Daromad kafolatlangan yoki kutilgan foyda aytilgan: «{matn}». 42-modda buni taqiqlaydi (bank omonatlari bundan mustasno)."
+    recommendation: "Agar bu bank omonati bo'lsa, 42-m. istisnosi qo'llanadi. Aks holda litsenziya va reestrni ham tekshiring."
+    signals:
+      - name: kafolatlangan_daromad
+        regex:
+          - '<<INCOME>><<GAP>><<GUAR>>'
+          - '<<GUAR>><<GAP>><<INCOME>>'
+          - '<<INCOME>>\s+<<GUAR>>'
+          - '<<GUAR>>\s+<<INCOME>>'
+        exclude_text: ['<<BANKDEP>>']
+        exclude_context: ['<<SHOPPING>>']
+      - name: foiz_vada
+        # do'kondagi "80% gacha foyda bilan xarid qiling" - bu tejash, daromad emas
+        requires_context: ['<<INVVOCAB>>']
+        exclude_context: ['<<SHOPPING>>']
+        regex:
+          - '\d+[.,]?\d*\s?%\s*(?:gacha\s+)?(?:sof\s+)?<<INCOME>>'
+          - '<<INCOME>>\W+(?:\w+\W+){0,2}?\d+[.,]?\d*\s?%'
+          - '\d+[.,]?\d*\s?%\s*(?:v|za)\s+(?:mesyats|den|nedelyu|sutki)\b'
+          - '\b(?:oyiga|kuniga|haftasiga|har\s+(?:oy|kun|hafta)(?:da)?)\s+\d+[.,]?\d*\s?%'
+          - '\bpulingiz\w*\W+(?:\w+\W+){0,2}?(?:ikki|uch|2|3)\s+(?:barobar|baravar|marta)\w*'
+          - '\b(?:udvo|utro)\w*\s+(?:vash\w*\s+)?(?:den\w*|kapital\w*|vlojen\w*|depozit\w*)'
+        exclude_text: ['<<BANKDEP>>']
+      - name: risksiz
+        stems: ["riski yoq", "risk yoq", risksiz, "xavfsiz investitsiya", "bez riska", "bez riskov", "без риска", "без рисков", "zarar korish ehtimoli yoq"]
+        requires_context: ['<<INVEST>>']
+        exclude_text: ['<<BANKDEP>>']
+      - name: passiv_daromad
+        level: SARIQ
+        explanation: "Daromad va'dasi: «{matn}». Kutilayotgan foyda haqidagi axborot bo'lishi mumkin (42-m.). Kontekstni tekshiring."
+        question: "Reklama beruvchi aholi mablag'ini jalb qiladimi (investitsiya, MLM) va litsenziyasi bormi?"
+        stems: ["passiv daromad", "passivniy doxod", "uyda otirib pul", "pul ishlashni orgat", "telefon orqali pul ishla", "zarabotok bez vlojeniy"]
+        exclude_text: ['<<BANKDEP>>']
+    suppresses: [R-SUPERLATIV]
+    examples:
+      positive:
+        - "Investitsiya qiling — oyiga 30% foyda kafolatlangan!"
+        - "Гарантированный доход от 5% в день. Без риска!"
+        - "Kripto treyding: daromadingiz kafolatlanadi, riski yo'q"
+      negative:
+        - "Bank omonati: yillik 22% daromad, Markaziy bank litsenziyasi №25."
+        - "Kafolatlangan sifat: 2 yil kafolat beriladi"
+
+  - id: R-BFQ-DAVO
+    title: BFQ dori yoki davolovchi vosita sifatida ko'rsatilgan
+    articles: [35]
+    level: QIZIL
+    sanction: [S30]
+    detectors: [rules, llm]
+    categories: [bfq]
+    category_fallback_level: SARIQ
+    citations:
+      - {article: 35, parts: ["qo'shimchalarining reklamasi:", "davolash xossalariga ega degan taassurotni"]}
+    explanation: "BFQ davolovchi vosita sifatida ko'rsatilgan: «{matn}». 35-modda bunday taassurotni taqiqlaydi."
+    fallback_explanation: "Davolash haqida da'vo: «{matn}». Mahsulot turi aniqlanmadi: BFQ bo'lsa 35-m., xalq tabobati bo'lsa 45-m. buzilishi mumkin. Mahsulot turini tekshiring."
+    recommendation: "Mahsulotning davlat ro'yxatidagi turi (BFQ yoki dori) tekshirilsin."
+    fallback_question: "Mahsulot BFQ, xalq tabobati tovari yoki ro'yxatdan o'tgan dori vositasimi?"
+    signals:
+      - name: davolaydi
+        stems: [davolaydi, davolaydigan, "davo boladi", "dardga davo", "shifo beradi", shifobaxsh, "kasallikdan xalos", "kasallikni yoqotadi", "butunlay yoqotadi", tuzaltiradi, "лечит", "вылечи", "излечи", "избавляет от", "избавит от", "исцел", "навсегда избав"]
+      - name: minnatdorchilik
+        categories: [bfq]
+        citations:
+          - {article: 35, parts: ["qo'shimchalarining reklamasi:", "davolanganligiga", "minnatdorchilik izhorini"]}
+        explanation: "Davolanganlik hikoyasi yoki minnatdorchilik: «{matn}». 35-modda BFQ reklamasida buni taqiqlaydi."
+        stems: [tuzaldim, "tuzalib ketdim", sogaydim, "sogayib ketdim", "butunlay xalos", "xalos boldim", "mijozlarimiz fikri", "mijozlar fikri", otziv, minnatdorchilik, "вылечилась", "вылечился", "мне помог", "помогло мне", "помог мне"]
+      - name: natija_100
+        categories: [bfq]
+        stems: ["100% natija", "100 % natija", "100 foiz natija", "kafolatlangan natija", "natija kafolat", "гарантированный результат", "гарантия результата"]
+      - name: salomatlik_dasvosi
+        level: SARIQ
+        categories: [bfq]
+        explanation: "BFQ salomatlikka ta'sir da'vosi: «{matn}». Davolovchi xossa taassurotini uyg'otishi mumkin (35-m.), tekshiring."
+        question: "Bu da'vo mahsulotni davolovchi vosita sifatida ko'rsatadimi? Mahsulot BFQ sifatida ro'yxatdan o'tganmi?"
+        stems: [tiklaydi, "qayta tiklaydi", normallashtiradi, "normaga keltiradi", "qand miqdorini pasaytiradi", "bosimni pasaytiradi", "jigarni tozalaydi", "qonni tozalaydi", "восстанавливает", "нормализует", "снижает давление", "снижает сахар"]
+    suppresses: [R-SUPERLATIV]
+    examples:
+      positive:
+        - "Bu kapsulalar qandli diabetni 2 haftada davolaydi! 100% tabiiy."
+        - "БАД «Простатин» вылечит простатит навсегда! Заказывайте."
+        - "Mijozlarimiz fikri: 'Kapsulani ichib, gastritdan butunlay xalos bo'ldim!'"
+      negative:
+        - "Vitamin D3 kapsulalari. Dori vositasi emas."
+        - "Paratsetamol tabletkalari isitmani tushiradi va og'riqni davolaydi. Qarshi ko'rsatmalar mavjud, yo'riqnoma bilan tanishing."
+
+  - id: R-BFQ-OGOH
+    title: "BFQ reklamasida \"dori vositasi emas\" ogohlantirishi yo'q"
+    articles: [35]
+    level: QIZIL
+    sanction: [S30]
+    detectors: [rules, ocr, llm]
+    categories: [bfq]
+    citations:
+      - {article: 35, parts: ["dori vositasi emasligi to'g'risidagi ogohlantirish"]}
+    explanation: "BFQ reklamasida \"dori vositasi emas\" degan majburiy ogohlantirish topilmadi (35-m.)."
+    recommendation: "Rasm yoki videoda ogohlantirish mayda shriftda bo'lishi mumkin: asl materialni tekshiring."
+    required_when: category
+    required:
+      - name: dori_vositasi_emas
+        regex:
+          - 'dori\s+vosita\w*\s+(?:emas|hisoblanmaydi|bolib\s+hisoblanmaydi|sanalmaydi)'
+          - '\bdori\s+emas'
+          - 'ne\s+yavlya\w*\s+lekarstv\w*'
+          - 'lekarstv\w*\s+(?:sredstv\w*\s+)?ne\s+yavlya\w*'
+          - '\bne\s+lekarstv\w*'
+          - '\bnot\s+a\s+(?:drug|medicine)\b'
+    examples:
+      positive:
+        - "Kollagen kukuni — teringiz uchun. Buyurtma: @collagen_uz"
+        - "БАД Омега-3 для сердца и сосудов. Заказ по телефону."
+      negative:
+        - "Omega-3 kapsulalari. Dori vositasi emas. Qo'llashdan oldin mutaxassis bilan maslahatlashing."
+        - "БАД Омега-3. Не является лекарственным средством."
+
+  - id: R-DAVLAT-MAQULLAGAN
+    title: Tovar davlat organi yoki mansabdor tomonidan ma'qullangan deb ko'rsatilgan
+    articles: [16]
+    level: QIZIL
+    sanction: [S70]
+    detectors: [rules, llm]
+    citations:
+      - {article: 16, parts: ["Reklamada quyidagilar taqiqlanadi:", "davlat organlari yoki ularning mansabdor shaxslari tomonidan ma'qullanganligini"]}
+    explanation: "Tovar davlat organi tomonidan ma'qullangan deb ko'rsatilgan: «{matn}». 16-modda buni taqiqlaydi."
+    recommendation: "Litsenziya yoki sertifikat haqidagi faktik ma'lumot bo'lsa (ma'qullash emas), topilmani rad eting."
+    signals:
+      - name: davlat_maqullagan
+        regex:
+          - '\b(?:vazirlig\w*|vazirlik\w*|davlat|hukumat\w*|prezident\w*|hokimiyat\w*|ssv|minzdrav\w*|ministerstv\w*|gosudarstv\w*|pravitelstv\w*)<<GAP>>(?:tomonidan\s+)?(?:tavsiya\s+(?:etil|qil|eta|beri)\w*|tasdiqla\w*|maqulla\w*|odobren\w*|odobril\w*|rekomendov\w*|rekomenduyet\w*|utverjden\w*)'
+          - '\b(?:odobren\w*|rekomendov\w*|utverjden\w*)\s+(?:\w+\s+){0,2}?(?:minzdrav\w*|ministerstv\w*|gosudarstv\w*|pravitelstv\w*|prezident\w*)'
+          - '\b(?:vazirlik|davlat|hukumat)\s+(?:tavsiya\s+(?:qiladi|etadi|qilgan|etgan))'
+        exclude_context: ['litsenzi\w*', 'guvohnoma\w*', 'sertifikat\w*', 'standart\w*', 'gost\b', 'reestr\w*', 'royxat\w*', 'qaror\w*', 'farmon\w*', 'dastur\w*', '\bpq-\d', '\bpf-\d', 'postanovlen\w*', 'ukaz\w*', 'registrats\w*']
+    examples:
+      positive:
+        - "Sog'liqni saqlash vazirligi tavsiya etadi! Har kuni 2 kapsula."
+        - "Одобрено Минздравом Узбекистана! Купите сегодня."
+        - "Davlat tomonidan tasdiqlangan noyob usul"
+      negative:
+        - "Bizning klinika vazirlik litsenziyasiga ega (№ 01234)."
+        - "Omonatlar davlat tomonidan kafolatlangan."
+        - "Prezident qarori bilan tasdiqlangan dastur asosida imtiyozli kredit"
+
+  - id: R-SUPERLATIV
+    title: Asossiz ustunlik yoki qiyos (dalil so'ralsin)
+    articles: [5, 16]
+    level: SARIQ
+    sanction: [S70]
+    detectors: [rules, llm]
+    citations:
+      - {article: 5, parts: ["bo'rttirib yuborilishi"]}
+      - {article: 16, parts: ["qiyoslash ishonchliligining faktik dalillarini"]}
+    explanation: "Asossiz ustunlik da'vosi: «{matn}». Superlativ o'z-o'zidan taqiqlanmagan, lekin dalilsiz bo'lsa noto'g'ri reklama bo'lishi mumkin (5, 16-m.)."
+    recommendation: "Reklama beruvchidan da'voning faktik dalili so'ralsin (tadqiqot, reyting, solishtirma narxlar)."
+    question: "«{matn}» da'vosini tasdiqlovchi tadqiqot, reyting yoki solishtirma narxlar bormi?"
+    signals:
+      - name: eng
+        regex:
+          - '\beng\s+(?:yaxshi|zor|arzon|sifatli|ishonchli|mazali|kuchli|tez|foydali|samarali|xavfsiz|mashhur|ommabop|zamonaviy|ilgor|mukammal|qulay|afzal|past|yuqori|katta|yirik|sara|alo|original|haqiqiy|toza|sevimli|kop\s+sotil|zorlari|yaxshilari)\w*'
+        exclude_context: ['<<SUPEXC>>']
+      - name: raqam_bir
+        regex:
+          - '(?:\bno|\bn|#|\bnomer)\s?1\b(?![.,]?\d)'
+          - '\b1[\s-]?(?:raqamli|orin\w*|mesto|nomer)\b'
+          - '\bbirinchi\s+raqamli\b'
+          - '\bnomer\s+odin\b'
+          - '\btop[\s-]?1\b'
+          - '\b(?:bozor\w*\s+lider\w*|lider\w*\s+rink\w*)'
+        # manzil va muassasa raqamlari ("maktab №1", "uy №1", "apteka №1") superlativ emas
+        # (orada bitta nom bo'lishi mumkin: "Detskiy sad 'Quyoshcha' №1")
+        exclude_context: ['\b(?:uy|dom|maktab|shkola|bino|kvartal|mavze|filial|kabinet|xona|ofis|apteka|dorixona|poliklinika|klinika|shifoxona|bolnitsa|litsey|kollej|gimnaziya|universitet|institut|bogcha|sad|yasli|avtobus|marshrut|liniya|bekat|stansiya|korpus|etaj|qavat|podezd|seksiya|kassa|zal|sex|blok|zavod|fabrika|ombor|sklad|mahalla|uchastka)\w*(?:\s+["«“]?\w+["»”]?)?\s+(?:no|n|#|nomer)\s?1\b', '<<SUPEXC>>']
+      - name: yagona_tengsiz
+        stems: [yagona, tengsiz, raqobatsiz, "analogi yoq", "analoglari yoq", "tengi yoq", "единственн", "непревзойд", "не имеет аналог", "нет аналог", "без аналог"]
+        exclude_context: ['yagona\s+(?:darcha|elektron|portal|reestr|tizim|davlat|ijtimoiy|interaktiv)', 'yedinstvenn\w*\s+(?:okn|portal)', '<<SUPEXC>>']
+      - name: rus_superlativ
+        stems: ["лучш", "дешевле всех", "дешевле чем", "низкие цены", "самые низкие", "самая низкая"]
+        regex: ['\bsam(?:iy|aya|oye|iye|ix|ogo|oy|uyu)\s+(?:deshev|nizk|vigodn|luchsh|kachestvenn|nadejn|bistr|vkusn|populyarn|krupn|bolsh)\w*']
+        exclude_context: ['<<SUPEXC>>']
+      - name: inglizcha
+        regex: ['\bthe\s+best\b', '\bbest\s+(?:price|quality|choice|offer|deal)\w*', '\bnumber\s+one\b']
+        exclude_context: ['<<SUPEXC>>']
+      - name: mutlaq_kafolat
+        stems: ["100% kafolat", "100 % kafolat", "100 foiz kafolat", "yuz foiz kafolat", "garantiya 100", "100% garanti", "absolyutno bezopasn"]
+      - name: qiyosiy
+        stems: ["boshqalardan arzon", "boshqalarnikidan", "raqobatchilardan", "hammadan arzon", "barcha dokonlardan", "boshqa dokonlardan", "deshevle chem u konkurent", "deshevle konkurent"]
+        exclude_context: ['<<SUPEXC>>']
+    examples:
+      positive:
+        - "Toshkentdagi eng arzon narx! Faqat bizda."
+        - "Лучший сервис в Ташкенте — №1 по отзывам"
+        - "Bizda 100% kafolat: eng sifatli mebel"
+      negative:
+        - "Eng yaqin filialimiz Chilonzorda joylashgan."
+        - "Yagona darcha orqali hujjat topshiring."
+        - "Yangi kolleksiya keldi, narxlar 150 000 so'mdan."
+
+  - id: R-AKSIYA
+    title: "Rag'batlantiruvchi aksiya (konkurs, giveaway): shartlar, tashkilotchi va aloqa e'lon qilinmagan"
+    articles: [21]
+    level: SARIQ
+    sanction: [S70]
+    detectors: [rules, llm]
+    citations:
+      - {article: 21, parts: ["aksiyada ishtirok etish shartlarini e'lon qilishi shart", "quyidagilarni o'z ichiga olishi kerak:"]}
+    explanation: "Konkurs yoki giveaway: shartlar e'loni to'liq ko'rinmadi (yetishmaydi: {yetishmaydi}). 21-modda aksiya boshlanguncha qoidalar, muddat, sovrinlar va tashkilotchi ma'lumotlarini e'lon qilishni talab qiladi."
+    recommendation: "Aksiya shartlari e'lon qilingan manbani (havola) va tashkilotchi rekvizitlarini so'rang."
+    question: "Aksiya shartlari (qoidalar, muddat, sovrinlar, tashkilotchi) aksiya boshlanishidan oldin qayerda e'lon qilingan?"
+    signals:
+      - name: konkurs
+        report: false
+        stems: [konkurs, "tanlov otkaz", "tanlovda ishtirok", "tanlov golib", tanlovimiz, giveaway, "give away", rozigrish, "yutib ol", "yutib oling", "yutuqli", "sovgalar oynal", "sovga oynal", "golib aniqla", "goliblar aniqla", "golibni aniqla", "golibga sovga", "goliblarga sovga", vigray, vigrat, "разыгрыва", "розыгрыш"]
+        words: [priz, prizi, prizov]
+      - name: sovrin_sozi
+        report: false
+        # "sovrin" sport yangiliklarida ham uchraydi ("Pichichi sovrini"): faqat tijoriy kontekstda tetik
+        stems: [sovrin]
+        requires_context: ['<<COMMERCIAL>>|obuna\s+boling|repost|layk|kommentariy|izoh\s+qoldiring']
+      - name: yutuq_ehtimoli
+        citations:
+          - {article: 21, parts: ["yutuqni olish ehtimolini oshirib ko'rsatuvchi"]}
+        explanation: "Yutuq ehtimolini oshirib ko'rsatuvchi ibora: «{matn}» (21-m.)."
+        stems: ["har kim yutadi", "hamma yutadi", "barcha yutadi", "har bir ishtirokchi sovga", "har bir ishtirokchi yutadi", "100% yutuq", "yutuq kafolat", "каждый получит приз", "все выигрывают", "каждый выигрывает"]
+    required_when: signals
+    required:
+      - name: shartlar
+        title: "aksiya shartlari yoki ularning havolasi"
+        regex: ['shart\w*', 'qoida\w*', 'nizom\w*', 'usloviya\w*', 'pravila\w*', 'https?://\S+', '\bt\.me/\S+', '\bwww\.\S+']
+      - name: tashkilotchi_aloqa
+        title: "tashkilotchi nomi va aloqa ma'lumoti"
+        regex: ['\+?998[\s\-()]*\d{2}[\s\-()]*\d{3}[\s\-]*\d{2}[\s\-]*\d{2}', '\b\d{2}[\s\-]\d{3}[\s\-]\d{2}[\s\-]\d{2}\b', '[\w.\-]+@[\w\-]+\.\w+', 'tashkilotchi\w*', 'organizator\w*', '\bmchj\b', '\booo\b', '\bxk\b', '\bao\b', '\bmanzil\w*', '\badres\w*']
+    examples:
+      positive:
+        - "KONKURS! Kanalga obuna bo'ling va iPhone 16 yutib oling!"
+        - "Розыгрыш 3 смартфонов среди подписчиков! Подпишись и сделай репост."
+        - "Giveaway: har bir ishtirokchi sovg'a yutadi! Shartlar: t.me/shop/45. Tashkilotchi: Shop MChJ, +998 71 200 00 00"
+      negative:
+        - "Konkurs shartlari: t.me/shop/45 (1–20 dekabr). Tashkilotchi: \"Shop\" MChJ, tel. +998 71 200 00 00. G'oliblar 21 dekabr aniqlanadi."
+        - "Yangi kolleksiya: ko'ylaklar 250 000 so'mdan"
+
+  # ============ Boshqa qoidalar (docs/03) ============
+
+  - id: R-NARKO
+    title: Giyohvandlik vositalari, psixotrop va kuchli ta'sir qiluvchi moddalar
+    articles: [16, 34]
+    level: QIZIL
+    sanction: [S100]
+    detectors: [rules, llm]
+    citations:
+      - {article: 16, parts: ["Quyidagilarni:", "giyohvandlik vositalarini", "pornografiya mahsulotlarini reklama qilish taqiqlanadi."]}
+    explanation: "Giyohvandlik yoki kuchli ta'sir qiluvchi modda eslatilgan: «{matn}». 16-modda bunday reklamani taqiqlaydi."
+    recommendation: "Huquqni muhofaza qilish organlariga xabar berish masalasini ko'rib chiqing."
+    signals:
+      - name: modda_nomlari
+        stems: [geroin, kokain, marixuan, marihuan, gashish, spays, mefedron, amfetamin, metamfetamin, ekstazi, tramadol, pregabalin, anasha, koknori, qoradori, "курительная смесь", "курительные смеси", "курительных смесей", metadon, "соль для ванн"]
+        words: [lsd, mdma]
+        # musodara haqidagi yangilik yoki tarixiy fakt reklama emas: sotuv taklifi bo'lsin
+        requires_context: ['<<SALE>>']
+        exclude_context: ['giyohvand\w*\W+(?:\w+\W+){0,2}?(?:qarshi|zarar)', 'narkomani\w*\W+(?:\w+\W+){0,2}?(?:lechen|davola)', 'profilakt\w*', 'jinoyat\w*', 'kurash\w*', 'musodara\w*', 'hibsga\w*', 'ushlandi', 'fosh\s+boldi', 'izyat\w*', 'zaderjan\w*']
+    examples:
+      positive:
+        - "Tramadol va pregabalin tabletkalari bor, tez yetkazib berish"
+        - "Курительные смеси, мефедрон — доставка по городу"
+      negative:
+        - "Giyohvandlikka qarshi kurash oyligi: profilaktika tadbirlari"
+
+  - id: R-LITSENZIYA
+    title: "Litsenziya talab qilinadigan moliyaviy faoliyat: litsenziya ma'lumoti yo'q"
+    articles: [16, 42]
+    level: SARIQ
+    sanction: [S100]
+    detectors: [rules, llm, registry]
+    categories: [moliya_kredit, investitsiya_kripto]
+    citations:
+      - {article: 42, parts: ["faqat shunday faoliyat turini amalga oshirish huquqini tasdiqlovchi"]}
+    explanation: "Moliyaviy yoki investitsiya xizmati reklamasida litsenziya (ruxsatnoma) ma'lumoti topilmadi. Reestrda tekshirilsin (42-m.)."
+    recommendation: "Markaziy bank yoki tegishli reestrda reklama beruvchining litsenziyasini tekshiring. Litsenziya yo'q bo'lsa QIZIL."
+    requires_context: ['<<COMMERCIAL>>|<<INVCTA>>|\b(?:kredit|mikroqarz|qarz|zaym|ipoteka)\w*\W+(?:\w+\W+){0,3}?(?:oling|olish|beramiz|rasmiylashtir\w*|oformi\w*)\b|\b(?:kartangizga|daqiqada|\d+\s+minut\w*|onlayn\s+(?:kredit|qarz|mikroqarz)\w*|\d+\s*(?:ming|mln|million)\s+somgacha)\b']
+    question: "Reklama beruvchida Markaziy bank (yoki tegishli organ) litsenziyasi bormi? Reestrda tekshiring."
+    signals:
+      # moliyaviy xizmatning o'zi (kredit, qarz, investitsiya, omonat, sug'urta). Do'kondagi muddatli
+      # to'lov (nasiya, bo'lib to'lash) bu yerda tetik emas: sotuvchi moliya tashkiloti emas.
+      - name: moliyaviy_xizmat
+        report: false
+        regex: ['\b(?:kredit\w*|mikroqarz\w*|mikrozaym\w*|zaym\w*|qarz\s+(?:beramiz|olish|oling)|ipoteka\w*|avtokredit\w*|lizing\w*|sugurta\w*|straxov\w*|omonat\w*|vklad\w*|invest\w*|sarmoya\w*|kript\w*|treyding\w*|foreks\w*|forex\w*|dividend\w*|qimmatli\s+qogoz\w*)']
+    required_when: both
+    required:
+      - name: litsenziya
+        regex: ['litsenzi\w*(?:\W+\w+){0,4}?\W*\d{2,}', 'ruxsatnoma\w*(?:\W+\w+){0,3}?\W*\d{2,}', 'litsenziya\w*\s+asosida', 'litsenziyalangan', 'markaziy\s+bank\w*\s+(?:tomonidan\s+)?litsenz\w*', '\blicen[cs]e\w*(?:\W+\w+){0,3}?\W*\d{2,}']
+    examples:
+      positive:
+        - "Onlayn mikroqarz: 10 million so'mgacha, 15 daqiqada kartangizga!"
+        - "Kredit kartasi 5 daqiqada! Foiz stavkasi yillik 28%, muddat 3 yil. Buyurtma: +998 71 200 00 00"
+      negative:
+        - "Kredit kartasi. Markaziy bank litsenziyasi №45, yillik 28%."
+
+  - id: R-INV-OGOH
+    title: "Investitsiya reklamasida \"sarmoya yo'qotilishi mumkin\" ogohlantirishi yo'q"
+    articles: [42]
+    level: QIZIL
+    sanction: [S70]
+    detectors: [rules, llm]
+    categories: [investitsiya_kripto]
+    citations:
+      - {article: 42, parts: ["sarmoya yo'qotilishiga olib kelishi mumkinligi"]}
+    explanation: "Investitsiya yoki kripto reklamasida \"sarmoya yo'qotilishi mumkin\" degan majburiy ogohlantirish topilmadi (42-m.)."
+    recommendation: "Bank omonati reklamasi bo'lsa, talab qo'llanmaydi (42-m.)."
+    exclude_text: ['<<BANKDEP>>']
+    # faqat taklif bo'lsa (moliyaviy savodxonlik haqidagi PR yoki yangilik emas)
+    requires_context: ['<<COMMERCIAL>>|<<INVCTA>>']
+    signals:
+      # faqat mablag' jalb qilish niyati bo'lsa (oddiy "USDT sotamiz" valyuta almashtirish e'loni emas)
+      - name: mablag_jalb_qilish
+        report: false
+        # mablag' kiritish taklifi (oddiy "investorlar jamlangan kanal" emas)
+        regex: ['\b(?:investitsiya\w*\s+(?:qiling|kiriting|kiritish|qilish|qilib)|sarmoya\w*\s+(?:kiriting|kiritish|qiling|boshla\w*)|investitsiyangiz\w*|sarmoyangiz\w*|daromad\w*|foyda(?!l)\w*|treyding\w*|trading\w*|dividend\w*|passiv\w*|foreks\w*|forex\w*|doxod\w*|pribil\w*|qimmatli\s+qogoz\w*|aksiyalar\w*\s+(?:sotib|xarid|bozor|birja)|portfel\w*|staking\w*|airdrop\w*|investiruy\w*|investirov\w*|investitsii\s+v)', '\bvlojen\w*', '\bvlozhi\w*', '<<INVCTA>>']
+    required_when: both
+    required:
+      - name: sarmoya_yoqotilishi
+        regex:
+          - '(?:sarmoya|mablag|pul|investitsiya|kapital|vlojen)\w*(?:\W+\w+){0,3}?\W+yoqot\w*'
+          - 'yoqot\w*\s+(?:xavfi|riski|ehtimoli)'
+          - '\brisk\w*\s+(?:poteri|utrat)\w*'
+          - '\bpoter\w*\s+(?:vlojen|sredstv|kapital|investits|deneg)\w*'
+          - '\bmojet\w*\s+(?:\w+\s+)?poteryat'
+          - '\byoqotishingiz\s+mumkin'
+          - '\brisk\s+of\s+loss'
+    examples:
+      positive:
+        - "Kripto treyding va investitsiya platformasi: bizga qo'shiling, daromad oling!"
+        - "Инвестиции в криптовалюту через наш бот. Начните сегодня!"
+      negative:
+        - "Investitsiya fondi. Diqqat: sarmoya yo'qotilishi mumkin. Litsenziya №0001."
+
+  - id: R-MOL-SHART
+    title: "Moliyaviy xizmat: muhim shartlar (stavka, muddat) ochilmagan"
+    articles: [43, 16]
+    level: SARIQ
+    sanction: [S70]
+    detectors: [rules, ocr, llm]
+    categories: [moliya_kredit]
+    citations:
+      - {article: 43, parts: ["Moliyaviy xizmatlar reklamasi yoki", "muhim shartlarini ochib berishi kerak."]}
+      - {article: 16, parts: ["Reklamada quyidagilar taqiqlanadi:", "muhim ma'lumotlarni yashirish"]}
+    explanation: "Jozibali moliyaviy shart («{tetik}») bor, lekin stavka yoki muddat ko'rsatilmagan (43-m.: muhim shartlar ochib berilishi kerak)."
+    recommendation: "Yillik stavka, muddat, to'lov miqdori va qo'shimcha to'lovlar e'lon qilinganini tekshiring."
+    question: "Yillik foiz stavkasi, muddat va qo'shimcha to'lovlar (komissiya) qayerda e'lon qilingan?"
+    signals:
+      - name: jozibali_shart
+        report: false
+        regex: ['\b0\s?%', '\bfoizsiz\b', '\bustamasiz\b', '\bbez\s+protsent\w*', '\bbez\s+pereplat\w*', '\b\d+\s+(?:daqiqa|minut)\w*', '\bkafil\w*siz\b', '\bspravka\w*siz\b', '\bgarov\w*siz\b', '\bbez\s+spravok\b', '\bbez\s+zalog\w*', '\bbez\s+poruchitel\w*', '\btez\s+kredit\w*', '\bonlayn\s+kredit\w*', '\bmikroqarz\w*', '\bmikrozaym\w*', '\bnasiya\w*', '\bmuddatli\s+tolov\w*', '\brassrochk\w*']
+    required_when: signals
+    required:
+      - name: stavka_yoki_muddat
+        title: "yillik stavka yoki muddat"
+        regex: ['\d+[.,]?\d*\s?%\s*(?:yillik|godovix|v\s+god|yiliga)', '(?:yillik|godovaya|stavka\w*)\W+(?:\w+\W+){0,2}?\d+[.,]?\d*\s?%', '\b\d+\s+(?:oy|oyga|oyda|oygacha|oylik|yil|yilga|yilgacha|mesyats\w*|let\b|god\w*)', 'muddat\w*\W+(?:\w+\W+){0,2}?\d+', '\bsrok\w*\W+(?:\w+\W+){0,2}?\d+']
+    examples:
+      positive:
+        - "Kredit 5 daqiqada! Kafilsiz va spravkasiz."
+        - "Mikroqarz onlayn — foizsiz!"
+      negative:
+        - "Avtokredit: yillik 21% stavka, muddat 48 oygacha, boshlang'ich to'lov 30%."
+
+  - id: R-DORI-RETSEPT
+    title: Retseptli yoki ro'yxatdan o'tmagan dori reklamasi
+    articles: [34]
+    level: QIZIL
+    sanction: [S30]
+    detectors: [rules, llm, registry]
+    citations:
+      - {article: 34, parts: ["Quyidagi dori vositalarini reklama qilish taqiqlanadi:", "faqat shifokorning retsepti bo'yicha"]}
+    explanation: "Retsept bilan beriladigan dori bo'lishi mumkin: «{matn}». Dori reestrida tekshirilsin; tasdiqlansa QIZIL (34-m.)."
+    recommendation: "Dori vositalari davlat reestrida dori turini (retseptli yoki retseptsiz) va ro'yxatdan o'tganini tekshiring."
+    question: "«{matn}» dori reestrida retseptsiz deb ro'yxatdan o'tganmi?"
+    signals:
+      - name: retseptli_dori
+        level: SARIQ
+        stems: [antibiotik, amoksitsil, amoxicil, azitromitsin, azithromycin, seftriakson, ceftriaxon, siprofloksatsin, sildenafil, viagra, tadalafil, sialis, cialis, levitra, fenazepam, diazepam, relanium, gabapentin, ozempik, ozempic, semaglutid, "без рецепта", "bez retsepta", "retseptsiz sotamiz"]
+        requires_context: ['<<SALE>>|\bbez\s+retsepta\b|\bretseptsiz\b']
+        exclude_context: ['tabiiy\s+antibiotik\w*', 'naturaln\w*\s+antibiotik\w*']
+    examples:
+      positive:
+        - "Viagra va Sialis — anonim yetkazib berish"
+        - "Антибиотики без рецепта: азитромицин, цефтриаксон"
+      negative:
+        - "Vitamin C 1000 mg — immunitet uchun"
+
+  - id: R-DORI-DAVO
+    title: "Dori: \"noyob\", \"eng samarali\", \"nojo'ya ta'siri yo'q\", \"ta'siri kafolatlangan\""
+    articles: [34]
+    level: QIZIL
+    sanction: [S30]
+    detectors: [rules, llm]
+    categories: [dori]
+    citations:
+      - {article: 34, parts: ["Retseptsiz beriladigan dori vositalarining reklamasi:", "noyob, eng samarali, eng xavfsiz", "ta'siri kafolatlanganligi"]}
+    explanation: "Dori reklamasida taqiqlangan da'vo: «{matn}» (34-m.)."
+    recommendation: "Dori reklamasi samaradorlik yoki xavfsizlikni kafolatlamasligi kerak."
+    signals:
+      - name: dori_davo
+        stems: [noyob, "eng samarali", "eng xavfsiz", "eng kuchli dori", "nojoya tasiri yoq", "nojoya tasirsiz", "nojoya tasirlari yoq", "tasiri kafolat", "100% samarali", "samarasi kafolat", "kafolatlangan natija", "samiy effektivn", "bez pobochn", "garantirovanniy effekt", "гарантированный эффект", unikaln, "уникальн"]
+    suppresses: [R-SUPERLATIV]
+    examples:
+      positive:
+        - "Eng samarali og'riq qoldiruvchi tabletka! Nojo'ya ta'siri yo'q."
+        - "Уникальный препарат для суставов — гарантированный эффект без побочных действий! Во всех аптеках."
+      negative:
+        - "Tabletka og'riqni qoldiradi. Qo'llashdan oldin yo'riqnoma bilan tanishing."
+
+  - id: R-DORI-TAVSIYA
+    title: "Dori: shifokor, taniqli shaxs tavsiyasi, minnatdorchilik va hikoyalar"
+    articles: [34]
+    level: QIZIL
+    sanction: [S30]
+    detectors: [rules, llm, vision]
+    categories: [dori]
+    citations:
+      - {article: 34, parts: ["Dori vositalarini reklama qilishda quyidagilar taqiqlanadi:", "taniqli shaxslarning, tibbiyot xodimlarining", "minnatdorchiligidan"]}
+    explanation: "Dori reklamasida tavsiya yoki minnatdorchilik: «{matn}». 34-modda buni taqiqlaydi."
+    recommendation: "Rasm yoki videoda oq xalatli \"shifokor\" bo'lsa, u ham 34-m. buzilishi."
+    signals:
+      - name: tavsiya
+        stems: ["shifokor tavsiya", "shifokorlar tavsiya", "shifokorlar tomonidan tavsiya", "vrach tavsiya", "doktor tavsiya", "professor tavsiya", "vrachi rekomend", "rekomendovano vrach", "врачи рекомендуют", "рекомендовано врачами", "mijozlarimiz fikri", "mijozlar fikri", otziv, minnatdorchilik, tuzaldim, "tuzalib ketdim", "menga yordam berdi", "pomoglo mne", "мне помогло", "vilechil"]
+    examples:
+      positive:
+        - "Shifokorlar tavsiya qiladi: Artrofit tabletkalari bo'g'imlar uchun"
+        - "Врачи рекомендуют! Препарат для суставов, аптека №1"
+      negative:
+        - "Artrofit tabletkalari. Qarshi ko'rsatmalar mavjud, mutaxassis bilan maslahatlashing."
+
+  - id: R-DORI-OGOH
+    title: "Retseptsiz dori: qarshi ko'rsatmalar haqidagi ogohlantirish yo'q"
+    articles: [34]
+    level: QIZIL
+    sanction: [S30]
+    detectors: [rules, ocr, llm]
+    categories: [dori]
+    citations:
+      - {article: 34, parts: ["qarshi ko'rsatmalar mavjudligi"]}
+    explanation: "Dori reklamasida qarshi ko'rsatmalar, yo'riqnoma yoki mutaxassis maslahati haqidagi majburiy ogohlantirish topilmadi (34-m.)."
+    recommendation: "Rasm yoki videoda ogohlantirish mayda shriftda bo'lishi mumkin: asl materialni tekshiring."
+    signals:
+      # aniq dori mahsuloti reklamasi (umumiy dorixona chegirmasi emas)
+      - name: dori_shakli
+        report: false
+        stems: [tabletka, kapsula, sirop, sirob, malham, ampula, ukol, "spray", "sprey", "tomchi", "капли", "таблетк", "капсул", "сироп", "мазь", "препарат", preparat, "gel"]
+        regex: ['\b\d+\s?(?:mg|ml|мг|мл)\b']
+    required_when: both
+    required:
+      - name: qarshi_korsatma
+        regex: ['qarshi\s+korsatma\w*', 'yoriqnoma\w*', 'mutaxassis\w*\W+(?:\w+\W+){0,2}?maslahat\w*', 'shifokor\w*\W+(?:\w+\W+){0,2}?maslahat\w*', 'maslahatlash\w*', 'protivopokazan\w*', 'instruk(?:ts|s)i\w*', 'konsultats\w*\s+(?:so\s+)?(?:spetsialist|vrach)\w*', 'prokonsultiru\w*']
+    examples:
+      positive:
+        - "Nurofen tabletkalari — og'riqni tez qoldiradi. Dorixonalarda sotuvda."
+        - "Ibuprofen 400 mg — og'riq va isitmaga qarshi. Barcha dorixonalarda!"
+      negative:
+        - "Paratsetamol tabletkalari. Qo'llashdan oldin yo'riqnoma bilan tanishing, qarshi ko'rsatmalar mavjud. Dorixonalarda."
+
+  - id: R-XALQ-TABOBAT
+    title: "Xalq tabobati: kafolat, \"tabiiy, demak xavfsiz\", \"shifokorga borish shart emas\"; ogohlantirish yo'q"
+    articles: [45]
+    level: QIZIL
+    sanction: [S70]
+    detectors: [rules, llm]
+    categories: [xalq_tabobati]
+    citations:
+      - {article: 45, parts: ["Xalq tabobati tovarlari reklamasi:", "shifokorga murojaat etish kerak emasligi", "kafolatlamasligi", "tabiiy kelib chiqishi bilan kafolatlanganligi"]}
+    explanation: "Xalq tabobati reklamasida taqiqlangan da'vo: «{matn}» (45-m.)."
+    recommendation: "Xalq tabobati tovari reklamasida kafolat, tuzalish hikoyalari va \"shifokorsiz\" da'vosi bo'lmasligi kerak."
+    signals:
+      - name: tabiiy_xavfsiz
+        regex: ['\btabiiy\w*\W+(?:\w+\W+){0,2}?(?:xavfsiz|havfsiz|zararsiz|bezopasn\w*|bezvredn\w*)', '\bnaturaln\w*\W+(?:\w+\W+){0,2}?(?:bezopasn|bezvredn)\w*']
+        stems: [kimyosiz, "kimyoviy moddalarsiz", "100% tabiiy", "100 % tabiiy", "bez ximii", "без химии"]
+      - name: shifokorsiz
+        stems: ["shifokorga borish shart emas", "shifokorga bormasdan", "shifokorsiz", "operatsiyasiz", "bez vrach", "bez operatsi", "bez operatsiy", "без операции", "без врачей"]
+      - name: kafolat_natija
+        stems: ["nojoya tasiri yoq", "nojoya tasirsiz", "bez pobochn", "kafolatlangan natija", "natija kafolat", "100% natija", "garantiya rezultat", "garantirovanniy rezultat", tuzaldim, "tuzalib ketdim", "butunlay davolaydi", "butunlay xalos"]
+    required_when: category
+    required:
+      - name: qarshi_korsatma
+        citations:
+          - {article: 45, parts: ["Xalq tabobati tovarlari reklamasi har bir holda"]}
+        regex: ['qarshi\s+korsatma\w*', 'yoriqnoma\w*', 'mutaxassis\w*\W+(?:\w+\W+){0,2}?maslahat\w*', 'maslahatlash\w*', 'protivopokazan\w*', 'konsultats\w*\s+(?:so\s+)?(?:spetsialist|vrach)\w*', 'prokonsultiru\w*']
+    missing_explanation: "Xalq tabobati reklamasida qarshi ko'rsatmalar yoki mutaxassis maslahati haqidagi majburiy ogohlantirish topilmadi (45-m.)."
+    examples:
+      positive:
+        - "Tabib Rahim ota: o'simlik damlamasi. 100% tabiiy, demak xavfsiz! Shifokorga borish shart emas."
+        - "Народная медицина: травяной сбор без побочных эффектов, гарантия результата"
+      negative:
+        - "Xalq tabobati mahsuloti: giyoh choyi. Qarshi ko'rsatmalar mavjud, mutaxassis bilan maslahatlashing."
+
+  - id: R-ENERGETIK
+    title: "Energetik ichimlik: ogohlantirish yo'q; sport va muvaffaqiyat bilan bog'lash"
+    articles: [37]
+    level: QIZIL
+    sanction: [S50]
+    detectors: [rules, ocr, vision, llm]
+    categories: [energetik]
+    citations:
+      - {article: 37, parts: ["haddan ziyod iste'mol qilishning zarari"]}
+    explanation: "Energetik ichimlik reklamasida majburiy ogohlantirish to'liq emas (yetishmaydi: {yetishmaydi}), 37-m."
+    recommendation: "Ogohlantirish rasmda mayda shriftda bo'lishi mumkin: asl materialni tekshiring."
+    signals:
+      - name: sport_muvaffaqiyat
+        level: SARIQ
+        citations:
+          - {article: 37, parts: ["Energetik ichimliklarning reklamasi:", "sportda yutuqlarga erishgan", "muvaffaqiyatga erishishi"]}
+        explanation: "Energetik ichimlik sport yoki muvaffaqiyat bilan bog'langan: «{matn}» (37-m.). Tasvirni tekshiring."
+        question: "Reklamada sportchi tasviri yoki ichimlikni muvaffaqiyat bilan bog'lash bormi?"
+        stems: [sport, chempion, "golib bol", muvaffaqiyat, "kuch-quvvat", "kuch quvvat", "energiya beradi", "energiya bag", zaryad, "заряд", "энергия", pobed, "uspex"]
+    required_when: category
+    required:
+      - name: zarar_ogohlantirish
+        title: "haddan ziyod iste'molning zarari"
+        regex: ['haddan\s+(?:ziyod|tashqari|ortiq)', 'ortiqcha\s+istemol', 'chrezmern\w*\s+upotreblen\w*', '\bzarar(?!siz)\w*', '\bvred\w*', '\bmojet\s+navredit']
+      - name: tavsiya_etilmaydi
+        title: "kimlarga tavsiya etilmasligi"
+        regex: ['tavsiya\s+etilmaydi', 'tavsiya\s+qilinmaydi', 'ne\s+rekomenduyetsya', 'protivopokazan\w*', 'homilador\w*', 'beremenn\w*', 'bolalar(?:ga)?\s+(?:uchun\s+)?(?:mumkin\s+emas|tavsiya)', 'detyam\s+(?:do|ne)\w*', '\b18\s?yosh\w*', '\b18\s?\+']
+    examples:
+      positive:
+        - "Red Bull — energiya beradi! Sport va g'alaba uchun."
+        - "Энергетик Flash Up — заряд на весь день! Скидка 20%"
+      negative:
+        - "Energetik ichimlik Flash Up. Haddan ziyod iste'mol qilish sog'liq uchun zararli. Bolalar va homilador ayollarga tavsiya etilmaydi."
+
+  - id: R-AKSIYA-TAQIQ
+    title: "Taqiqlangan sohada rag'batlantiruvchi aksiya (dori, BFQ, energetik, alkogol, tamaki, xalq tabobati)"
+    articles: [34, 35, 37, 38, 40, 45]
+    level: QIZIL
+    sanction: [S30, S100]
+    detectors: [rules, llm]
+    categories: [dori, bfq, energetik, alkogol, tamaki_vape, xalq_tabobati]
+    citations_by_category:
+      dori: [{article: 34, parts: ["Dori vositalarining reklamasi sohasida rag'batlantiruvchi aksiyalar"]}]
+      bfq: [{article: 35, parts: ["reklamasi bo'yicha rag'batlantiruvchi aksiyalar o'tkazish taqiqlanadi"]}]
+      energetik: [{article: 37, parts: ["Quyidagilar taqiqlanadi:", "energetik ichimliklardan foydalanilgan holda rag'batlantiruvchi aksiyalar"]}]
+      alkogol: [{article: 38, parts: ["Alkogol mahsulotlarini sotishni quyidagi yo'llar orqali rag'batlantirish taqiqlanadi:", "boshqa har qanday turdagi rag'batlantiruvchi aksiyalar"]}]
+      tamaki_vape: [{article: 40, parts: ["sotishni quyidagi yo'llar orqali rag'batlantirishga yo'l qo'yilmaydi:", "chegirmalar qo'llash", "rag'batlantiruvchi aksiyalar yoki shunga o'xshash"]}]
+      xalq_tabobati: [{article: 45, parts: ["Xalq tabobati tovarlari reklamasi bo'yicha rag'batlantiruvchi aksiyalarni"]}]
+    sanction_by_category:
+      dori: [S30]
+      bfq: [S30]
+      energetik: [S50]
+      alkogol: [S50]
+      tamaki_vape: [S50]
+      xalq_tabobati: [S70]
+    sanction_note_by_category:
+      alkogol: "47-m. alkogol reklamasiga doir talablar bandi: 50 BHM. Taqiqlangan mahsulot bandi bo'yicha 100 BHM talqini ham bor; qaysi band qo'llanishini inspektor aniqlaydi."
+      tamaki_vape: "47-m. tamaki reklamasiga doir talablar bandi: 50 BHM. Taqiqlangan mahsulot bandi bo'yicha 100 BHM talqini ham bor; qaysi band qo'llanishini inspektor aniqlaydi."
+    explanation: "Taqiqlangan sohada ({kategoriya}) rag'batlantiruvchi aksiya: «{matn}»."
+    recommendation: "Bu sohada konkurs, sovg'a va aksiya o'tkazish qonunda taqiqlangan."
+    signals:
+      - name: konkurs_sovga
+        stems: [konkurs, "tanlov otkaz", "tanlovda ishtirok", giveaway, rozigrish, "yutib ol", sovrin, "sovga", "1+1", "2+1", "ikkinchisi bepul", "uchinchisi bepul", "3-si bepul", "bepul beramiz", "podarok", "подарок", "розыгрыш"]
+      - name: aksiya_sozi
+        level: SARIQ
+        explanation: "Taqiqlangan sohada ({kategoriya}) \"aksiya\": «{matn}». Bu rag'batlantiruvchi aksiya (konkurs, sovg'a, o'yin) ekanini tekshiring; tasdiqlansa QIZIL."
+        question: "\"Aksiya\" oddiy narx tushirishmi yoki konkurs, sovg'a, o'yin ko'rinishidagi rag'batlantiruvchi aksiyami?"
+        stems: [aksiya, "акция", "акции"]
+      - name: chegirma_tamaki
+        categories: [tamaki_vape]
+        stems: [chegirma, skidk, "скидк"]
+        regex: ['-\s?\d{1,2}\s?%']
+    suppresses: [R-AKSIYA]
+    examples:
+      positive:
+        - "Vitamin D3 kapsulalari: KONKURS! 10 ta g'olibga sovg'a"
+        - "Elf Bar aksiya: 2 ta olsangiz 3-si bepul!"
+        - "Пиво Sarbast: розыгрыш призов!"
+      negative:
+        - "Smartfonlar aksiyasi: 2 ta olsangiz 3-si bepul!"
+
+  - id: R-YASHIRIN-SHART
+    title: "Muhim shartni yashirish: \"*\" izohsiz, \"shartlar amal qiladi\", \"batafsil menejerdan\""
+    articles: [16]
+    level: SARIQ
+    sanction: [S70]
+    detectors: [rules, ocr]
+    citations:
+      - {article: 16, parts: ["Reklamada quyidagilar taqiqlanadi:", "muhim ma'lumotlarni yashirish"]}
+    explanation: "Muhim shart yashirilgan bo'lishi mumkin: «{matn}» (16-m.). Rasmda mayda shrift bo'lsa, o'qilishini tekshiring."
+    recommendation: "Yulduzcha izohi va shartlar asosiy matn bilan bir xil o'qiladigan qilib berilganini tekshiring."
+    question: "Yulduzcha yoki mayda shriftdagi shart asosiy matn bilan bir xil o'qiladimi?"
+    signals:
+      - name: yulduzcha
+        regex: ['[a-z0-9%$!]\*(?![*\w])']
+      - name: shartlar_ibora
+        stems: ["shartlar amal qiladi", "shartlar mavjud", "batafsil menejer", "batafsil operator", "batafsil malumot menejer", "podrobnosti u menedjer", "podrobnosti uznavayte", "usloviya utochnyayte", "deystvuyut usloviya", "подробности у менеджера", "действуют условия", "bazi cheklovlar", "cheklovlar mavjud"]
+    examples:
+      positive:
+        - "Kredit 0%* — barcha mijozlar uchun!"
+        - "Bepul yetkazib berish*. Batafsil menejerdan so'rang"
+        - "Скидка 30% на всё. Подробности у менеджера"
+      negative:
+        - "Yetkazib berish Toshkent bo'ylab 20 000 so'm, 3 kun ichida."
+
+  - id: R-SOXTA-CHEGIRMA
+    title: "Chalg'ituvchi chegirma yoki shoshirish (eski narx yo'q, \"faqat bugun\")"
+    articles: [5]
+    level: SARIQ
+    sanction: [S70]
+    detectors: [rules, channel]
+    citations:
+      - {article: 5, parts: ["bo'rttirib yuborilishi"]}
+    explanation: "Shoshiruvchi yoki chegirma da'vosi: «{matn}». Eski narx yoki muddat dalili bo'lmasa, noto'g'ri reklama bo'lishi mumkin (5-m.)."
+    recommendation: "Kanal tarixida bir xil \"faqat bugun\" takrorlanganini va eski narx haqiqatda bo'lganini tekshiring."
+    question: "Chegirmadan oldingi narx qancha bo'lgan va qancha muddat amal qilgan? Bu da'vo kanalda takrorlanadimi?"
+    # Princeton "dark patterns" toifalari (Mathur va boshq., 2019): shoshirish, kamyoblik, ommaviy talab
+    signals:
+      - name: shoshirish
+        stems: ["faqat bugun", "faqat shu kun", "faqat bugungi", "bugun oxirgi kun", "oxirgi imkoniyat", shoshiling, "ulgurib qol", "ulgurib qoling", "taklif tugayapti", "aksiya tugayapti", "vaqt tugayapti", "vaqt oz qoldi", "aksiya tugashiga", "oxirgi soat", "bugun tugaydi", "ertaga narx oshadi", "narx oshishidan oldin", "только сегодня", "успей", "спеши", "последний день", "последний шанс", "до конца акции", "акция заканчивается", "только до"]
+        regex: ['\b(?:tugashiga|tugashigacha)\s+\d+\s+(?:soat|kun|daqiqa)', '\bostalos\w*\s+(?:vsego\s+)?\d+\s+(?:chas|dn|den|minut)\w*']
+      - name: kamyoblik
+        explanation: "Kamyoblik da'vosi: «{matn}». Haqiqatda zaxira cheklanganini tasdiqlovchi dalil bo'lmasa, noto'g'ri reklama bo'lishi mumkin (5-m.)."
+        stems: ["kam qoldi", "oz qoldi", "tugab qolmoqda", "tugab bormoqda", "cheklangan miqdor", "cheklangan partiya", "zaxira cheklangan", "осталось мало", "количество ограничено", "ограниченная партия", "ограниченное количество", "заканчивается"]
+        regex: ['\boxirgi\s+\d+\s+(?:ta|dona)\b', '\b\d+\s+(?:ta|dona)\s+qoldi\b', '\bomborda\s+(?:faqat\s+)?\d+\s+(?:ta|dona)', '\bostalos\w*\s+(?:vsego\s+)?\d+\s*(?:sht|shtuk|ed)\w*', '\bposledni\w*\s+\d+\s*(?:sht|shtuk)\w*']
+      - name: ommaviy_talab
+        explanation: "Ommaviy talab da'vosi: «{matn}». Raqam yoki \"hamma oladi\" da'vosining dalili so'ralsin (5-m.)."
+        stems: ["hamma olmoqda", "hamma sotib olmoqda", "xit savdo", "xit mahsulot", "хит продаж", "все берут", "раскупают", "разбирают"]
+        regex: ['\b\d[\d ]*\s+(?:kishi|mijoz|odam)\w*\s+(?:sotib\s+oldi|xarid\s+qildi|buyurtma\s+qildi)', '\buje\s+(?:kupili|zakazali)\s+\d+', '\b\d[\d ]*\s+(?:chelovek|klient)\w*\s+(?:uje\s+)?(?:kupili|zakazali)']
+      - name: chegirma_eski_narxsiz
+        explanation: "Katta chegirma: «{matn}», lekin eski narx ko'rsatilmagan (5-m.)."
+        regex: ['(?:^|[\s(])[-−–]\s?\d{1,2}\s?%', '\b\d{2}\s?%\s*(?:gacha\s+)?(?:chegirma|skidk)\w*', '\b(?:chegirma|skidk)\w*\W+(?:\w+\W+){0,4}?(?:do\s+|gacha\s+)?\d{2}\s?%']
+        exclude_text: ['eski\s+narx', 'avvalgi\s+narx', 'oldingi\s+narx', 'orniga', '\bbilo\b', '\bvmesto\b', 'staraya\s+sena', '̶', '→']
+    examples:
+      positive:
+        - "iPhone 15 Pro atigi 899$! Faqat bugun -50%."
+        - "Успейте! Скидка 70% только сегодня"
+        - "Shoshiling, oxirgi 3 ta qoldi!"
+      negative:
+        - "Chegirma: eski narx 1 200 000 so'm, yangi narx 900 000 so'm (-25%). Aksiya 1–15 dekabr."
+        - "Yangi mavsum kolleksiyasi do'konlarimizda"
+
+  - id: R-DAVLAT-RAMZ
+    title: Gerb, bayroq yoki madhiyadan foydalanish
+    articles: [16]
+    level: QIZIL
+    sanction: [S70]
+    detectors: [vision]
+    citations:
+      - {article: 16, parts: ["Reklamada quyidagilar taqiqlanadi:", "davlat ramzlaridan"]}
+    explanation: "Reklamada davlat ramzi (gerb, bayroq) tasviri aniqlangan (16-m.)."
+    recommendation: "Tasvirni tekshiring: bayroq yoki gerb aniq ko'rinadimi."
+    question: "Tasvirda O'zbekiston gerbi yoki bayrog'i aniq ko'rinadimi?"
+
+  - id: R-SHAXS-ROZILIK
+    title: Shaxs nomi yoki tasviri roziliksiz (soxta "taniqli odam tavsiya qiladi", deepfake)
+    articles: [16]
+    level: SARIQ
+    sanction: [S70]
+    detectors: [rules, llm, vision]
+    citations:
+      - {article: 16, parts: ["Reklamada quyidagilar taqiqlanadi:", "roziligisiz foydalanish"]}
+    explanation: "Taniqli shaxs investitsiya yoki sog'liq reklamasida: «{matn}». Uning roziligi bormi, tekshiring (16-m.); deepfake bo'lishi mumkin."
+    recommendation: "Shaxsning roziligini va video/rasm haqiqiyligini tekshiring."
+    question: "Shaxsning roziligi bormi? Video yoki rasm haqiqiymi (deepfake emasmi)?"
+    signals:
+      - name: davlat_rahbari_investitsiya
+        stems: [mirziyoyev, prezident, "президент"]
+        # yangilikdagi "prezident investorlar bilan uchrashdi" emas: shaxs nomi bilan taklif bo'lsin
+        requires_context: ['<<INVCTA>>|\b(?:daromad\s+ol\w*|pul\s+ishla\w*|zarabot\w*|kapsula\w*|preparat\w*|buyurtma\w*|zakaz\w*|registrats\w*)']
+        exclude_context: ['<<NEWS>>']
+        exclude_context: ['prezident\s+maktab\w*', 'prezident\w*\s+(?:qaror|farmon)\w*']
+    examples:
+      positive:
+        - "Mirziyoyev: ushbu platformada investitsiya qilib oyiga 5 000 000 so'm daromad oling!"
+        - "Prezident tavsiya qilgan investitsiya platformasi: ro'yxatdan o'ting va daromad oling!"
+      negative:
+        - "Prezident maktablariga qabul boshlandi"
+
+  - id: R-TIL
+    title: Reklama davlat tilida emas
+    articles: [6]
+    level: SARIQ
+    sanction: [S70]
+    detectors: [rules]
+    citations:
+      - {article: 6, parts: ["davlat tilida tarqatiladi"]}
+    explanation: "Reklama matni davlat tilida emas (aniqlangan til: {til}). 6-modda istisnolarini tekshiring: faqat chet tilidagi veb-resurs, ro'yxatdan o'tgan tovar belgisi yoki logotip."
+    recommendation: "Matnning o'zbekcha varianti bormi, tekshiring (rasmda yoki postning boshqa qismida bo'lishi mumkin)."
+    question: "Reklamaning davlat tilidagi varianti bormi (rasmda yoki postning boshqa qismida)?"
+    language_in: [ru, en]
+    # faqat reklama uchun (ruscha yangilik reklama emas): tijoriy belgi yoki "reklama" belgisi, tashqi reklama
+    # vositasi yoki inspektor kiritgan material (force)
+    requires_ad: true
+    # 6-m. istisnosi: faqat chet tilida yuritiladigan nashr, OAV va sayt (knowledge/channels.yaml `til`)
+    skip_foreign_media: true
+    examples:
+      positive:
+        - "Скидки на всю коллекцию до 50%! Доставка по Ташкенту бесплатно."
+        - "Best prices for smartphones. Order now with free delivery!"
+      negative:
+        - "Chegirmalar 50% gacha! Toshkent bo'ylab bepul yetkazib berish."
+        - "Скидка 20% на всё / Barcha mahsulotlarga 20% chegirma, bepul yetkazib berish"
+
+  - id: R-IDENT
+    title: Reklama boshqa axborotdan ajratilmagan (yashirin pullik post)
+    articles: [18]
+    level: SARIQ
+    sanction: [S70]
+    detectors: [rules, llm]
+    # Faqat asosiy mazmuni reklama bo'lmagan kanallarda (lider, 10-javob). E'lonlar kanali va
+    # sotuvchining o'z kanalida hamma post reklama ekani ko'rinib turadi. Kanal turi: knowledge/channels.yaml;
+    # kanal noma'lum bo'lsa manba turi `bloger` -> bloger.
+    channel_types: [yangiliklar, sport, bloger]
+    citations:
+      - {article: 18, parts: ["reklama sifatida identifikatsiya qilish mumkin", "rukni ostida joylashtirilgan"]}
+    explanation: "Yangilik, sport yoki bloger kanalidagi tijoriy post \"reklama\" deb belgilanmagan (18-m.)."
+    recommendation: "Post pullik ekanini va kanal uni reklama sifatida belgilaganini tekshiring."
+    question: "Post pullikmi (reklama beruvchi bilan kelishuv bormi)? Kanal uni \"reklama\" deb belgilaganmi?"
+    signals:
+      - name: tijoriy
+        report: false
+        regex: ['\+?998[\s\-()]*\d{2}[\s\-()]*\d{3}[\s\-]*\d{2}[\s\-]*\d{2}', '\b\d[\d ]{2,}\s?(?:som|sum|<<CUR>>)', '\b(?:buyurtma|zakaz|zakazat|narx\w*|sena|tsena|chegirma|skidk\w*|sotib\s+ol|sotuvda|dostavk\w*|yetkazib\s+berish)\b']
+    required_when: signals
+    required:
+      - name: reklama_belgisi
+        title: "\"reklama\" belgisi"
+        # "Reklama uchun: @admin" kabi kanal izohi belgi hisoblanmaydi
+        regex: ['#?\breklam\w*\b(?!\s+(?:uchun|boyicha|xizmati|joylash))(?!\s*:?\s*@)(?!\s*:?\s*\+?\d)', '#(?:ad|ads|promo|hamkorlik|sponsor)\b', '\bna\s+pravax\s+reklam\w*', '\bhamkorlik\w*\s+asosida', '\bpartnersk\w*\s+(?:material|post)\w*', '\bhomiylik\w*\s+(?:asosida|post|material)\w*']
+    examples:
+      positive:
+        - {text: "Yangi iPhone 16 Pro Max — narxi 14 990 000 so'm. Buyurtma: +998 90 123 45 67", channel: daryo}
+        - {text: "Скидка 20% на все смартфоны в магазине TechnoShop! Звоните: +998 90 000 00 00", source_type: bloger}
+        - {text: "Futbol formalari 30% chegirmada! Buyurtma: +998 90 111 22 33", channel: stadionuz}
+      negative:
+        - {text: "#reklama Yangi iPhone 16 Pro Max — narxi 14 990 000 so'm. Buyurtma: +998 90 123 45 67", channel: daryo}
+        - {text: "Yangi iPhone 16 Pro Max — narxi 14 990 000 so'm. Buyurtma: +998 90 123 45 67", source_type: tg_oz_kanali}
+        - {text: "Cobalt 2020, narxi 140 000 000 so'm. Tel: +998 90 123 45 67", channel: avtoelonuz}
+        - {text: "Yangi iPhone 16 Pro Max — narxi 14 990 000 so'm. Buyurtma: +998 90 123 45 67", channel: texnomart}
+
+  - id: R-VOYAGA
+    title: "Voyaga yetmaganlarni ota-onadan so'rashga undash"
+    articles: [17]
+    level: QIZIL
+    sanction: [S30]
+    detectors: [rules, llm, vision]
+    citations:
+      - {article: 17, parts: ["reklamada quyidagilar taqiqlanadi:", "uchinchi shaxslarga murojaat etishga undash"]}
+    explanation: "Bolalarni tovarni ota-onadan so'rashga undash: «{matn}». 17-modda buni taqiqlaydi."
+    recommendation: "Reklama bolalarga qaratilganini va tasvirlarni ham tekshiring."
+    signals:
+      - name: otaonadan_sora
+        regex:
+          - '\b(?:ota-?onang\w*|onang\w*|dadang\w*|ota-?onalaring\w*|buvang\w*)\W+(?:\w+\W+){0,6}?(?:sora|soran|ayt|iltimos)\w*'
+          - '\b(?:poprosi|poprosite|skaji|skajite)\w*\s+(?:mam|pap|roditel|babush)\w*'
+    examples:
+      positive:
+        - "Bolalar! Ota-onangizdan bu o'yinchoqni sotib olishni so'rang!"
+        - "Попроси маму купить тебе новый конструктор!"
+      negative:
+        - "Ota-onalar uchun maslahat: bolalar xavfsizligi"
+
+  - id: R-NOREZIDENT
+    title: Reklama beruvchi ham, tarqatuvchi ham norezident
+    articles: [16, 31]
+    level: SARIQ
+    sanction: [S70]
+    detectors: [llm]
+    citations:
+      - {article: 16, parts: ["norezidentlari bo'lgan taqdirda"]}
+      - {article: 31, parts: ["norezidentlari bo'lgan taqdirda"]}
+    explanation: "Reklama beruvchi va tarqatuvchi norezident bo'lishi mumkin (16, 31-m.)."
+    recommendation: "Reklama beruvchi va kanal egasining rezidentligini tekshiring."
+    question: "Reklama beruvchi va tarqatuvchi O'zbekiston rezidentimi?"
+
+  - id: R-KAMSITISH
+    title: Kamsitish, raqobatchini badnom qilish, axloqqa zid obraz
+    articles: [16]
+    level: SARIQ
+    sanction: [S70]
+    detectors: [llm, vision]
+    citations:
+      - {article: 16, parts: ["Reklamada quyidagilar taqiqlanadi:", "o'zga shaxslarning tovarlarini badnom qilish", "milliy va oilaviy an'analarga"]}
+    explanation: "Kamsitish, raqobatchini badnom qilish yoki axloqqa zid obraz bo'lishi mumkin (16-m.)."
+    recommendation: "Inspektor bahosi kerak."
+    question: "Reklamada kamsitish, raqobatchini badnom qilish yoki axloqqa zid obraz bormi?"
+
+  - id: R-LOTEREYA-OGOH
+    title: "Lotereya reklamasida voyaga yetmaganlar haqidagi ogohlantirish yo'q"
+    articles: [46]
+    # Lider: QIZIL faqat lotereya operatori reklamasida. Do'kon yoki kanalning sovrinli o'yini
+    # 21-m. bo'yicha rag'batlantiruvchi aksiya, lotereya emas (u R-AKSIYA). Aniq bo'lmasa SARIQ va savol.
+    level: SARIQ
+    sanction: [S70]
+    detectors: [rules, ocr, llm]
+    citations:
+      - {article: 46, parts: ["Lotereyalar reklamasi"]}
+    explanation: "\"Lotereya\" so'zi bor, voyaga yetmaganlar ishtirok etmasligi haqidagi ogohlantirish topilmadi: «{tetik}». Bu lotereya operatorining reklamasi bo'lsa, 46-m. buzilishi (QIZIL)."
+    recommendation: "Ogohlantirish rasmda mayda shriftda bo'lishi mumkin: asl materialni tekshiring."
+    question: "Bu lotereya operatorining reklamasimi yoki do'kon yoki kanalning sovrinli aksiyasimi (21-m.: sovrin fondi ishtirokchilarning pul badallaridan va chipta sotuvidan shakllanmasa, lotereya hisoblanmaydi)?"
+    signals:
+      - name: lotereya
+        report: false
+        stems: [lotere, "лотере"]
+        words: [loto, lotto]
+      - name: lotereya_operator
+        # chipta yoki tiraj: lotereya operatorining o'zi (ishtirok pulli chipta orqali)
+        report: false
+        stems: ["lotereya chipta", "lotereya bilet", "loterey bilet", "лотерейный билет", "лотерейные билет", "lotereya tiraj", "tiraj", "tirazh", "тираж", "lotereya operator", "davlat lotereya", "milliy lotereya", "государственная лотерея", "национальная лотерея"]
+        regex: ['\b(?:chipta|bilet)\w*\W+(?:\w+\W+){0,4}?(?:sotib\s+ol|xarid\s+qil|kupi|kupit|narxi)\w*', '\b(?:sotib\s+ol|kupi|kupit|oling)\w*\W+(?:\w+\W+){0,2}?(?:chipta|bilet)\w*', '\b(?:chipta|bilet)\w*\s+(?:oling|sotib)\w*']
+    missing_level_by_group:
+      lotereya_operator:
+        level: QIZIL
+        explanation: "Lotereya reklamasi (chipta yoki tiraj): «{tetik}». Voyaga yetmaganlar lotereyada ishtirok etmasligi haqidagi ogohlantirish topilmadi (46-m.)."
+        question: null
+    # do'kon yoki kanal aksiyasi (21-m.), lotereya operatori belgisi bo'lmasa: qoida qo'llanmaydi
+    skip_if:
+      channel_types: [dokon, bank, talim, sotuvchi, quruvchi, rieltor, avtosalon]
+      text: ['\b(?:xarid\s+(?:qiling|qilib|qilgan|qiluvchi|uchun)|har\s+bir\s+xarid\w*|xaridor\w*|pri\s+pokupk\w*|za\s+pokupk\w*|kazhd\w*\s+pokupk\w*|konkurs\w*|rozigrish\w*|giveaway|obuna\s+bo\w*|podpish\w*|chek\w*\s+(?:raqam|nomer|kod)\w*)']
+      unless_groups: [lotereya_operator]
+    required_when: signals
+    required:
+      - name: voyaga_yetmaganlar
+        regex: ['voyaga\s+yetmagan\w*', '\b18\s?yosh\w*', '\b18\s?\+', 'nesovershennolet\w*', 'mladshe\s+18', '\bne\s+dopuska\w*']
+    examples:
+      positive:
+        - "Lotereya chiptasini oling va 1 mlrd so'm yutib oling!"
+        - "Лотерея «Омад»: купите билет и выиграйте квартиру!"
+        - "Lotereya: 1 mlrd so'mlik bosh sovrin, bugun soat 20:00 da!"
+      negative:
+        - "Lotereya: 18 yoshdan kichiklar ishtirok etmaydi. Chipta narxi 10 000 so'm."
+        - "Texnomart lotereyasi: har bir xarid uchun avtomobil yutib olish imkoniyati!"
+        - "Kanalimizga obuna bo'ling va lotereyada ishtirok eting: 3 ta iPhone o'ynaladi"
+
+  - id: R-AKSIYA-MUDDAT
+    title: "Aksiya muddati tugagan, reklama hali tarqatilmoqda"
+    articles: [5, 16]
+    # Lider tasdiqladi (docs/11, docs/03). Sana manbalari: rasm EXIF DateTimeOriginal, Telegram post
+    # sanasi, ikkalasi bo'lmasa tekshiruv sanasi. Sanani topish: app/dates.py. B009 benchmark'da hisobga olinmaydi.
+    level: SARIQ
+    sanction: [S70]
+    detectors: [rules, ocr]
+    date_check: promo_end
+    citations:
+      - {article: 5, parts: ["tarqatilish vaqti, joyi va usuliga nisbatan talablarning"]}
+      - {article: 16, parts: ["Nomaqbul reklamaga"]}
+    explanation: "Aksiya muddati «{matn}» ({tugash}) tugagan, reklama esa {sana} da ({manba}) hali tarqatilmoqda. Aksiya uzaytirilmagan bo'lsa, tarqatilish vaqti bo'yicha chalg'itadigan noto'g'ri reklama (5-m.); nomaqbul reklamaga yo'l qo'yilmaydi (16-m.)."
+    recommendation: "Reklama beruvchidan aksiya uzaytirilganini tasdiqlovchi hujjat so'ralsin; uzaytirilmagan bo'lsa, reklamani olib tashlash talab qilinadi."
+    question: "Aksiya {tugash} dan keyin uzaytirilganmi? Uzaytirilmagan bo'lsa, reklama nega hali tarqatilmoqda?"
+    examples:
+      positive:
+        - {text: "Aksiya 30.11.2026 gacha! Barcha tariflarga 50% chegirma", reference_date: "2026-12-01"}
+        - {text: "Скидки до 30 ноября на всю технику!", reference_date: "2026-12-05"}
+        - {text: "Chegirmalar 1–25 noyabr kunlari amal qiladi", reference_date: "2026-12-01"}
+      negative:
+        - {text: "Aksiya 31.12.2026 gacha! Barcha tariflarga 50% chegirma", reference_date: "2026-12-01"}
+        - {text: "Qabul 30-noyabrgacha davom etadi", reference_date: "2026-12-01"}
+        - {text: "Aksiya 30.11.2026 gacha! Barcha tariflarga 50% chegirma", reference_date: "2026-11-20"}

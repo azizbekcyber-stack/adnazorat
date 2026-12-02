@@ -1,0 +1,351 @@
+{
+ "qoidalar": [
+  {
+   "id": "R-VALYUTA",
+   "nomi": "Narx chet el valyutasida",
+   "moddalar": [
+    16
+   ],
+   "daraja": "QIZIL"
+  },
+  {
+   "id": "R-QIMOR",
+   "nomi": "Qimor, bukmeker va onlayn kazino reklamasi",
+   "moddalar": [
+    46
+   ],
+   "daraja": "QIZIL"
+  },
+  {
+   "id": "R-TAMAKI",
+   "nomi": "Tamaki, vape va nikotin moslamalari reklamasi",
+   "moddalar": [
+    40
+   ],
+   "daraja": "QIZIL"
+  },
+  {
+   "id": "R-ALKOGOL",
+   "nomi": "Alkogol mahsulotlari reklamasi",
+   "moddalar": [
+    38,
+    39
+   ],
+   "daraja": "QIZIL"
+  },
+  {
+   "id": "R-INV-KAFOLAT",
+   "nomi": "Investitsiya daromadini kafolatlash yoki kutilgan foydani aytish",
+   "moddalar": [
+    42
+   ],
+   "daraja": "QIZIL"
+  },
+  {
+   "id": "R-BFQ-DAVO",
+   "nomi": "BFQ dori yoki davolovchi vosita sifatida ko'rsatilgan",
+   "moddalar": [
+    35
+   ],
+   "daraja": "QIZIL"
+  },
+  {
+   "id": "R-BFQ-OGOH",
+   "nomi": "BFQ reklamasida \"dori vositasi emas\" ogohlantirishi yo'q",
+   "moddalar": [
+    35
+   ],
+   "daraja": "QIZIL"
+  },
+  {
+   "id": "R-DAVLAT-MAQULLAGAN",
+   "nomi": "Tovar davlat organi yoki mansabdor tomonidan ma'qullangan deb ko'rsatilgan",
+   "moddalar": [
+    16
+   ],
+   "daraja": "QIZIL"
+  },
+  {
+   "id": "R-SUPERLATIV",
+   "nomi": "Asossiz ustunlik yoki qiyos (dalil so'ralsin)",
+   "moddalar": [
+    5,
+    16
+   ],
+   "daraja": "SARIQ"
+  },
+  {
+   "id": "R-AKSIYA",
+   "nomi": "Rag'batlantiruvchi aksiya (konkurs, giveaway): shartlar, tashkilotchi va aloqa e'lon qilinmagan",
+   "moddalar": [
+    21
+   ],
+   "daraja": "SARIQ"
+  },
+  {
+   "id": "R-NARKO",
+   "nomi": "Giyohvandlik vositalari, psixotrop va kuchli ta'sir qiluvchi moddalar",
+   "moddalar": [
+    16,
+    34
+   ],
+   "daraja": "QIZIL"
+  },
+  {
+   "id": "R-LITSENZIYA",
+   "nomi": "Litsenziya talab qilinadigan moliyaviy faoliyat: litsenziya ma'lumoti yo'q",
+   "moddalar": [
+    16,
+    42
+   ],
+   "daraja": "SARIQ"
+  },
+  {
+   "id": "R-INV-OGOH",
+   "nomi": "Investitsiya reklamasida \"sarmoya yo'qotilishi mumkin\" ogohlantirishi yo'q",
+   "moddalar": [
+    42
+   ],
+   "daraja": "QIZIL"
+  },
+  {
+   "id": "R-MOL-SHART",
+   "nomi": "Moliyaviy xizmat: muhim shartlar (stavka, muddat) ochilmagan",
+   "moddalar": [
+    43,
+    16
+   ],
+   "daraja": "SARIQ"
+  },
+  {
+   "id": "R-DORI-RETSEPT",
+   "nomi": "Retseptli yoki ro'yxatdan o'tmagan dori reklamasi",
+   "moddalar": [
+    34
+   ],
+   "daraja": "QIZIL"
+  },
+  {
+   "id": "R-DORI-DAVO",
+   "nomi": "Dori: \"noyob\", \"eng samarali\", \"nojo'ya ta'siri yo'q\", \"ta'siri kafolatlangan\"",
+   "moddalar": [
+    34
+   ],
+   "daraja": "QIZIL"
+  },
+  {
+   "id": "R-DORI-TAVSIYA",
+   "nomi": "Dori: shifokor, taniqli shaxs tavsiyasi, minnatdorchilik va hikoyalar",
+   "moddalar": [
+    34
+   ],
+   "daraja": "QIZIL"
+  },
+  {
+   "id": "R-DORI-OGOH",
+   "nomi": "Retseptsiz dori: qarshi ko'rsatmalar haqidagi ogohlantirish yo'q",
+   "moddalar": [
+    34
+   ],
+   "daraja": "QIZIL"
+  },
+  {
+   "id": "R-XALQ-TABOBAT",
+   "nomi": "Xalq tabobati: kafolat, \"tabiiy, demak xavfsiz\", \"shifokorga borish shart emas\"; ogohlantirish yo'q",
+   "moddalar": [
+    45
+   ],
+   "daraja": "QIZIL"
+  },
+  {
+   "id": "R-ENERGETIK",
+   "nomi": "Energetik ichimlik: ogohlantirish yo'q; sport va muvaffaqiyat bilan bog'lash",
+   "moddalar": [
+    37
+   ],
+   "daraja": "QIZIL"
+  },
+  {
+   "id": "R-AKSIYA-TAQIQ",
+   "nomi": "Taqiqlangan sohada rag'batlantiruvchi aksiya (dori, BFQ, energetik, alkogol, tamaki, xalq tabobati)",
+   "moddalar": [
+    34,
+    35,
+    37,
+    38,
+    40,
+    45
+   ],
+   "daraja": "QIZIL"
+  },
+  {
+   "id": "R-YASHIRIN-SHART",
+   "nomi": "Muhim shartni yashirish: \"*\" izohsiz, \"shartlar amal qiladi\", \"batafsil menejerdan\"",
+   "moddalar": [
+    16
+   ],
+   "daraja": "SARIQ"
+  },
+  {
+   "id": "R-SOXTA-CHEGIRMA",
+   "nomi": "Chalg'ituvchi chegirma yoki shoshirish (eski narx yo'q, \"faqat bugun\")",
+   "moddalar": [
+    5
+   ],
+   "daraja": "SARIQ"
+  },
+  {
+   "id": "R-DAVLAT-RAMZ",
+   "nomi": "Gerb, bayroq yoki madhiyadan foydalanish",
+   "moddalar": [
+    16
+   ],
+   "daraja": "QIZIL"
+  },
+  {
+   "id": "R-SHAXS-ROZILIK",
+   "nomi": "Shaxs nomi yoki tasviri roziliksiz (soxta \"taniqli odam tavsiya qiladi\", deepfake)",
+   "moddalar": [
+    16
+   ],
+   "daraja": "SARIQ"
+  },
+  {
+   "id": "R-TIL",
+   "nomi": "Reklama davlat tilida emas",
+   "moddalar": [
+    6
+   ],
+   "daraja": "SARIQ"
+  },
+  {
+   "id": "R-IDENT",
+   "nomi": "Reklama boshqa axborotdan ajratilmagan (yashirin pullik post)",
+   "moddalar": [
+    18
+   ],
+   "daraja": "SARIQ"
+  },
+  {
+   "id": "R-VOYAGA",
+   "nomi": "Voyaga yetmaganlarni ota-onadan so'rashga undash",
+   "moddalar": [
+    17
+   ],
+   "daraja": "QIZIL"
+  },
+  {
+   "id": "R-NOREZIDENT",
+   "nomi": "Reklama beruvchi ham, tarqatuvchi ham norezident",
+   "moddalar": [
+    16,
+    31
+   ],
+   "daraja": "SARIQ"
+  },
+  {
+   "id": "R-KAMSITISH",
+   "nomi": "Kamsitish, raqobatchini badnom qilish, axloqqa zid obraz",
+   "moddalar": [
+    16
+   ],
+   "daraja": "SARIQ"
+  },
+  {
+   "id": "R-LOTEREYA-OGOH",
+   "nomi": "Lotereya reklamasida voyaga yetmaganlar haqidagi ogohlantirish yo'q",
+   "moddalar": [
+    46
+   ],
+   "daraja": "SARIQ"
+  },
+  {
+   "id": "R-AKSIYA-MUDDAT",
+   "nomi": "Aksiya muddati tugagan, reklama hali tarqatilmoqda",
+   "moddalar": [
+    5,
+    16
+   ],
+   "daraja": "SARIQ"
+  }
+ ],
+ "kategoriyalar": [
+  {
+   "id": "qimor",
+   "nomi": "Qimor va stavka"
+  },
+  {
+   "id": "tamaki_vape",
+   "nomi": "Tamaki, vape va nikotin"
+  },
+  {
+   "id": "alkogol",
+   "nomi": "Alkogol"
+  },
+  {
+   "id": "energetik",
+   "nomi": "Energetik ichimliklar"
+  },
+  {
+   "id": "dori",
+   "nomi": "Dori vositalari"
+  },
+  {
+   "id": "bfq",
+   "nomi": "Biologik faol qo'shimcha (BFQ)"
+  },
+  {
+   "id": "xalq_tabobati",
+   "nomi": "Xalq tabobati"
+  },
+  {
+   "id": "investitsiya_kripto",
+   "nomi": "Investitsiya va kripto"
+  },
+  {
+   "id": "moliya_kredit",
+   "nomi": "Kredit, muddatli to'lov, bank xizmati"
+  },
+  {
+   "id": "kochmas_mulk_avto",
+   "nomi": "Ko'chmas mulk va avto"
+  },
+  {
+   "id": "aksiya_konkurs",
+   "nomi": "Aksiya va konkurs"
+  },
+  {
+   "id": "boshqa",
+   "nomi": "Boshqa"
+  }
+ ],
+ "kanal_turlari": {
+  "yangiliklar": "Yangilik kanali (OAV)",
+  "sport": "Sport kanali (OAV)",
+  "bloger": "Bloger kanali",
+  "elonlar": "E'lonlar kanali (xususiy va tadbirkor e'lonlari)",
+  "dokon": "Do'konning o'z kanali",
+  "bank": "Bankning o'z kanali",
+  "talim": "Ta'lim tashkilotining o'z kanali",
+  "sotuvchi": "Sotuvchining o'z kanali (mahsulot yoki xizmat)",
+  "quruvchi": "Quruvchi kompaniyaning o'z kanali",
+  "rieltor": "Rieltor yoki agentlik kanali",
+  "avtosalon": "Avtosalon yoki diler kanali",
+  "tashqi": "Tashqi reklama (banner, bekat, metro)",
+  "sayt": "Veb-sayt"
+ },
+ "manba_turlari": [
+  "tg_uchinchi_tomon",
+  "tg_oz_kanali",
+  "bloger",
+  "banner",
+  "sayt",
+  "instagram_skrinshot"
+ ],
+ "darajalar": [
+  "QIZIL",
+  "SARIQ",
+  "YASHIL"
+ ],
+ "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi."
+}

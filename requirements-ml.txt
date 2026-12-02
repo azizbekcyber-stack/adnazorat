@@ -1,0 +1,5 @@
+# Klassifikatorni o'qitish va embedding (docs/10, Model A). Torch katta: faqat "server" laptopda.
+-r requirements.txt
+scikit-learn==1.9.1
+sentence-transformers==6.3.0
+torch==2.15.0
