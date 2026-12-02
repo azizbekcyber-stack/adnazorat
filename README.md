@@ -78,7 +78,18 @@ qo'mita serveridan chiqmaydi. LLM faqat qoidalar hal qila olmagan noaniq holatda
 - Test to'plami tizimni sozlashda ishlatilmagan.
 - Yakuniy raqamlar: `GET /api/benchmark` va `models/eval_*.json`.
 
-Yakuniy o'lchov natijalari shu yerga qo'shiladi.
+| Rejim (90 ta reklama) | QIZIL aniqlik / to'liqlik / F1 | Qoidabuzarlikni ajratish F1 | Asossiz ayblov (QIZIL, lekin aslida emas) | O'ylab topilgan modda yakuniy hisobotda | Vaqt, reklama boshiga |
+|---|---|---|---|---|---|
+| **LLM'siz** (asosiy) | **0,92** / 0,65 / 0,76 | 0,81 | **2 ta (2,2%)** | 0 | **1,6 s** |
+| + lokal LLM (`qwen3:4b-instruct`) | 0,92 / 0,65 / 0,76 | 0,82 | 2 ta | 0 (27 ta tasdiqlanmagan iqtibosni qo'riqchi to'xtatdi) | 22 s |
+| + lokal LLM (`qwen3:4b`, thinking) | 0,88 / 0,65 / 0,75 | 0,83 | 3 ta | 0 (10 ta o'ylab topilgan modda va 25 ta iqtibosni qo'riqchi to'xtatdi) | 9,5 s |
+| + Claude (noaniq holatlarda) va faqat Claude | API kaliti bilan o'lchanadi | | | | |
+
+To'plamlar bo'yicha (LLM'siz): Telegram postlari QIZIL F1 0,50 va 0,83; video 0,77; ko'cha fotolari va bannerlarda
+qoidabuzarlikni ajratish F1 0,63 va 0,29 (kamera fotolarida OCR eng zaif joy). Batafsil: `models/eval_toplamlar*.json`.
+
+**Xulosa:** kichik lokal model sifatni oshirmadi va sekinroq. Asosiy rejim LLM'siz qoladi. Iqtibos qo'riqchisi LLM
+o'ylab topgan modda va iqtiboslarni hisobotga o'tkazmaydi.
 
 ## Ishga tushirish
 
