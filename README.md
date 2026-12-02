@@ -45,7 +45,12 @@ bermaydigan vosita kerak.
 - **Dalil-hisobot:** HTML va PDF. Unda SHA-256, tekshiruv vaqti va manba havolasi bor.
 - **Inspektor ishi:** inspektor topilmani tasdiqlaydi yoki rad etadi, oldingi tahlillar tarixda saqlanadi.
 - **Telegram bot:** inspektor shubhali postni, rasmni, videoni yoki havolani botga yuboradi. Bot qisqa javob va PDF
-  hisobot qaytaradi. Botdan faqat ruxsat etilgan foydalanuvchilar foydalanadi.
+  hisobot qaytaradi.
+- **Iste'molchi shikoyati (darvoza bilan):** bot hammaga ochiq. Fuqaro reklamani yuboradi, lekin shikoyat xodimga
+  faqat tizim uni tekshirgandan keyin boradi: material o'qildi, bu haqiqatan reklama, qoidabuzarlik belgisi bor
+  (SARIQ bo'lsa fuqaro dalili yoki bir nechta fuqaro kerak), takror emas. Fuqaro rozi bo'lsa, shikoyat uning nomidan
+  xodimga yuboriladi, xodim tasdiqlaydi yoki rad etadi. Asossiz shikoyatlar xodimga yetmaydi
+  (`GET /api/complaints/stats`).
 - **Benchmark (4 rejim):** LLM'siz, lokal LLM, noaniq holatlarda Claude, faqat Claude.
 - **Qonun sahifasi:** mundarija, qidiruv, lotin va kirill yozuvi.
 
@@ -132,13 +137,15 @@ cd web && npm install && npm run build && cd ..
 - [x] Inspektor paneli: tekshirish, natija, tarix, kanal tarixi, benchmark, qonun sahifasi
 - [x] Benchmark: LLM'siz va lokal LLM rejimlari
 - [x] Telegram bot: post, rasm, video yoki havola yuboriladi, javob va PDF hisobot qaytadi
+- [x] Iste'molchi shikoyati darvozasi: ochiq bot, fuqaro roli, xodim navbati API, himoyalar
+- [x] Kanal kuzatuvi (Telethon, Instagram Graph API) va videoda nutq (Whisper, rubaiSTT)
+- [ ] Xodim navbati sahifasi (web)
 - [x] OCR sinovi kamera fotolarida (PP-OCRv6, server detektor, tiling solishtirildi): qiya fotolar va yozuv tanlash
   tuzatildi
 - [x] OCR tuzatishlari ishlab chiqarishda yoqildi
 - [ ] Benchmark: Claude rejimlari (noaniq holatlarda va faqat Claude)
 - [x] Test to'plamida yakuniy o'lchov: LLM'siz va lokal LLM (90 ta reklama)
 - [ ] Mentor tavsiyalari jurnali (`docs/mentor_tavsiyalari.md`)
-- [ ] Videoda nutqni matnga aylantirish (STT)
 - [ ] Instagram va TikTok havolasi
 - [ ] Rivojlanish: reestrlar bilan integratsiya, boshqa qonunlar
 
