@@ -99,7 +99,7 @@ VIDEO_COLS = ["id", "fayl", "havola", "kanal", "sana", "matn", "kategoriya", "ku
 
 
 class TestEvalSets(unittest.TestCase):
-    """Per-set and per-category results, the video set through the API (docs/11, 2026-12-02); synthetic data."""
+    """Per-set and per-category results, the video set through the API (docs/11); synthetic data."""
 
     def test_by_category(self):
         ev = _load_eval()

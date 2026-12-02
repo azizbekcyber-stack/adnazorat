@@ -17,7 +17,7 @@ Test sets are for measurement only: do not tune rules on them. B009 is excluded 
 designed by looking at it, docs/10 5-bo'lim). Per-item results are written only with --details (ids, labels,
 predictions; for the leader's review).
 
-Standard sets (docs/11, 2026-12-02; --toplamlar hammasi), each in its own input mode:
+Standard sets (docs/11; --toplamlar hammasi), each in its own input mode:
   C_eski   nomzodlar_claude.csv (C001-C025)            post text + OCR of the picture
   C_yangi  qizil_A.csv + qizil_B.csv (C026-C064)        post text + OCR of the picture
   B        nomzodlar_banner.csv (B001-B019, no B009)    OCR only (`matn` = transcription, ground truth for CER)
@@ -52,7 +52,7 @@ sys.path.insert(0, str(ROOT))
 LEVELS = ["QIZIL", "SARIQ", "YASHIL"]
 DEFAULT_EXCLUDE = "B009"
 GOLDEN = ROOT / "data" / "golden"
-# standard sets (docs/11, 2026-12-02): name -> (CSV files in the golden folder, input mode)
+# standard sets (docs/11): name -> (CSV files in the golden folder, input mode)
 SETS: dict[str, tuple[list[str], str]] = {
     "C_eski": (["nomzodlar_claude.csv"], "matn_rasm"),
     "C_yangi": (["qizil_A.csv", "qizil_B.csv"], "matn_rasm"),
@@ -161,7 +161,7 @@ def csv_ids(paths: list[Path]) -> set[str]:
 
 
 def video_ids(golden_dir: Path) -> set[str]:
-    """Ids of the video set: scored only there, every other set drops them (docs/11, 2026-12-02)."""
+    """Ids of the video set: scored only there, every other set drops them (docs/11)."""
     return csv_ids([golden_dir / f for f in SETS["video"][0]])
 
 
@@ -704,7 +704,7 @@ def main(argv: list[str] | None = None) -> int:
         items = load_items(golden, Path(args.images) if use_ocr else None, exclude)
         if args.video:
             borrow_source_types(items, golden.parent)
-        else:  # video items are scored only in the video set (docs/11, 2026-12-02)
+        else:  # video items are scored only in the video set (docs/11)
             moved = sorted(video_ids(golden.parent) & {it.id for it in items})
             items = [it for it in items if it.id not in moved]
         if not items:
