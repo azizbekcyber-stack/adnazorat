@@ -185,7 +185,7 @@ export function Qonun() {
                 moddaga={moddaga}
               />
             ) : (
-              <Umumiy boblar={boblar} qoidalar={qoidalar} moddaga={moddaga} navigate={navigate} />
+              <Umumiy boblar={boblar} moddaga={moddaga} navigate={navigate} />
             )}
           </div>
         </div>
@@ -198,45 +198,15 @@ export function Qonun() {
 
 function Umumiy({
   boblar,
-  qoidalar,
   moddaga,
   navigate,
 }: {
   boblar: ReturnType<typeof boblarga>
-  qoidalar: Map<number, Meta['qoidalar']>
   moddaga: (n: number) => string
   navigate: (to: string) => void
 }) {
-  const hammasi = boblar.flatMap((b) => b.moddalar)
-  // Tizim qoidalari eng ko'p tayanadigan moddalar: inspektorga eng kerakli.
-  const kerakli = [...qoidalar.entries()]
-    .sort((a, b) => b[1].length - a[1].length)
-    .slice(0, 6)
-    .map(([n, r]) => ({ m: hammasi.find((x) => x.article === n), r }))
-    .filter((x) => x.m)
-
   return (
     <div className="space-y-5">
-      {kerakli.length > 0 && (
-        <section>
-          <h2 className="mb-3 text-sm font-semibold text-slate-600">Tekshiruvda eng ko'p kerak bo'ladigan moddalar</h2>
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {kerakli.map(({ m, r }) => (
-              <li key={m!.article}>
-                <Link
-                  to={moddaga(m!.article)}
-                  className="flex h-full flex-col gap-1 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-slate-300 hover:shadow-sm"
-                >
-                  <span className="font-mono text-xs text-slate-500">{m!.article}-modda</span>
-                  <span className="font-semibold text-slate-900">{m!.title}</span>
-                  <span className="mt-auto pt-1 text-xs text-brand">{r.length} ta tizim qoidasi</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       <section>
         <h2 className="mb-3 text-sm font-semibold text-slate-600">Boblar</h2>
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
