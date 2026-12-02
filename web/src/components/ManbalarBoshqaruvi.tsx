@@ -13,6 +13,7 @@ import {
   type ManbaTili,
 } from '../lib/kuzatuv'
 import { PlatformaIkonka } from './Platforma'
+import { TekshirishTugmasi } from './TekshirishTugmasi'
 import { Card, INPUT, Tugma } from './ui'
 
 type Pl = 'telegram' | 'instagram'
@@ -110,9 +111,12 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
           <h2 className="font-semibold text-slate-900">Manbalarni boshqarish</h2>
           <p className="text-sm text-slate-500">Qo'shilgan manba keyingi tekshiruvdan boshlab kuzatiladi. Har amal audit logga yoziladi.</p>
         </div>
-        <Tugma tur="oddiy" onClick={() => setKalitOchiq((x) => !x)}>
-          {admin.ism ? `Inspektor: ${admin.ism}` : admin.kalit ? 'Admin kaliti kiritilgan' : 'Ism (audit uchun)'}
-        </Tugma>
+        <div className="flex flex-wrap items-start gap-2">
+          <TekshirishTugmasi />
+          <Tugma tur="oddiy" onClick={() => setKalitOchiq((x) => !x)}>
+            {admin.ism ? `Inspektor: ${admin.ism}` : admin.kalit ? 'Admin kaliti kiritilgan' : 'Ism (audit uchun)'}
+          </Tugma>
+        </div>
       </div>
 
       {kalitOchiq && (

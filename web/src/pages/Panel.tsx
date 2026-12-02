@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { DarajaIkonka } from '../components/DarajaBelgi'
 import { PlatformaIkonka } from '../components/Platforma'
+import { TekshirishTugmasi } from '../components/TekshirishTugmasi'
 import { BoshHolat, Card, Sarlavha, XatoBlok, Yuklanmoqda } from '../components/ui'
 import { DARAJA_KLASS } from '../lib/daraja'
 import { davomiylik, nisbiyVaqt, son } from '../lib/format'
@@ -82,7 +83,10 @@ export function Panel() {
           <h1 className="text-2xl font-bold tracking-tight">Nazorat paneli</h1>
           {m?.holat && <KuzatuvQatori holat={m.holat} />}
         </div>
-        {m && <span className="text-xs text-slate-400">Yangilandi: {new Date(m.vaqt).toLocaleTimeString('uz')} · har 30 soniyada</span>}
+        <div className="flex flex-col items-end gap-1">
+          {!oflayn && <TekshirishTugmasi />}
+          {m && <span className="text-xs text-slate-400">Yangilandi: {new Date(m.vaqt).toLocaleTimeString('uz')} · har 30 soniyada</span>}
+        </div>
       </div>
 
       {xato && <XatoBlok>{xato}</XatoBlok>}

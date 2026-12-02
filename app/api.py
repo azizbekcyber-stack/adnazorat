@@ -1238,9 +1238,18 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         return mon.status
 
     @app.post("/api/monitoring/poll", tags=["kuzatuv"])
-    def monitoring_poll() -> dict:
-        """Hozir bir marta tekshirish (demo uchun): yangi postlar, saralash, tahlil."""
-        return svc.get_monitor().poll_once()
+    def monitoring_poll(limit: int | None = Query(None, ge=1, le=50, description="Har manbadan nechta so'nggi post"),
+                        fon: bool = Query(False, description="true: fonda boshlanadi (202), jarayon GET /status da")):
+        """Hozir tekshirish: yangi postlar, saralash, tahlil. Har post faqat bir marta tekshiriladi (seen.json).
+        Dashboard tugmasi: ?limit=1&fon=true, har manbadan eng so'nggi bitta post."""
+        from fastapi.responses import JSONResponse
+
+        mon = svc.get_monitor()
+        if not fon:
+            return mon.poll_once(limit)
+        if not mon.start_poll(limit):
+            raise HTTPException(409, "Tekshiruv allaqachon ketmoqda: tugashini kuting")
+        return JSONResponse({"boshlandi": True, "har_manbadan": limit}, status_code=202)
 
     @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH"], include_in_schema=False)
     def api_not_found(rest: str) -> None:

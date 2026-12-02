@@ -711,3 +711,48 @@ class TestSourceLanguage(unittest.TestCase):
             kw = spy.call_args.kwargs
             self.assertEqual(kw["til"], "uz")
             self.assertEqual(kw["egasi"], ["alifshop.uz", "Alif Shop"])
+
+
+class TestPollButton(Base):
+    """Dashboard button: the newest post of each source, once; in the background (POST /poll?limit=1&fon=true)."""
+
+    def test_limit_takes_the_newest_post_once(self):
+        src = FakeSource(POSTS)  # ids 1..4, the same date: the newest is id 4
+        m = self.monitor(src)
+        with mock.patch.object(self.svc, "analyze_text", wraps=self.svc.analyze_text) as spy:
+            c = m.poll_once(limit=1)
+            self.assertEqual((c["yangi_postlar"], spy.call_count), (1, 1))
+            self.assertIn("Kredit 0%", spy.call_args.args[0])  # POSTS[3], the newest
+            self.assertEqual(m.poll_once(limit=1)["yangi_postlar"], 0)  # pressed again: already checked
+            self.assertEqual(spy.call_count, 1)
+        self.assertEqual(m.seen["demo_kanal"], [4])
+        self.assertFalse(m.status["tekshirilmoqda"])
+        self.assertEqual(m.status["jarayon"], {"jami": 1, "tayyor": 1, "joriy": None, "har_manbadan": 1})
+
+    def test_second_start_while_running_is_refused(self):
+        m = self.monitor(FakeSource(POSTS))
+        m.status["tekshirilmoqda"] = True  # the periodic check is running
+        self.assertFalse(m.start_poll(1))
+        m.status["tekshirilmoqda"] = False
+        self.assertTrue(m.start_poll(1))
+        m._poll_thread.join(10)
+        self.assertEqual(m.status["oxirgi_natija"]["yangi_postlar"], 1)
+
+    def test_api_background_poll(self):
+        import time
+
+        from fastapi.testclient import TestClient
+
+        self.svc.monitor = self.monitor(FakeSource(POSTS))
+        c = TestClient(self.app)
+        r = c.post("/api/monitoring/poll?limit=1&fon=true")
+        self.assertEqual((r.status_code, r.json()["har_manbadan"]), (202, 1))
+        for _ in range(100):
+            s = c.get("/api/monitoring/status").json()
+            if not s.get("tekshirilmoqda"):
+                break
+            time.sleep(0.05)
+        self.assertEqual(s["oxirgi_natija"]["yangi_postlar"], 1)
+        self.svc.monitor.status["tekshirilmoqda"] = True
+        self.assertEqual(c.post("/api/monitoring/poll?limit=1&fon=true").status_code, 409)
+        self.assertEqual(c.post("/api/monitoring/poll?limit=0").status_code, 422)

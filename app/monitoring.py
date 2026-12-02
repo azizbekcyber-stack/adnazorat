@@ -689,6 +689,7 @@ class Monitor:
         self._refresh_status()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self._poll_thread: threading.Thread | None = None
 
     # -- feeds (fixed, or rebuilt from the registry) --
     @property
@@ -776,17 +777,26 @@ class Monitor:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     # -- one poll --
-    def poll_once(self) -> dict:
-        """Fetch new posts of every channel/account, filter, analyse. -> counts."""
+    def poll_once(self, limit: int | None = None) -> dict:
+        """Fetch new posts of every channel/account, filter, analyse. -> counts.
+        limit: only the newest `limit` posts of each source (the dashboard button: limit=1); a post already in
+        seen.json is never analysed again, so pressing the button twice analyses nothing new."""
         counts = {"yangi_postlar": 0, "saralashdan_otdi": 0, "tahlil": 0, "bildirishnoma": 0, "xato": 0}
         with self.lock:
             if getattr(self, "_pending_error", None):
                 self._error(self._pending_error)
                 self._pending_error = None
             feeds = self.feeds  # registry mode: the active sources are read again on every poll
-            for feed in feeds:
-                for ch in feed.channels:
-                    self._poll_channel(feed, ch, counts)
+            jobs = [(feed, ch) for feed in feeds for ch in feed.channels]
+            self.status.update({"tekshirilmoqda": True, "boshlangan": _now(), "jarayon": {"jami": len(jobs), "tayyor": 0,
+                                "joriy": None, "har_manbadan": limit}})
+            try:
+                for i, (feed, ch) in enumerate(jobs):
+                    self.status["jarayon"].update({"tayyor": i, "joriy": f"{feed.platform}/{ch}"})
+                    self._poll_channel(feed, ch, counts, limit)
+                self.status["jarayon"].update({"tayyor": len(jobs), "joriy": None})
+            finally:
+                self.status["tekshirilmoqda"] = False
             if self.registry is not None:  # active sources of a platform without a configured API
                 for pl in ("telegram", "instagram"):
                     if self.platform_sources.get(pl) is None:
@@ -797,7 +807,24 @@ class Monitor:
             self.status["oxirgi_natija"] = counts
         return counts
 
-    def _poll_channel(self, feed: Feed, ch: str, counts: dict) -> None:
+    def start_poll(self, limit: int | None = None) -> bool:
+        """The dashboard button: poll_once(limit) in a background thread. False if a check is already running
+        (the button or the periodic loop): one post is never analysed by two checks at once."""
+        if self.status.get("tekshirilmoqda") or (self._poll_thread and self._poll_thread.is_alive()):
+            return False
+
+        def run():
+            try:
+                self.status["oxirgi_natija"] = self.poll_once(limit)
+            except Exception as e:  # noqa: BLE001 - the error is shown in the status
+                self._error(f"qo'lda tekshiruv: {type(e).__name__}: {e}")
+
+        self.status["tekshirilmoqda"] = True  # at once: a second click before the thread starts is refused
+        self._poll_thread = threading.Thread(target=run, name="kuzatuv-tugma", daemon=True)
+        self._poll_thread.start()
+        return True
+
+    def _poll_channel(self, feed: Feed, ch: str, counts: dict, limit: int | None = None) -> None:
         key = feed.key(ch)
         seen_list = self.seen.get(key, [])
         seen = {str(x) for x in seen_list}
@@ -822,6 +849,8 @@ class Monitor:
             m["auditoriya"] = feed.source.followers[ch]
         if self.registry is not None:
             self.registry.record(feed.platform, ch, checked=True, title=m.get("nomi"), audience=m.get("auditoriya"))
+        if limit:  # only the newest `limit` posts (by date, then id)
+            posts = sorted(posts, key=lambda p: (str(p.get("sana") or ""), str(p["id"]).zfill(20)))[-limit:]
         for post in posts:
             if str(post["id"]) in seen:
                 continue

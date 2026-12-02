@@ -350,10 +350,30 @@ export interface KuzatuvHolati {
   interval_daqiqa: number
   xatolar: string[]
   oxirgi_natija?: { yangi_postlar: number; saralashdan_otdi: number; tahlil: number; bildirishnoma: number; xato: number }
+  tekshirilmoqda?: boolean // hozir tekshiruv ketmoqda (tugma yoki davriy)
+  jarayon?: { jami: number; tayyor: number; joriy: string | null; har_manbadan: number | null }
 }
 
 /** Serverdan holat; server yo'q bo'lsa null (namuna raqami ko'rsatilmaydi). */
 export const kuzatuvHolatiOl = () => serverdan<KuzatuvHolati>('/api/monitoring/status')
+
+/** "Manbalarni tekshirish" tugmasi: har manbadan eng so'nggi `har` ta post, fonda. Bir post faqat bir marta
+ *  tekshiriladi (server seen.json). Tekshiruv allaqachon ketayotgan bo'lsa xato (409) matni qaytadi. */
+export async function tekshiruvniBoshla(har = 1): Promise<void> {
+  const res = await fetch(`/api/monitoring/poll?limit=${har}&fon=true`, { method: 'POST' })
+  if (res.ok) {
+    xabarBer()
+    return
+  }
+  let d: unknown = null
+  try {
+    d = await res.json()
+  } catch {
+    /* JSON emas */
+  }
+  const detail = (d as { detail?: unknown } | null)?.detail
+  throw new Error(typeof detail === 'string' ? detail : `Server xatosi (${res.status})`)
+}
 
 /** Bildirishnomalar o'zgarganda (o'qildi, holat) chaqiriladi: sarlavhadagi qo'ng'iroqcha yangilanadi. */
 export function yangilanishniKuzat(fn: () => void) {
