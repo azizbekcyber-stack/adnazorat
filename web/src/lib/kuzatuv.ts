@@ -362,7 +362,7 @@ export function yangilanishniKuzat(fn: () => void) {
 }
 
 // ------------------------------------------------------------------ manbalarni boshqarish (admin)
-// O'zgartirish ADMIN_TOKEN bilan (brauzerda saqlanadi), o'qish hammaga ochiq.
+// Serverda ADMIN_TOKEN bo'lsa, o'zgartirish shu kalit bilan (brauzerda saqlanadi); bo'lmasa kalitsiz. O'qish ochiq.
 
 const ADMIN_KALIT = 'ai17_admin_kalit'
 const ADMIN_ISM = 'ai17_admin_ism'

@@ -1,5 +1,5 @@
-// Kuzatiladigan manbalarni boshqarish (admin): qo'shish, yoqish/o'chirish, izoh. O'zgartirish ADMIN_TOKEN bilan,
-// har amal serverda audit logga yoziladi. Manba butunlay o'chirilmaydi: faolsizlantiriladi, tarixi qoladi.
+// Kuzatiladigan manbalarni boshqarish: qo'shish, yoqish/o'chirish, izoh, til. Serverda ADMIN_TOKEN bo'lmasa (demo)
+// kalitsiz; bo'lsa, kalit maydoni server 401 qaytarganda ochiladi. Har amal serverda audit logga yoziladi. Manba butunlay o'chirilmaydi: faolsizlantiriladi, tarixi qoladi.
 import { useState, type FormEvent } from 'react'
 import { nisbiyVaqt, qisqaSon } from '../lib/format'
 import {
@@ -19,7 +19,7 @@ type Pl = 'telegram' | 'instagram'
 
 export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManbasi[]; namuna: boolean }) {
   const [admin, setAdmin] = useState(adminOl())
-  const [kalitOchiq, setKalitOchiq] = useState(!adminOl().kalit)
+  const [kalitOchiq, setKalitOchiq] = useState(false) // server kalit so'rasagina (401) ochiladi
   const [platforma, setPlatforma] = useState<Pl>('telegram')
   const [username, setUsername] = useState('')
   const [izoh, setIzoh] = useState('')
@@ -37,6 +37,12 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
   }
 
   const royxat = manbalar.filter((m) => m.username) // server registridagilar
+
+  function xatoKorsat(err: unknown) {
+    const matn = err instanceof Error ? err.message : String(err)
+    setXato(matn)
+    if (matn.includes('Admin kaliti')) setKalitOchiq(true) // serverda ADMIN_TOKEN bor: kalit kiritilsin
+  }
   const tartib = [...royxat].sort((a, b) => Number(b.faol) - Number(a.faol) || a.nomi.localeCompare(b.nomi))
 
   async function qosh(e: FormEvent) {
@@ -57,7 +63,7 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
       setIzoh('')
       setTil('aralash')
     } catch (err) {
-      setXato(err instanceof Error ? err.message : String(err))
+      xatoKorsat(err)
     } finally {
       setBand(null)
     }
@@ -73,7 +79,7 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
     try {
       await manbaYangila(m.id, { faol })
     } catch (err) {
-      setXato(err instanceof Error ? err.message : String(err))
+      xatoKorsat(err)
     } finally {
       setBand(null)
     }
@@ -85,7 +91,7 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
     try {
       await manbaYangila(m.id, { til: yangi })
     } catch (err) {
-      setXato(err instanceof Error ? err.message : String(err))
+      xatoKorsat(err)
     } finally {
       setBand(null)
     }
@@ -105,7 +111,7 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
           <p className="text-sm text-slate-500">Qo'shilgan manba keyingi tekshiruvdan boshlab kuzatiladi. Har amal audit logga yoziladi.</p>
         </div>
         <Tugma tur="oddiy" onClick={() => setKalitOchiq((x) => !x)}>
-          {admin.kalit ? `Admin: ${admin.ism || 'kalit kiritilgan'}` : 'Admin kaliti'}
+          {admin.ism ? `Inspektor: ${admin.ism}` : admin.kalit ? 'Admin kaliti kiritilgan' : 'Ism (audit uchun)'}
         </Tugma>
       </div>
 
@@ -121,7 +127,7 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
           <input
             className={INPUT}
             type="password"
-            placeholder="ADMIN_TOKEN"
+            placeholder="Admin kaliti (server so'rasa)"
             value={admin.kalit}
             onChange={(e) => setAdmin({ ...admin, kalit: e.target.value })}
             autoComplete="off"

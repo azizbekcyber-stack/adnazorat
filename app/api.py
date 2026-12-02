@@ -1137,16 +1137,17 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         return svc.get_monitor().sources()
 
     def admin(request: Request) -> tuple[str, str | None]:
-        """Changes need ADMIN_TOKEN (.env): header "Authorization: Bearer <token>" or "X-Admin-Token". -> (who, ip)"""
+        """ADMIN_TOKEN set (.env): changes need it, header "Authorization: Bearer <token>" or "X-Admin-Token".
+        Not set (demo, one computer): changes are open; the audit log still records who (X-Admin-Ism) and the IP.
+        -> (who, ip)"""
         import hmac
 
         want = os.environ.get("ADMIN_TOKEN", "")
-        auth = request.headers.get("authorization", "")
-        got = auth[7:].strip() if auth.lower().startswith("bearer ") else request.headers.get("x-admin-token", "")
-        if not want:
-            raise HTTPException(403, "Manbalarni o'zgartirish o'chiq: serverda ADMIN_TOKEN sozlanmagan (.env)")
-        if not got or not hmac.compare_digest(got.encode(), want.encode()):
-            raise HTTPException(401, "Admin kaliti noto'g'ri yoki berilmagan")
+        if want:
+            auth = request.headers.get("authorization", "")
+            got = auth[7:].strip() if auth.lower().startswith("bearer ") else request.headers.get("x-admin-token", "")
+            if not got or not hmac.compare_digest(got.encode(), want.encode()):
+                raise HTTPException(401, "Admin kaliti noto'g'ri yoki berilmagan")
         from urllib.parse import unquote
 
         who = unquote(request.headers.get("x-admin-ism") or "").strip() or "admin"

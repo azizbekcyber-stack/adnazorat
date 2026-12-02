@@ -513,8 +513,10 @@ class TestSourceRegistry(Base):
         self.assertEqual(self.c.patch("/api/monitoring/sources/tg-x", json={"faol": False}).status_code, 401)
         self.assertEqual(self.add("telegram", "savdo_demo", headers={"X-Admin-Token": ADMIN}).status_code, 201)
         self.assertEqual(self.c.get("/api/monitoring/sources").status_code, 200)  # reading is open
-        with mock.patch.dict(os.environ, {"ADMIN_TOKEN": ""}):
-            self.assertEqual(self.add("telegram", "bozor_demo").status_code, 403)
+        with mock.patch.dict(os.environ, {"ADMIN_TOKEN": ""}):  # no key (demo): open, the audit log keeps who
+            r = self.add("telegram", "bozor_demo", headers={"X-Admin-Ism": "Inspektor"})
+            self.assertEqual(r.status_code, 201)
+            self.assertEqual(self.c.get("/api/monitoring/audit").json()[0]["kim"], "Inspektor")
         self.assertEqual(self.c.delete("/api/monitoring/sources/tg-yoq", headers=HDR).status_code, 404)
 
     def test_first_run_imports_env_lists_once(self):

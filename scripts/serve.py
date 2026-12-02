@@ -43,6 +43,11 @@ def main(argv: list[str] | None = None) -> int:
         for f in mon.feeds:
             print(f"[kuzatuv] {f.platform} ({f.source.name}): {', '.join(f.channels)}; har {mon.interval_min:g} daqiqada"
                   + (f" ({f.note})" if f.note else ""), flush=True)
+    import os
+
+    if not os.environ.get("ADMIN_TOKEN"):
+        print("[kuzatuv] ADMIN_TOKEN yo'q: manbalarni kalitsiz o'zgartirish mumkin (audit log yoziladi)"
+              + ("; DIQQAT: server tarmoqqa ochiq" if args.host not in ("127.0.0.1", "localhost") else ""), flush=True)
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
     return 0
 
