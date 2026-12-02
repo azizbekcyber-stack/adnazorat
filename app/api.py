@@ -1251,6 +1251,14 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             raise HTTPException(409, "Tekshiruv allaqachon ketmoqda: tugashini kuting")
         return JSONResponse({"boshlandi": True, "har_manbadan": limit}, status_code=202)
 
+    @app.post("/api/monitoring/poll/stop", tags=["kuzatuv"])
+    def monitoring_poll_stop() -> dict:
+        """Ketayotgan tekshiruvni to'xtatish: hozir tahlil qilinayotgan post tugaydi, qolganlari keyingi tekshiruvda.
+        Davriy kuzatuv to'xtamaydi."""
+        if not svc.get_monitor().stop_poll():
+            raise HTTPException(409, "Hozir tekshiruv ketmayapti")
+        return {"toxtatilmoqda": True}
+
     @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH"], include_in_schema=False)
     def api_not_found(rest: str) -> None:
         raise HTTPException(404, f"Bunday API yo'li yo'q: /api/{rest}")

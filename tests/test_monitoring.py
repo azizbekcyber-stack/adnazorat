@@ -727,7 +727,8 @@ class TestPollButton(Base):
             self.assertEqual(spy.call_count, 1)
         self.assertEqual(m.seen["demo_kanal"], [4])
         self.assertFalse(m.status["tekshirilmoqda"])
-        self.assertEqual(m.status["jarayon"], {"jami": 1, "tayyor": 1, "joriy": None, "har_manbadan": 1})
+        self.assertEqual(m.status["jarayon"], {"jami": 1, "tayyor": 1, "joriy": None, "har_manbadan": 1,
+                                                 "toxtatildi": False})
 
     def test_second_start_while_running_is_refused(self):
         m = self.monitor(FakeSource(POSTS))
@@ -756,3 +757,32 @@ class TestPollButton(Base):
         self.svc.monitor.status["tekshirilmoqda"] = True
         self.assertEqual(c.post("/api/monitoring/poll?limit=1&fon=true").status_code, 409)
         self.assertEqual(c.post("/api/monitoring/poll?limit=0").status_code, 422)
+
+
+class TestPollStop(Base):
+    def test_stop_after_the_current_post(self):
+        """To'xtatish: the post being analysed is finished, the rest (posts and sources) wait for the next check."""
+        from app.monitoring import Monitor
+
+        m = Monitor(self.svc, self.mdir, channels=["a", "b", "c"], source=FakeSource(POSTS[1:]))
+        real = self.svc.analyze_text
+
+        def analyse_then_stop(*a, **kw):
+            m.stop_poll()  # pressed while the first post is analysed
+            return real(*a, **kw)
+
+        with mock.patch.object(self.svc, "analyze_text", side_effect=analyse_then_stop) as spy:
+            c = m.poll_once()
+        self.assertEqual(spy.call_count, 1)  # the first post finished, nothing after it
+        self.assertEqual(c["yangi_postlar"], 1)
+        self.assertTrue(m.status["jarayon"]["toxtatildi"])
+        self.assertEqual(m.seen, {"a": [1]})  # b and c are checked next time
+        self.assertFalse(m.status["tekshirilmoqda"])
+        self.assertFalse(m.stop_poll())  # nothing running
+        self.assertEqual(m.poll_once()["yangi_postlar"], 8)  # the next check goes on normally
+
+    def test_api_stop_without_check_is_409(self):
+        from fastapi.testclient import TestClient
+
+        self.svc.monitor = self.monitor(FakeSource(POSTS))
+        self.assertEqual(TestClient(self.app).post("/api/monitoring/poll/stop").status_code, 409)

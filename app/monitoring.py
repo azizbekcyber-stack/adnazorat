@@ -690,6 +690,7 @@ class Monitor:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._poll_thread: threading.Thread | None = None
+        self._cancel = threading.Event()  # stop_poll(): the running check stops after the current post
 
     # -- feeds (fixed, or rebuilt from the registry) --
     @property
@@ -788,14 +789,24 @@ class Monitor:
                 self._pending_error = None
             feeds = self.feeds  # registry mode: the active sources are read again on every poll
             jobs = [(feed, ch) for feed in feeds for ch in feed.channels]
+            self._cancel.clear()
             self.status.update({"tekshirilmoqda": True, "boshlangan": _now(), "jarayon": {"jami": len(jobs), "tayyor": 0,
-                                "joriy": None, "har_manbadan": limit}})
+                                "joriy": None, "har_manbadan": limit, "toxtatildi": False}})
             try:
                 for i, (feed, ch) in enumerate(jobs):
+                    if self._cancel.is_set():
+                        break
                     self.status["jarayon"].update({"tayyor": i, "joriy": f"{feed.platform}/{ch}"})
                     self._poll_channel(feed, ch, counts, limit)
-                self.status["jarayon"].update({"tayyor": len(jobs), "joriy": None})
+                else:
+                    self.status["jarayon"]["tayyor"] = len(jobs)
+                if self._cancel.is_set():
+                    self.status["jarayon"]["toxtatildi"] = True
+                    self._error("tekshiruv to'xtatildi (foydalanuvchi): qolgan manbalar keyingi tekshiruvda")
+                self.status["jarayon"]["joriy"] = None
             finally:
+                self._cancel.clear()
+                self.status["jarayon"].pop("toxtatilmoqda", None)  # set by stop_poll() while running
                 self.status["tekshirilmoqda"] = False
             if self.registry is not None:  # active sources of a platform without a configured API
                 for pl in ("telegram", "instagram"):
@@ -822,6 +833,15 @@ class Monitor:
         self.status["tekshirilmoqda"] = True  # at once: a second click before the thread starts is refused
         self._poll_thread = threading.Thread(target=run, name="kuzatuv-tugma", daemon=True)
         self._poll_thread.start()
+        return True
+
+    def stop_poll(self) -> bool:
+        """Stops the running check (the button's or the periodic one) after the post being analysed now; an analysis
+        is never cut in the middle. The periodic loop goes on. -> False if no check is running."""
+        if not self.status.get("tekshirilmoqda"):
+            return False
+        self._cancel.set()
+        self.status.setdefault("jarayon", {})["toxtatilmoqda"] = True
         return True
 
     def _poll_channel(self, feed: Feed, ch: str, counts: dict, limit: int | None = None) -> None:
@@ -852,6 +872,8 @@ class Monitor:
         if limit:  # only the newest `limit` posts (by date, then id)
             posts = sorted(posts, key=lambda p: (str(p.get("sana") or ""), str(p["id"]).zfill(20)))[-limit:]
         for post in posts:
+            if self._cancel.is_set():  # stop_poll(): the current post is finished, the rest waits for the next check
+                break
             if str(post["id"]) in seen:
                 continue
             post.setdefault("platforma", feed.platform)

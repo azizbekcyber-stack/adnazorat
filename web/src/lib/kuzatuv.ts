@@ -351,7 +351,14 @@ export interface KuzatuvHolati {
   xatolar: string[]
   oxirgi_natija?: { yangi_postlar: number; saralashdan_otdi: number; tahlil: number; bildirishnoma: number; xato: number }
   tekshirilmoqda?: boolean // hozir tekshiruv ketmoqda (tugma yoki davriy)
-  jarayon?: { jami: number; tayyor: number; joriy: string | null; har_manbadan: number | null }
+  jarayon?: {
+    jami: number
+    tayyor: number
+    joriy: string | null
+    har_manbadan: number | null
+    toxtatilmoqda?: boolean // "To'xtatish" bosildi: joriy post tugashi kutilmoqda
+    toxtatildi?: boolean // oxirgi tekshiruv oxirigacha bormadi
+  }
 }
 
 /** Serverdan holat; server yo'q bo'lsa null (namuna raqami ko'rsatilmaydi). */
@@ -359,8 +366,13 @@ export const kuzatuvHolatiOl = () => serverdan<KuzatuvHolati>('/api/monitoring/s
 
 /** "Manbalarni tekshirish" tugmasi: har manbadan eng so'nggi `har` ta post, fonda. Bir post faqat bir marta
  *  tekshiriladi (server seen.json). Tekshiruv allaqachon ketayotgan bo'lsa xato (409) matni qaytadi. */
-export async function tekshiruvniBoshla(har = 1): Promise<void> {
-  const res = await fetch(`/api/monitoring/poll?limit=${har}&fon=true`, { method: 'POST' })
+export const tekshiruvniBoshla = (har = 1) => tekshiruvSorovi(`/api/monitoring/poll?limit=${har}&fon=true`)
+
+/** Ketayotgan tekshiruvni to'xtatish: hozir tahlil qilinayotgan post tugaydi, qolganlari keyingi tekshiruvda. */
+export const tekshiruvniToxtat = () => tekshiruvSorovi('/api/monitoring/poll/stop')
+
+async function tekshiruvSorovi(url: string): Promise<void> {
+  const res = await fetch(url, { method: 'POST' })
   if (res.ok) {
     xabarBer()
     return
