@@ -29,9 +29,10 @@ import {
 import type { Meta } from '../lib/mock'
 import type { Daraja } from '../lib/types'
 
-export function Kuzatuv() {
+/** bolim berilsa (menyudagi Navbat yoki Manbalar), faqat shu bo'lim ko'rinadi, ichki tablar yashiriladi. */
+export function Kuzatuv({ bolim }: { bolim?: 'bildirishnomalar' | 'manbalar' } = {}) {
   const [sp, setSp] = useSearchParams()
-  const tab = sp.get('tab') === 'manbalar' ? 'manbalar' : 'bildirishnomalar'
+  const tab = bolim ?? (sp.get('tab') === 'manbalar' ? 'manbalar' : 'bildirishnomalar')
   const [qatorlar, setQatorlar] = useState<BildirishnomaQator[] | null>(null)
   const [manbalar, setManbalar] = useState<KuzatuvManbasi[] | null>(null)
   const [namuna, setNamuna] = useState(false)
@@ -74,8 +75,8 @@ export function Kuzatuv() {
 
   return (
     <div className="space-y-5">
-      {/* Bo'limlar */}
-      <div className="flex gap-1 border-b border-slate-200">
+      {/* Bo'limlar (menyudan bitta bo'lim ochilganda yashirin) */}
+      <div className={`flex gap-1 border-b border-slate-200 ${bolim ? 'hidden' : ''}`}>
         <TabTugma faol={tab === 'bildirishnomalar'} onClick={() => setSp({}, { replace: true })}>
           Bildirishnomalar
           {oqilmagan > 0 && (

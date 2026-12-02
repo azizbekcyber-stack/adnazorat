@@ -342,6 +342,19 @@ export async function hammasiniOqilganQil(qatorlar: BildirishnomaQator[], namuna
   xabarBer()
 }
 
+/** GET /api/monitoring/status: kuzatuvchi ishlayaptimi, oxirgi va keyingi tekshiruv, oxirgi tekshiruv natijasi. */
+export interface KuzatuvHolati {
+  ishlayapti: boolean
+  oxirgi_tekshiruv: string | null
+  keyingi: string | null
+  interval_daqiqa: number
+  xatolar: string[]
+  oxirgi_natija?: { yangi_postlar: number; saralashdan_otdi: number; tahlil: number; bildirishnoma: number; xato: number }
+}
+
+/** Serverdan holat; server yo'q bo'lsa null (namuna raqami ko'rsatilmaydi). */
+export const kuzatuvHolatiOl = () => serverdan<KuzatuvHolati>('/api/monitoring/status')
+
 /** Bildirishnomalar o'zgarganda (o'qildi, holat) chaqiriladi: sarlavhadagi qo'ng'iroqcha yangilanadi. */
 export function yangilanishniKuzat(fn: () => void) {
   window.addEventListener(YANGILANDI, fn)

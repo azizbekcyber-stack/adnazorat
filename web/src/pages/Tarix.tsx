@@ -116,7 +116,10 @@ export function Tarix() {
               Tozalash
             </Tugma>
           )}
-          <Link to="/" className="ml-auto rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover">
+          <Link to="/benchmark" className="ml-auto text-sm font-medium text-brand hover:underline">
+            Benchmark (tizim aniqligi)
+          </Link>
+          <Link to="/tekshirish" className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover">
             + Yangi tekshiruv
           </Link>
         </div>
@@ -131,7 +134,7 @@ export function Tarix() {
           {filtrBor ? (
             "Filtrlarni o'zgartirib ko'ring."
           ) : (
-            <Link to="/" className="text-brand hover:underline">
+            <Link to="/tekshirish" className="text-brand hover:underline">
               Birinchi reklamani tekshiring
             </Link>
           )}

@@ -54,7 +54,7 @@ function Natija({ id, boshlangich }: { id: string; boshlangich: Hisobot | null }
     return (
       <div className="mx-auto max-w-xl space-y-4 py-10">
         <XatoBlok sarlavha="Hisobotni ochib bo'lmadi">{xato}</XatoBlok>
-        <Link to="/" className="inline-block font-medium text-brand hover:underline">
+        <Link to="/tekshirish" className="inline-block font-medium text-brand hover:underline">
           ← Yangi tekshiruv
         </Link>
       </div>
@@ -78,7 +78,7 @@ function Natija({ id, boshlangich }: { id: string; boshlangich: Hisobot | null }
     <div className="space-y-5">
       {/* Yuqori panel: orqaga va hisobot tugmalari */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
-        <Link to="/" className="text-sm font-medium text-slate-600 hover:text-slate-900">
+        <Link to="/tekshirish" className="text-sm font-medium text-slate-600 hover:text-slate-900">
           ← Yangi tekshiruv
         </Link>
         <div className="flex items-center gap-2">
@@ -294,7 +294,7 @@ function Natija({ id, boshlangich }: { id: string; boshlangich: Hisobot | null }
         </dl>
         <div className="no-print mt-5 border-t border-slate-100 pt-4">
           <Link
-            to="/"
+            to="/tekshirish"
             className="inline-flex rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-slate-50"
           >
             Yangi tekshiruv
