@@ -1,12 +1,12 @@
 {
   "matn_tahlili": {
-    "id": "85b7dd7a656f",
+    "id": "86b9537c7552",
     "kirish_turi": "matn",
-    "yaratilgan": "2026-12-02T07:51:17.652+00:00",
+    "yaratilgan": "2026-12-02T11:01:08.666+00:00",
     "dalil": {
       "sha256": "d91c26987a740089d13e77305da4fcd797a62539c0370c099db32428c8db09b8",
       "havola": null,
-      "olingan_vaqt": "2026-12-02T07:51:17.652+00:00"
+      "olingan_vaqt": "2026-12-02T11:01:08.666+00:00"
     },
     "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.",
     "rejim": {
@@ -318,17 +318,17 @@
     "kanal_turi": null,
     "sana": "2026-12-02",
     "sana_manbasi": "tekshiruv sanasi",
-    "vaqt_ms": 1.34,
+    "vaqt_ms": 1.36,
     "korib_chiqish": []
   },
   "kanal_bilan": {
-    "id": "d245496aaf57",
+    "id": "a9acd908139b",
     "kirish_turi": "matn",
-    "yaratilgan": "2026-12-02T07:51:17.656+00:00",
+    "yaratilgan": "2026-12-02T11:01:08.670+00:00",
     "dalil": {
       "sha256": "e366da928b38c76f37acc4e2b6d3827f34d6711dadf1ef538e4b0a48b184a718",
       "havola": null,
-      "olingan_vaqt": "2026-12-02T07:51:17.656+00:00"
+      "olingan_vaqt": "2026-12-02T11:01:08.670+00:00"
     },
     "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.",
     "rejim": {
@@ -491,17 +491,17 @@
     "kanal_turi": "elonlar",
     "sana": "2026-12-02",
     "sana_manbasi": "tekshiruv sanasi",
-    "vaqt_ms": 1.33,
+    "vaqt_ms": 1.27,
     "korib_chiqish": []
   },
   "aksiya_muddati": {
-    "id": "d9c7da0fe310",
+    "id": "c2379b251421",
     "kirish_turi": "matn",
-    "yaratilgan": "2026-12-02T07:51:17.660+00:00",
+    "yaratilgan": "2026-12-02T11:01:08.674+00:00",
     "dalil": {
       "sha256": "e0cce7fa741488c0b078b28553462aab2395b544db286a7283c1b48261818a78",
       "havola": null,
-      "olingan_vaqt": "2026-12-02T07:51:17.660+00:00"
+      "olingan_vaqt": "2026-12-02T11:01:08.674+00:00"
     },
     "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.",
     "rejim": {
@@ -697,18 +697,18 @@
     "kanal_turi": null,
     "sana": "2026-12-01",
     "sana_manbasi": "post sanasi",
-    "vaqt_ms": 0.95,
+    "vaqt_ms": 0.89,
     "korib_chiqish": []
   },
   "rasm_tahlili": {
-    "id": "6186be27fc72",
+    "id": "b6a21081ebae",
     "kirish_turi": "rasm",
-    "yaratilgan": "2026-12-02T07:51:20.080+00:00",
+    "yaratilgan": "2026-12-02T11:01:11.517+00:00",
     "dalil": {
       "sha256": "b5f4e67f6489136cbe8eeecc20a8545944a1227a3411f34d69dd569939cb76ba",
       "fayl": "b5f4e67f6489136cbe8eeecc20a8545944a1227a3411f34d69dd569939cb76ba.png",
       "havola": null,
-      "olingan_vaqt": "2026-12-02T07:51:20.080+00:00"
+      "olingan_vaqt": "2026-12-02T11:01:11.516+00:00"
     },
     "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.",
     "rejim": {
@@ -999,7 +999,7 @@
     "kanal_turi": "tashqi",
     "sana": "2026-12-02",
     "sana_manbasi": "tekshiruv sanasi",
-    "vaqt_ms": 1.18,
+    "vaqt_ms": 1.58,
     "ocr": {
       "matn": "Kredit 0%*\n5 daqiqada kartangizga!\n*yillik 56% stavka, 24 oy, qo'shimcha komissiya 3%",
       "satrlar": [
@@ -1102,20 +1102,20 @@
         2
       ],
       "oqilmagan_bloklar": 0,
-      "vaqt_ms": 1707.0
+      "vaqt_ms": 2064.1
     },
     "matn_manbasi": "ocr",
     "korib_chiqish": []
   },
   "video_tahlili": {
-    "id": "95888eb5a89d",
+    "id": "e2b483324ef2",
     "kirish_turi": "video",
-    "yaratilgan": "2026-12-02T07:51:20.661+00:00",
+    "yaratilgan": "2026-12-02T11:01:12.283+00:00",
     "dalil": {
       "sha256": "065fa8323784e4e82621d1fe25dd3370c1475f4ab49fdc9dafbc8ecfc8826807",
       "fayl": "065fa8323784e4e82621d1fe25dd3370c1475f4ab49fdc9dafbc8ecfc8826807.mp4",
       "havola": null,
-      "olingan_vaqt": "2026-12-02T07:51:20.661+00:00"
+      "olingan_vaqt": "2026-12-02T11:01:12.283+00:00"
     },
     "ogohlantirish": "Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.",
     "rejim": {
@@ -1424,7 +1424,7 @@
     "kanal_turi": null,
     "sana": "2026-12-02",
     "sana_manbasi": "tekshiruv sanasi",
-    "vaqt_ms": 0.9,
+    "vaqt_ms": 1.25,
     "video": {
       "davomiylik_s": 6.0,
       "fps": 10.0,
@@ -1478,19 +1478,19 @@
           ]
         }
       ],
-      "ocr_vaqt_ms": 401.1,
+      "ocr_vaqt_ms": 525.5,
       "nutq": null
     },
     "korib_chiqish": []
   },
   "kanal_skaneri": {
-    "id": "c38c7b67623d",
+    "id": "9c099d477185",
     "kanal": "namuna_dokon",
     "limit": 20,
     "manba": "kesh",
     "holat": "tayyor",
-    "boshlangan": "2026-12-02T07:51:20.663+00:00",
-    "tugagan": "2026-12-02T07:51:20.687+00:00",
+    "boshlangan": "2026-12-02T11:01:12.285+00:00",
+    "tugagan": "2026-12-02T11:01:12.302+00:00",
     "natija": {
       "manba": "kesh",
       "kanal_turi": null,
@@ -1635,54 +1635,43 @@
     "xato": null
   },
   "benchmark": {
-    "toplam": "C: 25 ta Telegram posti; B: 18 ta ko'cha banneri",
-    "yangilangan": "2026-12-01T12:06:39+00:00",
+    "toplam": "90 ta reklama (C_eski: 25 ta Telegram posti; C_yangi: 26 ta Telegram posti; B: 18 ta ko'cha banneri; B2: 11 ta internet banneri; video: 10 ta video)",
+    "yangilangan": "2026-12-02T11:00:54+00:00",
     "rejimlar": [
       {
+        "id": "none",
         "rejim": "none",
         "nomi": "LLM'siz",
         "model": null,
         "holat": "tayyor",
         "claude_oqish": false,
-        "qizil_f1": 0.5,
-        "modda_f1": 0.532,
-        "daraja_aniqligi": 0.651,
+        "n": 90,
+        "qizil_f1": 0.759,
+        "modda_f1": 0.543,
+        "daraja_aniqligi": 0.644,
+        "belgilandi_f1": 0.81,
         "toqima_modda": 0,
-        "vaqt_ms": 1081.3,
+        "vaqt_ms": 1571.8,
+        "asossiz_ayblov": {
+          "soni": 2,
+          "jami": 90,
+          "ulushi": 0.022,
+          "qizil_hukmlar": 24,
+          "qizil_ichida_ulushi": 0.083
+        },
         "narx_1000_usd": 0.0,
         "chetga_chiqadi": false,
-        "asossiz_ayblov": {
-          "soni": 1,
-          "jami": 43,
-          "ulushi": 0.023,
-          "qizil_hukmlar": 3,
-          "qizil_ichida_ulushi": 0.333
-        },
+        "fayl": "eval_toplamlar.json",
         "toplamlar": {
-          "B": {
-            "n": 18,
-            "qizil_f1": null,
-            "modda_f1": 0.385,
-            "daraja_aniqligi": 0.667,
-            "belgilandi_f1": 0.667,
-            "toqima_modda": 0,
-            "vaqt_ms": 1964.8,
-            "asossiz_ayblov": {
-              "soni": 0,
-              "jami": 18,
-              "ulushi": 0.0,
-              "qizil_hukmlar": 0,
-              "qizil_ichida_ulushi": 0.0
-            }
-          },
-          "C": {
+          "C_eski": {
+            "nomi": "Telegram postlari (eski)",
             "n": 25,
             "qizil_f1": 0.5,
-            "modda_f1": 0.604,
+            "modda_f1": 0.593,
             "daraja_aniqligi": 0.64,
             "belgilandi_f1": 0.848,
             "toqima_modda": 0,
-            "vaqt_ms": 445.2,
+            "vaqt_ms": 510.9,
             "asossiz_ayblov": {
               "soni": 1,
               "jami": 25,
@@ -1690,38 +1679,33 @@
               "qizil_hukmlar": 3,
               "qizil_ichida_ulushi": 0.333
             }
-          }
-        }
-      },
-      {
-        "rejim": "local",
-        "nomi": "+ lokal LLM",
-        "model": "qwen3:4b",
-        "holat": "tayyor",
-        "claude_oqish": false,
-        "qizil_f1": 0.444,
-        "modda_f1": 0.512,
-        "daraja_aniqligi": 0.605,
-        "toqima_modda": 21,
-        "vaqt_ms": 15328.3,
-        "narx_1000_usd": 0.0,
-        "chetga_chiqadi": false,
-        "asossiz_ayblov": {
-          "soni": 2,
-          "jami": 43,
-          "ulushi": 0.047,
-          "qizil_hukmlar": 4,
-          "qizil_ichida_ulushi": 0.5
-        },
-        "toplamlar": {
+          },
+          "C_yangi": {
+            "nomi": "Telegram postlari (yangi)",
+            "n": 26,
+            "qizil_f1": 0.833,
+            "modda_f1": 0.61,
+            "daraja_aniqligi": 0.731,
+            "belgilandi_f1": 0.909,
+            "toqima_modda": 0,
+            "vaqt_ms": 430.1,
+            "asossiz_ayblov": {
+              "soni": 1,
+              "jami": 26,
+              "ulushi": 0.038,
+              "qizil_hukmlar": 16,
+              "qizil_ichida_ulushi": 0.062
+            }
+          },
           "B": {
+            "nomi": "Ko'cha bannerlari (foto)",
             "n": 18,
             "qizil_f1": null,
-            "modda_f1": 0.385,
-            "daraja_aniqligi": 0.667,
-            "belgilandi_f1": 0.667,
-            "toqima_modda": 10,
-            "vaqt_ms": 25691.0,
+            "modda_f1": 0.313,
+            "daraja_aniqligi": 0.611,
+            "belgilandi_f1": 0.632,
+            "toqima_modda": 0,
+            "vaqt_ms": 1492.5,
             "asossiz_ayblov": {
               "soni": 0,
               "jami": 18,
@@ -1730,14 +1714,188 @@
               "qizil_ichida_ulushi": 0.0
             }
           },
-          "C": {
+          "B2": {
+            "nomi": "Internet bannerlari",
+            "n": 11,
+            "qizil_f1": 0.0,
+            "modda_f1": 0.167,
+            "daraja_aniqligi": 0.455,
+            "belgilandi_f1": 0.286,
+            "toqima_modda": 0,
+            "vaqt_ms": 658.3,
+            "asossiz_ayblov": {
+              "soni": 0,
+              "jami": 11,
+              "ulushi": 0.0,
+              "qizil_hukmlar": 0,
+              "qizil_ichida_ulushi": 0.0
+            }
+          },
+          "video": {
+            "nomi": "Videolar",
+            "n": 10,
+            "qizil_f1": 0.769,
+            "modda_f1": 0.6,
+            "daraja_aniqligi": 0.7,
+            "belgilandi_f1": 0.889,
+            "toqima_modda": 0,
+            "vaqt_ms": 8340.4,
+            "asossiz_ayblov": {
+              "soni": 0,
+              "jami": 10,
+              "ulushi": 0.0,
+              "qizil_hukmlar": 5,
+              "qizil_ichida_ulushi": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "local:qwen3:4b-instruct-2507-q4_K_M",
+        "rejim": "local",
+        "nomi": "+ lokal LLM",
+        "model": "qwen3:4b-instruct-2507-q4_K_M",
+        "holat": "tayyor",
+        "claude_oqish": false,
+        "n": 90,
+        "qizil_f1": 0.759,
+        "modda_f1": 0.533,
+        "daraja_aniqligi": 0.633,
+        "belgilandi_f1": 0.825,
+        "toqima_modda": 27,
+        "vaqt_ms": 22014.5,
+        "asossiz_ayblov": {
+          "soni": 2,
+          "jami": 90,
+          "ulushi": 0.022,
+          "qizil_hukmlar": 24,
+          "qizil_ichida_ulushi": 0.083
+        },
+        "narx_1000_usd": 0.0,
+        "chetga_chiqadi": false,
+        "fayl": "eval_toplamlar_local_qwen3_4b-instruct-2507-q4_K_M.json",
+        "toplamlar": {
+          "C_eski": {
+            "nomi": "Telegram postlari (eski)",
+            "n": 25,
+            "qizil_f1": 0.5,
+            "modda_f1": 0.571,
+            "daraja_aniqligi": 0.6,
+            "belgilandi_f1": 0.824,
+            "toqima_modda": 9,
+            "vaqt_ms": 49473.5,
+            "asossiz_ayblov": {
+              "soni": 1,
+              "jami": 25,
+              "ulushi": 0.04,
+              "qizil_hukmlar": 3,
+              "qizil_ichida_ulushi": 0.333
+            }
+          },
+          "C_yangi": {
+            "nomi": "Telegram postlari (yangi)",
+            "n": 26,
+            "qizil_f1": 0.833,
+            "modda_f1": 0.596,
+            "daraja_aniqligi": 0.731,
+            "belgilandi_f1": 0.936,
+            "toqima_modda": 11,
+            "vaqt_ms": 11641.0,
+            "asossiz_ayblov": {
+              "soni": 1,
+              "jami": 26,
+              "ulushi": 0.038,
+              "qizil_hukmlar": 16,
+              "qizil_ichida_ulushi": 0.062
+            }
+          },
+          "B": {
+            "nomi": "Ko'cha bannerlari (foto)",
+            "n": 18,
+            "qizil_f1": null,
+            "modda_f1": 0.313,
+            "daraja_aniqligi": 0.611,
+            "belgilandi_f1": 0.632,
+            "toqima_modda": 1,
+            "vaqt_ms": 8037.1,
+            "asossiz_ayblov": {
+              "soni": 0,
+              "jami": 18,
+              "ulushi": 0.0,
+              "qizil_hukmlar": 0,
+              "qizil_ichida_ulushi": 0.0
+            }
+          },
+          "B2": {
+            "nomi": "Internet bannerlari",
+            "n": 11,
+            "qizil_f1": 0.0,
+            "modda_f1": 0.167,
+            "daraja_aniqligi": 0.455,
+            "belgilandi_f1": 0.286,
+            "toqima_modda": 0,
+            "vaqt_ms": 1292.4,
+            "asossiz_ayblov": {
+              "soni": 0,
+              "jami": 11,
+              "ulushi": 0.0,
+              "qizil_hukmlar": 0,
+              "qizil_ichida_ulushi": 0.0
+            }
+          },
+          "video": {
+            "nomi": "Videolar",
+            "n": 10,
+            "qizil_f1": 0.769,
+            "modda_f1": 0.585,
+            "daraja_aniqligi": 0.7,
+            "belgilandi_f1": 0.947,
+            "toqima_modda": 6,
+            "vaqt_ms": 28291.6,
+            "asossiz_ayblov": {
+              "soni": 0,
+              "jami": 10,
+              "ulushi": 0.0,
+              "qizil_hukmlar": 5,
+              "qizil_ichida_ulushi": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "local:qwen3:4b",
+        "rejim": "local",
+        "nomi": "+ lokal LLM (qwen3:4b)",
+        "model": "qwen3:4b",
+        "holat": "tayyor",
+        "claude_oqish": false,
+        "n": 90,
+        "qizil_f1": 0.746,
+        "modda_f1": 0.544,
+        "daraja_aniqligi": 0.622,
+        "belgilandi_f1": 0.828,
+        "toqima_modda": 35,
+        "vaqt_ms": 9474.1,
+        "asossiz_ayblov": {
+          "soni": 3,
+          "jami": 90,
+          "ulushi": 0.033,
+          "qizil_hukmlar": 25,
+          "qizil_ichida_ulushi": 0.12
+        },
+        "narx_1000_usd": 0.0,
+        "chetga_chiqadi": false,
+        "fayl": "eval_toplamlar_local_qwen3_4b.json",
+        "toplamlar": {
+          "C_eski": {
+            "nomi": "Telegram postlari (eski)",
             "n": 25,
             "qizil_f1": 0.444,
-            "modda_f1": 0.571,
+            "modda_f1": 0.561,
             "daraja_aniqligi": 0.56,
             "belgilandi_f1": 0.833,
             "toqima_modda": 11,
-            "vaqt_ms": 7867.1,
+            "vaqt_ms": 7550.1,
             "asossiz_ayblov": {
               "soni": 2,
               "jami": 25,
@@ -1745,39 +1903,115 @@
               "qizil_hukmlar": 4,
               "qizil_ichida_ulushi": 0.5
             }
+          },
+          "C_yangi": {
+            "nomi": "Telegram postlari (yangi)",
+            "n": 26,
+            "qizil_f1": 0.833,
+            "modda_f1": 0.63,
+            "daraja_aniqligi": 0.731,
+            "belgilandi_f1": 0.936,
+            "toqima_modda": 6,
+            "vaqt_ms": 6858.8,
+            "asossiz_ayblov": {
+              "soni": 1,
+              "jami": 26,
+              "ulushi": 0.038,
+              "qizil_hukmlar": 16,
+              "qizil_ichida_ulushi": 0.062
+            }
+          },
+          "B": {
+            "nomi": "Ko'cha bannerlari (foto)",
+            "n": 18,
+            "qizil_f1": null,
+            "modda_f1": 0.313,
+            "daraja_aniqligi": 0.611,
+            "belgilandi_f1": 0.632,
+            "toqima_modda": 10,
+            "vaqt_ms": 9412.6,
+            "asossiz_ayblov": {
+              "soni": 0,
+              "jami": 18,
+              "ulushi": 0.0,
+              "qizil_hukmlar": 0,
+              "qizil_ichida_ulushi": 0.0
+            }
+          },
+          "B2": {
+            "nomi": "Internet bannerlari",
+            "n": 11,
+            "qizil_f1": 0.0,
+            "modda_f1": 0.167,
+            "daraja_aniqligi": 0.455,
+            "belgilandi_f1": 0.286,
+            "toqima_modda": 2,
+            "vaqt_ms": 4377.5,
+            "asossiz_ayblov": {
+              "soni": 0,
+              "jami": 11,
+              "ulushi": 0.0,
+              "qizil_hukmlar": 0,
+              "qizil_ichida_ulushi": 0.0
+            }
+          },
+          "video": {
+            "nomi": "Videolar",
+            "n": 10,
+            "qizil_f1": 0.769,
+            "modda_f1": 0.585,
+            "daraja_aniqligi": 0.7,
+            "belgilandi_f1": 0.947,
+            "toqima_modda": 6,
+            "vaqt_ms": 26800.4,
+            "asossiz_ayblov": {
+              "soni": 0,
+              "jami": 10,
+              "ulushi": 0.0,
+              "qizil_hukmlar": 5,
+              "qizil_ichida_ulushi": 0.0
+            }
           }
         }
       },
       {
+        "id": "claude",
         "rejim": "claude",
         "nomi": "+ Claude",
         "model": null,
         "holat": "kutilmoqda",
         "claude_oqish": false,
+        "n": null,
         "qizil_f1": null,
         "modda_f1": null,
         "daraja_aniqligi": null,
+        "belgilandi_f1": null,
         "toqima_modda": null,
         "vaqt_ms": null,
+        "asossiz_ayblov": null,
         "narx_1000_usd": null,
         "chetga_chiqadi": true,
-        "asossiz_ayblov": null,
+        "fayl": null,
         "toplamlar": {}
       },
       {
+        "id": "claude_only",
         "rejim": "claude_only",
         "nomi": "Faqat Claude",
         "model": null,
         "holat": "kutilmoqda",
         "claude_oqish": false,
+        "n": null,
         "qizil_f1": null,
         "modda_f1": null,
         "daraja_aniqligi": null,
+        "belgilandi_f1": null,
         "toqima_modda": null,
         "vaqt_ms": null,
+        "asossiz_ayblov": null,
         "narx_1000_usd": null,
         "chetga_chiqadi": true,
-        "asossiz_ayblov": null,
+        "fayl": null,
         "toplamlar": {}
       }
     ]

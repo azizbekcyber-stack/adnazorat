@@ -57,6 +57,16 @@ def resolve_model(name: str | None) -> str:
     return MODEL_ALIASES.get(name, name)
 
 
+def model_name(mode: str, model: str | None = None) -> str | None:
+    """The model a mode actually uses (None in "none"): a Claude alias -> full ID, local -> the Ollama default.
+    Written into evaluation reports, so /api/benchmark shows the model even when none was given."""
+    if mode in ("claude", "claude_only"):
+        return resolve_model(model)
+    if mode == "local":
+        return model or DEFAULT_LOCAL_MODEL
+    return None
+
+
 def cost_usd(model: str, usage: dict, batch: bool = False) -> float:
     pin, pout = PRICES.get(model, (0.0, 0.0))
     c = (usage.get("input_tokens", 0) * pin + usage.get("cache_creation_input_tokens", 0) * pin * 1.25

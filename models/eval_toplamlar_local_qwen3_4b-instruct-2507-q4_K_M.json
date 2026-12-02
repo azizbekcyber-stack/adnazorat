@@ -1,7 +1,7 @@
 {
   "turi": "toplamlar",
   "variant": "llm:local:qwen3:4b-instruct-2507-q4_K_M",
-  "golden_papka": "C:\\Users\\user\\Desktop\\projects\\ai17-reklama-nazorat\\data\\golden",
+  "golden_papka": "data/golden",
   "model": "models/category_tfidf.joblib",
   "chiqarildi": [
     "B009"

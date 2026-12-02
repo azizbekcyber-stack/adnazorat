@@ -346,22 +346,20 @@ def _from_report(rep: dict, ms: float) -> Prediction:
 def run_video(items: list[Item], *, model_path: str | None = None, llm: str = "none",
               llm_model: str | None = None) -> list[Prediction]:
     """Video set: every file goes through POST /api/analyze/video of a fresh in-process app (the endpoint the UI
-    uses: frames, OCR, merged lines, rules, LLM step), with the caption as izoh_matn. Reports are written to a
-    temporary folder, not to the analysis history. majburiy=false: the "is it an ad" filter stays on, as for the
-    other sets (app/rules.py: the evaluation keeps the filter)."""
-    import os
+    uses: frames, OCR, merged lines, rules, LLM step), with the caption as izoh_matn. The app gets the same LLM
+    model as the other sets (--llm-model; local and Claude alike). Reports are written to a temporary folder, not
+    to the analysis history. majburiy=false: the "is it an ad" filter stays on, as for the other sets
+    (app/rules.py: the evaluation keeps the filter)."""
     import tempfile
 
     from fastapi.testclient import TestClient
 
     from app.api import create_app
 
-    if llm_model:
-        os.environ["LLM_MODEL"] = llm_model  # the API reads the model from the environment
     preds: list[Prediction] = []
     with tempfile.TemporaryDirectory(prefix="ai17_eval_") as tmp:
         app = create_app(data_dir=Path(tmp) / "api", kesh_dir=Path(tmp) / "kesh", model_path=model_path or "",
-                         llm_mode=llm, web_dist=Path(tmp) / "web")
+                         llm_mode=llm, llm_model=llm_model, web_dist=Path(tmp) / "web")
         svc = app.state.svc
         if llm != "none" and svc.resolver is None:
             raise RuntimeError(f"LLM rejimi ishga tushmadi: {svc._llm_error}")
@@ -527,6 +525,15 @@ def _variant_name(llm: str, llm_model: str | None, model) -> str:
     return "gibrid" if model is not None else "qoidalar"
 
 
+def repo_path(p: str | Path) -> str:
+    """A path inside the project as repo-relative POSIX text: the reports go to the public repo, so no local folder
+    names. A path outside the project stays as given."""
+    try:
+        return Path(p).resolve().relative_to(ROOT).as_posix()
+    except (ValueError, OSError):
+        return str(p)
+
+
 def default_sets_out(llm: str, llm_model: str | None, claude_reads: bool) -> Path:
     name = "eval_toplamlar" + (f"_{llm}" if llm != "none" else "") + (f"_{llm_model}" if llm_model else "") \
         + ("_oqish" if claude_reads else "")
@@ -632,7 +639,7 @@ def run_sets(args, names: list[str], exclude: set[str], model, resolver, image_o
     out = Path(args.out) if args.out else default_sets_out(args.llm, args.llm_model, args.claude_oqish)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({
-        "turi": "toplamlar", "variant": variant, "golden_papka": str(golden_dir), "model": args.model,
+        "turi": "toplamlar", "variant": variant, "golden_papka": repo_path(golden_dir), "model": args.model,
         "chiqarildi": sorted(exclude), "video_toplamida": sorted(videos), "llm": args.llm,
         "llm_model": args.llm_model, "tamoyil": args.tamoyil, "mayda_shrift": args.mayda_shrift,
         "claude_oqish": args.claude_oqish, "toplamlar": per_set, "umumiy": {"n": total.n, **total.metrics},
@@ -732,6 +739,12 @@ def main(argv: list[str] | None = None) -> int:
 
         model = load_model(args.model)
 
+    if args.llm != "none":  # the report names the model actually used, Claude by full ID (/api/benchmark)
+        from app.llm import load_api_key, model_name
+
+        load_api_key()  # .env may set LLM_MODEL, as for the API (nothing is printed)
+        args.llm_model = model_name(args.llm, args.llm_model)
+
     resolver = None
     if args.llm != "none" and not args.video:  # the video path uses the API's own LLM step
         from app.llm import LLMError, make_resolver
@@ -796,7 +809,8 @@ def main(argv: list[str] | None = None) -> int:
                                 it.category, pr.category, pr.ad_status, cer, pr.error])
     out = Path(args.out) if args.out else ROOT / "models" / "eval_report.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"golden": args.golden, "ocr": use_ocr, "faqat_ocr": args.ocr_only, "video": args.video,
+    out.write_text(json.dumps({"golden": repo_path(args.golden), "ocr": use_ocr, "faqat_ocr": args.ocr_only,
+                               "video": args.video,
                                "chiqarildi": sorted(exclude), "video_toplamida": moved, "llm": args.llm,
                                "llm_model": args.llm_model, "tamoyil": args.tamoyil,
                                "mayda_shrift": args.mayda_shrift, "claude_oqish": args.claude_oqish,

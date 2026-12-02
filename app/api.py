@@ -20,7 +20,8 @@ ogohlantirish, rejim; every finding gets an id ("T1", "T2", ...) for the inspect
     GET  /api/reports/{id}/rasm      uploaded image; ?belgilangan=1 with finding boxes (red QIZIL, yellow SARIQ)
     GET  /api/reports/{id}/kadr/{i}  a video frame (evidence); ?belgilangan=1 with the boxes of its findings
     POST /api/reports/{id}/review    JSON {topilma: "T1", qaror: tasdiqlash|rad_etish, izoh?}
-    GET  /api/benchmark              4-mode benchmark table (docs/14 `Benchmark`) from models/eval_*.json
+    GET  /api/benchmark              4-mode benchmark table (docs/14 `Benchmark`): the final measurement
+                                     models/eval_toplamlar*.json, total and per set
     GET  /api/health, /api/meta      status; rules, categories, channel types (for UI filters)
     GET  /                           the built web UI (web/dist, Lochinbek) if it exists: one command, one address
                                      for the demo (docs/11 request 5). Without web/dist the server is API only.
@@ -132,7 +133,8 @@ class ReviewRequest(BaseModel):
 class Service:
     """Engine, OCR, classifier and LLM step, report storage and channel jobs (one per app)."""
 
-    def __init__(self, data_dir: Path, kesh_dir: Path, model_path: str | None, llm_mode: str):
+    def __init__(self, data_dir: Path, kesh_dir: Path, model_path: str | None, llm_mode: str,
+                 llm_model: str | None = None):
         from .llm import MODES
         from .rules import get_engine
 
@@ -145,6 +147,7 @@ class Service:
         self._model = None
         self._model_error: str | None = None
         self.llm_mode = llm_mode if llm_mode in MODES else "none"
+        self.llm_model = llm_model or None  # None: the mode's standard model (app/llm.py, LLM_MODEL)
         self._resolver = None
         self._llm_error: str | None = None
         self._image_reader = None  # Claude reads hard camera photos (LLM_MODE=claude only)
@@ -176,7 +179,7 @@ class Service:
             try:
                 from .llm import make_resolver
 
-                self._resolver = make_resolver(self.llm_mode)
+                self._resolver = make_resolver(self.llm_mode, self.llm_model)
             except Exception as e:  # noqa: BLE001 - no key / no Ollama: rules only
                 self._llm_error = str(e)
                 return None
@@ -191,7 +194,7 @@ class Service:
         try:
             from .llm import make_image_reader
 
-            self._image_reader = make_image_reader()
+            self._image_reader = make_image_reader(self.llm_model)
         except Exception as e:  # noqa: BLE001 - no key: OCR only
             self._reader_error = str(e)
             return None
@@ -600,7 +603,9 @@ class SpaStaticFiles(StaticFiles):
 
 def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None = None,
                model_path: str | None = None, llm_mode: str | None = None,
-               models_dir: str | Path | None = None, web_dist: str | Path | None = None) -> FastAPI:
+               models_dir: str | Path | None = None, web_dist: str | Path | None = None,
+               llm_model: str | None = None) -> FastAPI:
+    """llm_model: the LLM of the mode (scripts/eval.py passes --llm-model); None = the mode's standard model."""
     try:
         from dotenv import load_dotenv
 
@@ -612,6 +617,7 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         Path(kesh_dir or os.environ.get("AI17_KESH") or DEFAULT_KESH),
         model_path if model_path is not None else os.environ.get("AI17_MODEL", str(DEFAULT_MODEL)),
         (llm_mode or os.environ.get("LLM_MODE") or "none").strip().lower(),
+        llm_model,
     )
     app = FastAPI(title="Reklama nazorati API", version=VERSION,
                   description="\"Reklama to'g'risida\"gi Qonun (O'RQ-776) bo'yicha reklamani tekshirish. Javob formati: "
@@ -647,8 +653,9 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
 
     @app.get("/api/benchmark", tags=["tizim"])
     def benchmark() -> dict:
-        """4 rejim jadvali (docs/10, 5-bo'lim): scripts/eval.py hisobotlaridan. Claude rejimlari kalit kelguncha
-        holat "kutilmoqda" va raqamlar null."""
+        """4 rejim jadvali (docs/10, 5-bo'lim): yakuniy o'lchov hisobotlari (models/eval_toplamlar*.json), umumiy
+        raqamlar va `toplamlar` da har bir to'plam alohida. Claude rejimlari kalit kelguncha holat "kutilmoqda" va
+        raqamlar null."""
         from .benchmark import build_benchmark
 
         return build_benchmark(bench_dir)

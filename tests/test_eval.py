@@ -118,6 +118,51 @@ class TestEvalSets(unittest.TestCase):
         self.assertEqual(q["daraja_aniqligi"], 0.5)
         self.assertEqual(cats["boshqa"]["daraja_aniqligi"], 1.0)
 
+    def test_video_uses_the_llm_model(self):
+        """The video set goes through the API: it must get the same --llm-model as the other sets."""
+        from unittest import mock
+
+        ev = _load_eval()
+        seen = {}
+
+        class Stop(Exception):
+            pass
+
+        def fake_app(**kw):
+            seen.update(kw)
+            raise Stop
+
+        with mock.patch("app.api.create_app", fake_app), self.assertRaises(Stop):
+            ev.run_video([], llm="local", llm_model="kichik:1b")
+        self.assertEqual((seen["llm_mode"], seen["llm_model"]), ("local", "kichik:1b"))
+
+    def test_report_names_the_llm_model(self):
+        """Without --llm-model the report names the mode's standard model; the golden path is repo-relative."""
+        import json
+        from unittest import mock
+
+        from app.llm import DEFAULT_LOCAL_MODEL
+
+        ev = _load_eval()
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "g.csv"
+            with p.open("w", encoding="utf-8", newline="") as f:
+                w = csv.writer(f)
+                w.writerow(COLS)
+                w.writerow(["T003", "test", "", "", "", "", ROWS[2][1], "uz_latn", "boshqa", "yoq", "YASHIL", "", "",
+                            ""])
+            out, out2 = Path(d) / "r.json", Path(d) / "r2.json"
+            with mock.patch("app.llm.make_resolver", return_value=lambda text, res, meta: (res, {})):
+                self.assertEqual(ev.main(["--golden", str(p), "--llm", "local", "--out", str(out)]), 0)
+                self.assertEqual(ev.main(["--golden", str(p), "--llm", "claude", "--llm-model", "haiku",
+                                          "--out", str(out2)]), 0)
+            rep = json.loads(out.read_text(encoding="utf-8"))
+            rep2 = json.loads(out2.read_text(encoding="utf-8"))
+        self.assertEqual(rep["llm_model"], DEFAULT_LOCAL_MODEL)
+        self.assertEqual(rep["natijalar"][0]["variant"], f"llm:local:{DEFAULT_LOCAL_MODEL}")
+        self.assertEqual(rep2["llm_model"], "claude-haiku-5-5")  # an alias is written as the full model ID
+        self.assertEqual(ev.repo_path(ROOT / "data" / "golden"), "data/golden")
+
     def test_benchmark_reads_set_names_exactly(self):
         from app.benchmark import _set_of
 

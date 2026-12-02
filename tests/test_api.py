@@ -250,6 +250,85 @@ class TestBenchmark(unittest.TestCase):
         self.assertIsNone(rows["claude"]["qizil_f1"])
         self.assertTrue(rows["claude_only"]["chetga_chiqadi"])
 
+    def test_benchmark_final_sets(self):
+        """scripts/eval.py --toplamlar reports: the total per row, every set under `toplamlar`; older single-set
+        reports and other small-print rules are left out; the standard local model first (synthetic numbers)."""
+        import os
+
+        from app.llm import DEFAULT_LOCAL_MODEL
+
+        sets = {"C_eski": _set_metrics(25, (2, 1, 3), 0.64, 500.0), "B": _set_metrics(18, (0, 0, 0), 0.61, 1500.0),
+                "video": _set_metrics(10, (5, 0, 3), 0.7, 8000.0)}
+        local = {"narx_usd": 0.0, "narx_1000_reklama_usd": 0.0}
+        files = {
+            "eval_toplamlar.json": _sets_report("none", None, "gibrid", sets, _set_metrics(53, (7, 1, 6), 0.64, 1600.0)),
+            "eval_toplamlar_qoidalar.json": _sets_report("none", None, "qoidalar", sets,
+                                                         _set_metrics(53, (0, 0, 13), 0.1, 1.0)),
+            "eval_toplamlar_local_a.json": _sets_report(
+                "local", "kichik:1b", "llm:local:kichik:1b", sets,
+                _set_metrics(53, (7, 2, 6), 0.62, 9000.0,
+                             {**local, "oylab_topilgan_moddalar": 10, "tasdiqlanmagan_iqtiboslar": 25})),
+            "eval_toplamlar_local_b.json": _sets_report(
+                "local", DEFAULT_LOCAL_MODEL, f"llm:local:{DEFAULT_LOCAL_MODEL}", sets,
+                _set_metrics(53, (7, 1, 6), 0.63, 22000.0,
+                             {**local, "oylab_topilgan_moddalar": 0, "tasdiqlanmagan_iqtiboslar": 27})),
+            "eval_toplamlar_eski.json": {**_sets_report("none", None, "gibrid", sets,
+                                                        _set_metrics(53, (0, 0, 13), 0.1, 1.0)), "tamoyil": "eski"},
+            "eval_C_ocr.json": _eval_report("data/golden/nomzodlar_claude.csv", "none", None, "gibrid", 25,
+                                            (0, 0, 5), (0, 0, 5), 0.1, 1.0),
+        }
+        with tempfile.TemporaryDirectory() as d:
+            md = Path(d)
+            for i, (name, data) in enumerate(files.items()):
+                (md / name).write_text(json.dumps(data), encoding="utf-8")
+                os.utime(md / name, (1_000_000 + i, 1_000_000 + i))  # rules-only is newer: the hybrid still wins
+            c = TestClient(create_app(data_dir=md / "api", model_path="", llm_mode="none", models_dir=md))
+            b = c.get("/api/benchmark").json()
+        self.assertEqual(b["toplam"], "53 ta reklama (C_eski: 25 ta Telegram posti; B: 18 ta ko'cha banneri; "
+                                      "video: 10 ta video)")
+        self.assertEqual([r["id"] for r in b["rejimlar"]],
+                         ["none", f"local:{DEFAULT_LOCAL_MODEL}", "local:kichik:1b", "claude", "claude_only"])
+        none, std, other = b["rejimlar"][:3]
+        self.assertEqual((none["n"], none["qizil_f1"], none["daraja_aniqligi"], none["vaqt_ms"]),
+                         (53, round(2 * (7 / 8) * (7 / 13) / ((7 / 8) + (7 / 13)), 3), 0.64, 1600.0))
+        self.assertEqual(none["fayl"], "eval_toplamlar.json")
+        self.assertEqual(none["asossiz_ayblov"]["soni"], 1)  # the total's QIZIL false positive
+        self.assertEqual(list(none["toplamlar"]), ["C_eski", "B", "video"])  # the report's order
+        self.assertEqual(none["toplamlar"]["C_eski"]["nomi"], "Telegram postlari (eski)")
+        self.assertIsNone(none["toplamlar"]["B"]["qizil_f1"])  # no QIZIL in the set: no F1, not 0
+        self.assertEqual(none["toplamlar"]["video"]["qizil_f1"], round(2 * 1 * (5 / 8) / (1 + 5 / 8), 3))
+        self.assertEqual((std["nomi"], std["toqima_modda"]), ("+ lokal LLM", 27))
+        self.assertEqual((other["nomi"], other["toqima_modda"]), ("+ lokal LLM (kichik:1b)", 35))
+        self.assertFalse(std["chetga_chiqadi"])
+        self.assertEqual(b["rejimlar"][3]["holat"], "kutilmoqda")
+
+
+def _set_metrics(n, qizil, acc, ms, llm_stats=None):
+    m = {"n": n, "daraja_aniqligi": acc, "belgilandi": {"f1": 0.8}, "qizil": dict(zip(("tp", "fp", "fn"), qizil)),
+         "moddalar": {"tp": 1, "fp": 1, "fn": 1, "f1": 0.5}, "vaqt_ms": {"ortacha": ms}}
+    if llm_stats:
+        m["llm"] = llm_stats
+    return m
+
+
+def _sets_report(llm, model, variant, sets, total):
+    return {"turi": "toplamlar", "variant": variant, "golden_papka": "data/golden", "llm": llm, "llm_model": model,
+            "tamoyil": "yangi", "mayda_shrift": "yangi", "claude_oqish": False, "toplamlar": sets,
+            "umumiy": total}
+
+
+class TestLlmModel(unittest.TestCase):
+    def test_service_uses_the_given_model(self):
+        """scripts/eval.py passes --llm-model to the in-process app (video set): the LLM step must use it."""
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as d:
+            app = create_app(data_dir=Path(d) / "api", kesh_dir=Path(d) / "kesh", model_path="", llm_mode="local",
+                             llm_model="kichik:1b", web_dist=Path(d) / "web")
+            with mock.patch("app.llm.make_resolver", return_value="resolver") as mr:
+                self.assertEqual(app.state.svc.resolver, "resolver")
+        mr.assert_called_once_with("local", "kichik:1b")
+
 
 class TestClaudeReaderApi(unittest.TestCase):
     def test_report_marks_claude_reading(self):
