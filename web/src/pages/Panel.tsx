@@ -96,10 +96,10 @@ export function Panel() {
         <>
           <Kartalar m={m} />
           <div className="grid gap-6 lg:grid-cols-3">
-            <div className="lg:col-span-2">
+            <div className="min-w-0 lg:col-span-2">
               <Navbat qatorlar={m.qatorlar} ishlayapti={!!m.holat?.ishlayapti} />
             </div>
-            <div className="space-y-6">
+            <div className="min-w-0 space-y-6">
               <Moddalar qatorlar={m.qatorlar} hozir={m.vaqt} />
               <ManbalarHolati manbalar={m.manbalar} />
             </div>
@@ -227,7 +227,7 @@ function Navbat({ qatorlar, ishlayapti }: { qatorlar: BildirishnomaQator[]; ishl
       <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <Sarlavha>Navbat: ko'rib chiqilmagan, QIZIL birinchi</Sarlavha>
         {jami > 0 && (
-          <Link to="/kuzatuv" className="text-sm font-semibold text-brand hover:underline">
+          <Link to="/kuzatuv" className="shrink-0 text-sm font-semibold whitespace-nowrap text-brand hover:underline">
             Hammasi ({jami}) →
           </Link>
         )}
@@ -291,10 +291,10 @@ function NavbatQatori({ q, t }: { q: BildirishnomaQator; t?: Tafsilot }) {
   const modda = t ? t.modda : null
   const p = provayder(q.tahlil_rejimi)
   return (
-    <li className={`flex items-start gap-3 px-5 py-3.5 ${q.oqilgan ? '' : 'bg-brand-bg/30'}`}>
-      <span className={`mt-0.5 flex w-16 shrink-0 items-center gap-1 text-xs font-bold ${k.matn}`}>
-        <DarajaIkonka daraja={q.daraja as Daraja} className="size-4" />
-        {q.daraja}
+    <li className={`flex items-start gap-3 px-4 py-3.5 sm:px-5 ${q.oqilgan ? '' : 'bg-brand-bg/30'}`}>
+      <span className={`mt-0.5 flex shrink-0 items-center gap-1 text-xs font-bold sm:w-16 ${k.matn}`}>
+        <span className="sr-only sm:not-sr-only">{q.daraja}</span>
+        <DarajaIkonka daraja={q.daraja as Daraja} className="size-4 sm:order-first" />
       </span>
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
@@ -325,10 +325,13 @@ function NavbatQatori({ q, t }: { q: BildirishnomaQator; t?: Tafsilot }) {
           )}
           {p && <span>· {p}</span>}
         </div>
+        <Link to={`/kuzatuv/${q.id}`} className="inline-block pt-1 text-sm font-semibold text-brand hover:underline sm:hidden">
+          Ochish →
+        </Link>
       </div>
       <Link
         to={`/kuzatuv/${q.id}`}
-        className="shrink-0 self-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+        className="hidden shrink-0 self-center rounded-lg sm:block border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
       >
         Ochish
       </Link>

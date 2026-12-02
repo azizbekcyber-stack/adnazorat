@@ -1,6 +1,6 @@
 // HashRouter: server web/dist ni o'zi beradi, qo'shimcha sozlamasiz har qanday sahifa to'g'ridan-to'g'ri ochiladi.
-import { useEffect, useState } from 'react'
-import { HashRouter, Link, NavLink, Route, Routes } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router'
 import { Qongiroq } from './components/Qongiroq'
 import { health } from './lib/api'
 import { LLM_REJIM } from './lib/format'
@@ -32,29 +32,16 @@ export default function App() {
   return (
     <HashRouter>
       <header className="no-print sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 sm:gap-6">
-          <NavLink to="/" className="flex shrink-0 items-center gap-2 py-3 font-bold tracking-tight">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 px-4 md:flex-nowrap lg:gap-x-6">
+          <NavLink to="/" className="flex shrink-0 items-center gap-2 py-2 font-bold tracking-tight md:py-3">
             <Logo />
-            <span className="hidden sm:inline">Reklama nazorati</span>
+            <span className="md:hidden lg:inline">Reklama nazorati</span>
           </NavLink>
-          <nav className="-mb-px flex min-w-0 flex-1 gap-1 overflow-x-auto text-sm">
-            {BOLIMLAR.map((b) => (
-              <NavLink
-                key={b.to}
-                to={b.to}
-                end={b.end}
-                className={({ isActive }) =>
-                  `shrink-0 border-b-2 px-3 py-4 font-medium whitespace-nowrap transition ${
-                    isActive ? 'border-brand text-brand' : 'border-transparent text-slate-600 hover:text-slate-900'
-                  }`
-                }
-              >
-                {b.nomi}
-              </NavLink>
-            ))}
-          </nav>
-          <Qongiroq />
-          <ServerHolati />
+          <Menyu />
+          <div className="ml-auto flex shrink-0 items-center gap-3 md:ml-0">
+            <Qongiroq />
+            <ServerHolati />
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
@@ -85,6 +72,37 @@ export default function App() {
         </div>
       </footer>
     </HashRouter>
+  )
+}
+
+/** Bo'limlar menyusi. Telefonda alohida qatorda (to'liq kenglikda), md dan boshlab logotip yonida.
+ *  Sig'masa gorizontal aylantiriladi: faol bo'lim doim ko'rinadigan joyga suriladi. */
+function Menyu() {
+  const ref = useRef<HTMLElement>(null)
+  const { pathname } = useLocation()
+  useEffect(() => {
+    ref.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [pathname])
+  return (
+    <nav
+      ref={ref}
+      className="order-last -mx-4 -mb-px flex w-[calc(100%+2rem)] min-w-0 overflow-x-auto border-t border-slate-100 px-2 text-[13px] sm:text-sm md:order-none md:mx-0 md:w-auto md:flex-1 md:border-t-0 md:px-0 lg:gap-1"
+    >
+      {BOLIMLAR.map((b) => (
+        <NavLink
+          key={b.to}
+          to={b.to}
+          end={b.end}
+          className={({ isActive }) =>
+            `shrink-0 border-b-2 px-1.5 py-3 font-medium whitespace-nowrap transition sm:px-2.5 md:py-4 lg:px-3 ${
+              isActive ? 'border-brand text-brand' : 'border-transparent text-slate-600 hover:text-slate-900'
+            }`
+          }
+        >
+          {b.nomi}
+        </NavLink>
+      ))}
+    </nav>
   )
 }
 
@@ -130,7 +148,7 @@ function ServerHolati() {
       }`}
     >
       <span className={`size-2 rounded-full ${ok ? 'bg-yashil' : 'bg-slate-400'}`} />
-      <span className="hidden md:inline">{ok ? `Server · ${h.rejim.provayder ?? LLM_REJIM[h.rejim.llm] ?? h.rejim.llm} · ${joy}` : 'Server oflayn'}</span>
+      <span className="hidden xl:inline">{ok ? `Server · ${h.rejim.provayder ?? LLM_REJIM[h.rejim.llm] ?? h.rejim.llm} · ${joy}` : 'Server oflayn'}</span>
     </div>
   )
 }

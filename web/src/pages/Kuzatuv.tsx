@@ -403,9 +403,9 @@ function Manbalar({ manbalar }: { manbalar: KuzatuvManbasi[] }) {
               <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
                 <PlatformaIkonka platforma={m.platforma} className="size-5" />
               </span>
-              <div className="min-w-0 flex-1">
-                <div className="font-semibold text-slate-900">{m.nomi}</div>
-                <div className="truncate text-sm text-slate-500">
+              <div className="min-w-0 flex-1 basis-52">
+                <div className="font-semibold break-words text-slate-900">{m.nomi}</div>
+                <div className="text-sm break-words text-slate-500">
                   {PLATFORMA[m.platforma]}
                   {m.handle && ` · ${m.handle}`} · {tur(m.tur)}
                   {m.auditoriya !== null && ` · ${qisqaSon(m.auditoriya)} obunachi`}
@@ -414,7 +414,7 @@ function Manbalar({ manbalar }: { manbalar: KuzatuvManbasi[] }) {
               <div className="text-sm text-slate-500 tabular-nums">
                 {son(m.tekshirilgan)} material · {nisbiyVaqt(m.oxirgi_tekshiruv)}
               </div>
-              <div className="w-32 text-right">
+              <div className="ml-auto sm:w-32 sm:text-right">
                 {m.qoidabuzarlik > 0 ? (
                   <Link
                     to={`/kuzatuv?manba=${m.id}&holat=hammasi`}

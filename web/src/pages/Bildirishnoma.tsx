@@ -95,14 +95,15 @@ function Sahifa({ id }: { id: string }) {
           )}
         </div>
         <h1 className="mt-3 text-xl leading-snug font-bold tracking-tight sm:text-2xl">{sarlavha(h)}</h1>
-        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-slate-600">
+        {/* ajratuvchi "·" faqat sm dan: telefonda qator boshiga tushmasin */}
+        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600 sm:gap-x-2">
           <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
             <PlatformaIkonka platforma={b.manba.platforma} />
             {b.manba.nomi}
           </span>
-          <span>· {MATERIAL[b.material.tur]}</span>
-          <span>· {nisbiyVaqt(b.yaratilgan)} aniqlandi</span>
-          {b.tahlil_rejimi && <span>· tahlil: {b.tahlil_rejimi}</span>}
+          <span className="sm:before:mr-2 sm:before:content-['·']">{MATERIAL[b.material.tur]}</span>
+          <span className="sm:before:mr-2 sm:before:content-['·']">{nisbiyVaqt(b.yaratilgan)} aniqlandi</span>
+          {b.tahlil_rejimi && <span className="sm:before:mr-2 sm:before:content-['·']">tahlil: {b.tahlil_rejimi}</span>}
           {b.demo && (
             <span className="rounded bg-violet-700 px-1.5 py-0.5 text-xs font-bold tracking-wide text-white">
               DEMO: namunaviy manba, haqiqiy qoidabuzarlik emas
@@ -357,17 +358,17 @@ function Qaror({ b, namuna, setB }: { b: B; namuna: boolean; setB: (b: B) => voi
           value={izoh}
           onChange={(e) => setIzoh(e.target.value)}
           placeholder="Izoh (ixtiyoriy)"
-          className={`${INPUT} min-w-48 flex-1`}
+          className={`${INPUT} min-w-48 grow basis-full sm:basis-0`}
         />
         {b.holat === 'yangi' && (
-          <Tugma tur="ikkinchi" yuklanmoqda={yuborilmoqda === 'korilmoqda'} onClick={() => ozgartir('korilmoqda')}>
+          <Tugma tur="ikkinchi" className="grow sm:grow-0" yuklanmoqda={yuborilmoqda === 'korilmoqda'} onClick={() => ozgartir('korilmoqda')}>
             Ko'rib chiqishga olish
           </Tugma>
         )}
-        <Tugma yuklanmoqda={yuborilmoqda === 'tasdiqlangan'} onClick={() => ozgartir('tasdiqlangan')}>
+        <Tugma className="grow sm:grow-0" yuklanmoqda={yuborilmoqda === 'tasdiqlangan'} onClick={() => ozgartir('tasdiqlangan')}>
           ✓ Qoidabuzarlikni tasdiqlash
         </Tugma>
-        <Tugma tur="ikkinchi" yuklanmoqda={yuborilmoqda === 'rad_etilgan'} onClick={() => ozgartir('rad_etilgan')}>
+        <Tugma tur="ikkinchi" className="grow sm:grow-0" yuklanmoqda={yuborilmoqda === 'rad_etilgan'} onClick={() => ozgartir('rad_etilgan')}>
           ✕ Asossiz
         </Tugma>
       </div>
