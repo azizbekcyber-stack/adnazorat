@@ -1,5 +1,6 @@
 // Bitta bildirishnoma: qayerdan keldi, qaysi moddalarga zid, dalil va manbaga havolalar, inspektor qarori.
 import { useEffect, useState, type ReactNode } from 'react'
+import { Taxminlar } from '../components/Taxminlar'
 import { Link, useParams } from 'react-router'
 import { BelgilanganMatn } from '../components/BelgilanganMatn'
 import { DarajaBelgi, DarajaIkonka } from '../components/DarajaBelgi'
@@ -107,6 +108,12 @@ function Sahifa({ id }: { id: string }) {
           </span>
           <span>· {MATERIAL[b.material.tur]}</span>
           <span>· {nisbiyVaqt(b.yaratilgan)} aniqlandi</span>
+          {b.tahlil_rejimi && <span>· tahlil: {b.tahlil_rejimi}</span>}
+          {b.demo && (
+            <span className="rounded bg-violet-700 px-1.5 py-0.5 text-xs font-bold tracking-wide text-white">
+              DEMO: namunaviy manba, haqiqiy qoidabuzarlik emas
+            </span>
+          )}
         </p>
         <Qaror b={b} namuna={namuna} setB={setB} />
       </header>
@@ -141,6 +148,11 @@ function Sahifa({ id }: { id: string }) {
               {b.material.davomiylik_s !== undefined && <span>· {davomiylik(b.material.davomiylik_s)}</span>}
               {b.material.boshlanish_s !== undefined && <span>· reklama {davomiylik(b.material.boshlanish_s)} dan</span>}
               {b.material.korishlar != null && <span>· {son(b.material.korishlar)} ko'rish</span>}
+              {b.material.video_qolda && (
+                <span className="font-semibold text-amber-700">
+                  · Video API'dan olinmadi: faqat matn va muqova tekshirildi, videoni qo'lda yuklang (Tekshirish → Video)
+                </span>
+              )}
             </div>
             <div className="px-4 py-4">
               <div className="mb-2 text-xs text-slate-500">{h.matn_manbasi ?? 'Reklama matni'}</div>
@@ -174,6 +186,9 @@ function Sahifa({ id }: { id: string }) {
                 <Buzilish key={t.id} t={t} tanlangan={tanlangan === t.id} tanla={() => tanla(t.id)} />
               ))}
             </ul>
+            <div className="mt-4">
+              <Taxminlar taxminlar={h.taxminlar} />
+            </div>
           </Card>
 
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">

@@ -318,8 +318,9 @@
     "kanal_turi": null,
     "sana": "2026-12-02",
     "sana_manbasi": "tekshiruv sanasi",
-    "vaqt_ms": 1.36,
-    "korib_chiqish": []
+    "vaqt_ms": 1.34,
+    "korib_chiqish": [],
+    "taxminlar": []
   },
   "kanal_bilan": {
     "id": "a9acd908139b",
@@ -491,8 +492,9 @@
     "kanal_turi": "elonlar",
     "sana": "2026-12-02",
     "sana_manbasi": "tekshiruv sanasi",
-    "vaqt_ms": 1.27,
-    "korib_chiqish": []
+    "vaqt_ms": 1.33,
+    "korib_chiqish": [],
+    "taxminlar": []
   },
   "aksiya_muddati": {
     "id": "c2379b251421",
@@ -697,8 +699,9 @@
     "kanal_turi": null,
     "sana": "2026-12-01",
     "sana_manbasi": "post sanasi",
-    "vaqt_ms": 0.89,
-    "korib_chiqish": []
+    "vaqt_ms": 0.95,
+    "korib_chiqish": [],
+    "taxminlar": []
   },
   "rasm_tahlili": {
     "id": "b6a21081ebae",
@@ -1105,7 +1108,8 @@
       "vaqt_ms": 2064.1
     },
     "matn_manbasi": "ocr",
-    "korib_chiqish": []
+    "korib_chiqish": [],
+    "taxminlar": []
   },
   "video_tahlili": {
     "id": "e2b483324ef2",
@@ -1481,7 +1485,8 @@
       "ocr_vaqt_ms": 525.5,
       "nutq": null
     },
-    "korib_chiqish": []
+    "korib_chiqish": [],
+    "taxminlar": []
   },
   "kanal_skaneri": {
     "id": "9c099d477185",

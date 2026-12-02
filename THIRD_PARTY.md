@@ -27,9 +27,15 @@ Versiyalar `requirements-lock.txt` bilan bir xil. Litsenziya paket metadata'sida
 | OpenCV (`opencv-python-headless`) | 5.1.0.95 | Apache-2.0 (ichidagi FFmpeg: LGPL-2.1, 3-bo'lim) | https://github.com/opencv/opencv-python | RapidOCR bilan keladi; videodan kadr olish (`app/video.py`), rasm ishlov |
 | scikit-learn | 1.9.1 | BSD-3-Clause | https://github.com/scikit-learn/scikit-learn | Klassifikator (TF-IDF + logistik regressiya) |
 | sentence-transformers | 6.3.0 | Apache-2.0 | https://github.com/UKPLab/sentence-transformers | Matn embeddinglari (klassifikator) |
-| PyTorch | 2.15.0 | BSD-3-Clause (+ Apache-2.0, MIT, BSL-1.0, ISC, Zlib qismlar) | https://github.com/pytorch/pytorch | sentence-transformers uchun |
+| PyTorch | 2.15.0 | BSD-3-Clause (+ Apache-2.0, MIT, BSL-1.0, ISC, Zlib qismlar) | https://github.com/pytorch/pytorch | sentence-transformers va rubaiSTT (MPS) uchun |
 | anthropic (Claude SDK) | 2.15.0 | Apache-2.0 | https://github.com/anthropics/anthropic-sdk-python | LLM: noaniq holatlar va belgilash (`app/llm.py`, `scripts/label_llm.py`). Lider ruxsati |
 | python-dotenv | 1.2.4 | BSD-3-Clause | https://github.com/theskumar/python-dotenv | `.env` dan `ANTHROPIC_API_KEY` ni o'qish |
+| faster-whisper | 1.2.1 | MIT | https://github.com/SYSTRAN/faster-whisper | Video nutqini matnga (`app/video_ads.py`). Lider ruxsati |
+| CTranslate2 | 4.9.1 | MIT | https://github.com/OpenNMT/CTranslate2 | faster-whisper bilan keladi: Whisper modelini CPU'da ishlatish |
+| Transformers | 5.24.1 | Apache-2.0 | https://github.com/huggingface/transformers | rubaiSTT (Whisper) modelini ishlatish. Lider ruxsati |
+| Accelerate | 1.16.0 | Apache-2.0 | https://github.com/huggingface/accelerate | Transformers modelini qurilmaga (MPS) yuklash |
+| Telethon | 1.46.0 | MIT | https://github.com/LonamiWebs/Telethon | Telegram kanallarini kuzatish (`app/monitoring.py`), akkaunt orqali. Lider ruxsati. Sessiya fayli git'ga chiqmaydi |
+| FFmpeg 8.1 (`ffmpeg`, `ffprobe` buyruqlari) | 8.1.2 (Homebrew) | LGPL-2.1+ (Homebrew build'ida GPL qismlar bo'lishi mumkin) | https://ffmpeg.org | Faqat `subprocess` orqali alohida dastur sifatida chaqiriladi; binar va Python bog'lamalari repoga qo'shilmaydi, kodimiz unga bog'lanmaydi |
 
 ## 2. Modellar
 
@@ -42,10 +48,15 @@ Versiyalar `requirements-lock.txt` bilan bir xil. Litsenziya paket metadata'sida
 
 | multilingual-e5-small: `intfloat/multilingual-e5-small` | MIT (HF metadata tekshirildi) | https://huggingface.co/intfloat/multilingual-e5-small | Klassifikator uchun matn embeddinglari (384 o'lchov). HF keshiga yuklanadi |
 
+| rubaiSTT v2 medium: `islomov/rubaistt_v2_medium` (Whisper medium, 769M parametr, fp32 3,06 GB) | Apache-2.0 (HF metadata va model kartasi tekshirildi) | https://huggingface.co/islomov/rubaistt_v2_medium | O'zbekcha nutq (`AI17_ASR_UZ`). O'qitish ma'lumotlari: Common Voice 17, USC, FLEURS, ochiq YouTube to'plamlari; yarmi Gemini bilan avtomatik belgilangan (model kartasi). HF keshiga yuklanadi |
+| Whisper small (CTranslate2): `Systran/faster-whisper-small` | MIT (OpenAI Whisper; HF metadata, repo ochilishidan oldin tekshirilsin) | https://huggingface.co/Systran/faster-whisper-small | Video nutqi. HF keshiga yuklanadi, repoga qo'shilmaydi |
+
 | Claude Haiku 5.5, Sonnet 5.5, Opus 5.5 (API) | Anthropic tijoriy shartlari (API xizmati, model yuklanmaydi) | https://platform.claude.com | Faqat `LLM_MODE=claude` va benchmark; kalit `.env` da. "LLM'siz" rejimda ishlatilmaydi |
+| DeepSeek API: `deepseek-flash`, `deepseek-v4-pro` | DeepSeek xizmat shartlari (API xizmati, model yuklanmaydi) | https://api-docs.deepseek.com | Faqat `LLM_MODE=deepseek` (Claude o'rniga, lider qarori); `httpx` bilan, yangi paket yo'q; kalit `.env` da |
 | Ollama 0.40.19 (lokal LLM runtime, Windows dasturi) | MIT (winget metadata, LICENSE) | https://github.com/ollama/ollama | `winget install Ollama.Ollama` (lider ruxsati). Python'dan `httpx` bilan `localhost:11434` |
 | Qwen3-4B-Instruct-2507: `qwen3:4b-instruct-2507-q4_K_M` (Ollama, ID 0edcdef34593, Q4_K_M, lokal rejim standarti, 4,0 mlrd parametr, 2,5 GB) | Apache-2.0 (`ollama show qwen3:4b-instruct-2507-q4_K_M --license` tekshirildi) | https://ollama.com/library/qwen3 | Faqat `LLM_MODE=local` va benchmark. RTX 3050 4 GB: ~55% GPU, ~45% CPU |
 | Qwen3-4B: `qwen3:4b` (Ollama, ID 359d7dd4bcda, Q4_K_M, 4,0 mlrd parametr, 2,5 GB) | Apache-2.0 (`ollama show qwen3:4b --license` tekshirildi) | https://ollama.com/library/qwen3 | Faqat `LLM_MODE=local` va benchmark. RTX 3050 4 GB: ~55% GPU, ~45% CPU |
+| Qwen3-1.7B: `qwen3:1.7b` (Ollama, Q4_K_M, 1,4 GB) | Apache-2.0 (`ollama show` litsenziya matni) | https://ollama.com/library/qwen3 | `LLM_MODE=ollama`, kuchsiz noutbuk uchun (`OLLAMA_MODEL`) |
 
 Modellar repoga qo'shilmaydi: OCR modellari `.venv/Lib/site-packages/rapidocr/models/` ga, e5 esa HuggingFace
 keshiga yuklanadi. ONNX konvertatsiyasi RapidOCR loyihasiniki (Apache-2.0). Model kartasidagi litsenziya repo
@@ -60,6 +71,11 @@ Bular yuqoridagi paketlar bilan avtomatik o'rnatiladi va o'zgartirilmasdan ishla
 | certifi 2026.11.20 | httpx, requests | MPL-2.0 | Fayl darajasidagi copyleft: faqat o'zgartirilgan MPL fayllarini ochish talab qilinadi. Biz o'zgartirmaymiz. **Lider qabul qildi** |
 | tqdm 4.70.1 | transformers, huggingface-hub | MPL-2.0 AND MIT | Xuddi shunday. **Lider qabul qildi** |
 | FFmpeg (`cv2/opencv_videoio_ffmpeg510_64.dll`) | opencv-python-headless | LGPL-2.1 | OpenCV paketi ichida alohida DLL (dinamik bog'lanish), o'zgartirilmaydi: LGPL talablari bajariladi. Video kadrlarini o'qish uchun. **Lider tasdig'i kutilmoqda** (MPL holatiga o'xshash) |
+| av (PyAV) 19.0.2 | faster-whisper | BSD-3-Clause (ichida FFmpeg kutubxonalari: LGPL) | faster-whisper'ning majburiy bog'liqligi sifatida o'rnatiladi, lekin **kodimiz uni chaqirmaydi**: ovozni `ffmpeg` (subprocess) wav qilib beradi, wav standart `wave` moduli bilan o'qiladi va massiv sifatida uzatiladi |
+| pyaes 1.6.1 | telethon | MIT | Ruxsat beruvchi |
+| rsa 4.9.1 | telethon | Apache-2.0 | Ruxsat beruvchi |
+| pyasn1 0.6.5 | rsa | BSD-2-Clause | Ruxsat beruvchi |
+| psutil 7.2.2 | accelerate | BSD-3-Clause | Ruxsat beruvchi |
 | typing_extensions 4.16.0 | pydantic va boshqalar | PSF-2.0 | Ruxsat beruvchi |
 | shellingham 1.5.4 | typer | ISC | Ruxsat beruvchi (BSD'ga o'xshash) |
 

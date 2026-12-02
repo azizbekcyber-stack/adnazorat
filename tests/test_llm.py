@@ -80,11 +80,12 @@ class TestResolve(unittest.TestCase):
         self.assertIn("<ad_payload>", b.calls[0][1])
         self.assertEqual(stats["oylab_topilgan_modda"], 1)
         self.assertEqual(stats["tasdiqlanmagan_iqtibos"], 1)
-        voy = [f for f in out.findings if f.rule_id == "R-VOYAGA"]
-        self.assertEqual(voy[0].level, "SARIQ")  # unverified -> SARIQ, never QIZIL
-        self.assertIn("tasdiqlanmadi", voy[0].explanation)
-        self.assertEqual(voy[0].citations[0].article, 17)  # citation from the JSON, not from the LLM
-        self.assertTrue(any(f.rule_id == "R-BFQ-DAVO" for f in out.findings))
+        # unverified (wrong article, invented quote): not a finding, it does not raise the level (leader)
+        self.assertFalse(any(f.rule_id == "R-VOYAGA" for f in out.findings))
+        guess = next(t for t in out.unverified if t["qoida_id"] == "R-VOYAGA")
+        self.assertEqual((guess["modda"], guess["llm_darajasi"]), (99, "QIZIL"))
+        self.assertTrue(any("modda emas" in p for p in guess["muammolar"]))
+        self.assertTrue(any(f.rule_id == "R-BFQ-DAVO" for f in out.findings))  # verified: added
 
     def test_failure_keeps_rules_result(self):
         ad = "Bu tabiiy kapsula immunitetni mustahkamlaydi, buyurtma: +998 90 123 45 67. Dori vositasi emas."
@@ -101,9 +102,15 @@ class TestResolve(unittest.TestCase):
         data = {"reklama": "reklama", "kategoriya": "qimor", "topilmalar": [
             {"qoida_id": "R-QIMOR", "modda": 47, "daraja": "QIZIL", "iqtibos": "", "parcha": "Kazino", "izoh": "qimor"}]}
         out, stats = llm.resolve(ad, res, {}, FakeBackend(data), self.eng, "claude_only")
-        self.assertEqual(out.level, "QIZIL")
-        self.assertEqual(out.findings[0].articles, [47])  # as the LLM wrote it (wrong article)
+        # the wrong article fails the guard: in every mode an unverified finding is only a guess (leader)
+        self.assertEqual(out.level, "YASHIL")
+        self.assertEqual(out.findings, [])
+        self.assertEqual((out.unverified[0]["qoida_id"], out.unverified[0]["modda"]), ("R-QIMOR", 47))
         self.assertEqual(stats["oylab_topilgan_modda"], 1)
+        ok = {"reklama": "reklama", "kategoriya": "qimor", "topilmalar": [
+            {"qoida_id": "R-QIMOR", "modda": 46, "daraja": "QIZIL", "iqtibos": "", "parcha": "Kazino", "izoh": "qimor"}]}
+        out, _ = llm.resolve(ad, self.eng.analyze(ad), {}, FakeBackend(ok), self.eng, "claude_only")
+        self.assertEqual(out.level, "QIZIL")  # a verified answer is used as Claude wrote it
         self.assertEqual(stats["malumot_chetga"], "hammasi")
 
 

@@ -670,7 +670,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="faqat fayllar va ustunlarni tekshirish (tahlil qilinmaydi, raqam hisoblanmaydi)")
     ap.add_argument("--model", help="kategoriya klassifikatori (models/*.joblib)")
     ap.add_argument("--exclude", default=DEFAULT_EXCLUDE, help="hisobga olinmaydigan ID'lar, vergul bilan")
-    ap.add_argument("--llm", choices=["none", "local", "claude", "claude_only"], default="none",
+    ap.add_argument("--llm", choices=["none", "local", "claude", "claude_only", "rules", "ollama", "deepseek"], default="none",
                     help="noaniq holatlarni kim hal qiladi (docs/10, 5-bo'lim)")
     ap.add_argument("--llm-model", help="Claude: haiku | sonnet | opus (yoki to'liq model ID); lokal: Ollama modeli")
     ap.add_argument("--claude-oqish", action="store_true",
@@ -683,6 +683,9 @@ def main(argv: list[str] | None = None) -> int:
                                   "models/eval_toplamlar[_rejim].json)")
     ap.add_argument("--details", help="har bir yozuv natijasini shu CSV ga yozish (id, kutilgan, bashorat)")
     args = ap.parse_args(argv)
+    from app.llm import normalize_mode
+
+    args.llm = normalize_mode(args.llm)  # rules -> none, ollama -> local
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
 

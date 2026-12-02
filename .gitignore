@@ -42,3 +42,20 @@ web/dist/
 __pycache__/
 *.pyc
 .venv/
+
+# Demo videolari: videolar git'ga chiqmaydi, zaxira transkriptlar va README chiqadi
+data/demo/*
+!data/demo/*.transcript.json
+!data/demo/README.md
+!data/demo/kanal/
+data/demo/kanal/*
+!data/demo/kanal/postlar.json
+!data/demo/kanal/*.png
+!data/demo/instagram/
+data/demo/instagram/*
+!data/demo/instagram/postlar.json
+!data/demo/instagram/*.png
+
+# Telethon sessiyasi (Telegram akkauntiga kirish kaliti: hech qachon git'ga chiqmaydi)
+*.session
+*.session-journal

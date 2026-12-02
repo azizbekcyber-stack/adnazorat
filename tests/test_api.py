@@ -233,7 +233,7 @@ class TestBenchmark(unittest.TestCase):
             b = c.get("/api/benchmark").json()
         self.assertEqual(b["toplam"], "C: 25 ta Telegram posti; B: 18 ta ko'cha banneri")
         rows = {r["rejim"]: r for r in b["rejimlar"]}
-        self.assertEqual(list(rows), ["none", "local", "claude", "claude_only"])
+        self.assertEqual(list(rows), ["none", "local", "claude", "claude_only", "deepseek"])
         none = rows["none"]
         self.assertEqual(none["qizil_f1"], round(2 * (2 / 3) * (2 / 5) / ((2 / 3) + (2 / 5)), 3))  # C and B summed
         self.assertEqual(none["daraja_aniqligi"], round((0.64 * 25 + 0.67 * 18) / 43, 3))
@@ -287,7 +287,7 @@ class TestBenchmark(unittest.TestCase):
         self.assertEqual(b["toplam"], "53 ta reklama (C_eski: 25 ta Telegram posti; B: 18 ta ko'cha banneri; "
                                       "video: 10 ta video)")
         self.assertEqual([r["id"] for r in b["rejimlar"]],
-                         ["none", f"local:{DEFAULT_LOCAL_MODEL}", "local:kichik:1b", "claude", "claude_only"])
+                         ["none", f"local:{DEFAULT_LOCAL_MODEL}", "local:kichik:1b", "claude", "claude_only", "deepseek"])
         none, std, other = b["rejimlar"][:3]
         self.assertEqual((none["n"], none["qizil_f1"], none["daraja_aniqligi"], none["vaqt_ms"]),
                          (53, round(2 * (7 / 8) * (7 / 13) / ((7 / 8) + (7 / 13)), 3), 0.64, 1600.0))
@@ -297,8 +297,8 @@ class TestBenchmark(unittest.TestCase):
         self.assertEqual(none["toplamlar"]["C_eski"]["nomi"], "Telegram postlari (eski)")
         self.assertIsNone(none["toplamlar"]["B"]["qizil_f1"])  # no QIZIL in the set: no F1, not 0
         self.assertEqual(none["toplamlar"]["video"]["qizil_f1"], round(2 * 1 * (5 / 8) / (1 + 5 / 8), 3))
-        self.assertEqual((std["nomi"], std["toqima_modda"]), ("+ lokal LLM", 27))
-        self.assertEqual((other["nomi"], other["toqima_modda"]), ("+ lokal LLM (kichik:1b)", 35))
+        self.assertEqual((std["nomi"], std["toqima_modda"]), (f"+ Ollama (lokal): {DEFAULT_LOCAL_MODEL}", 27))
+        self.assertEqual((other["nomi"], other["toqima_modda"]), ("+ Ollama (lokal): kichik:1b", 35))
         self.assertFalse(std["chetga_chiqadi"])
         self.assertEqual(b["rejimlar"][3]["holat"], "kutilmoqda")
 
@@ -325,8 +325,11 @@ class TestLlmModel(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             app = create_app(data_dir=Path(d) / "api", kesh_dir=Path(d) / "kesh", model_path="", llm_mode="local",
                              llm_model="kichik:1b", web_dist=Path(d) / "web")
-            with mock.patch("app.llm.make_resolver", return_value="resolver") as mr:
-                self.assertEqual(app.state.svc.resolver, "resolver")
+            inner = mock.Mock(return_value=("natija", {}))
+            with mock.patch("app.llm.make_resolver", return_value=inner) as mr:
+                svc = app.state.svc
+                self.assertEqual(svc.resolver("matn", None, {}), ("natija", {}))  # wrapped by the outage guard
+                self.assertEqual(svc.llm_model(), "kichik:1b")
         mr.assert_called_once_with("local", "kichik:1b")
 
 

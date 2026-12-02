@@ -81,6 +81,8 @@ BROWSERS = [
     r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
     "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
 ]
 
 
@@ -111,6 +113,26 @@ class UrlRequest(BaseModel):
     havola: str = Field(..., min_length=8, max_length=500, validation_alias=AliasChoices("havola", "url"),
                         description="Ochiq Telegram post havolasi: https://t.me/<kanal>/<id>")
     majburiy: bool = True
+
+
+class SourceAdd(BaseModel):
+    platforma: str = Field(..., pattern="^(telegram|instagram)$")
+    username: str = Field(..., min_length=1, max_length=200, description="@nom, nom yoki havola")
+    izoh: str | None = Field(None, max_length=500)
+    qoshgan: str | None = Field(None, max_length=100, description="Kim qo'shdi (audit uchun)")
+
+
+class SourcePatch(BaseModel):
+    faol: bool | None = None
+    izoh: str | None = Field(None, max_length=500)
+    nom: str | None = Field(None, max_length=200)
+    qoshgan: str | None = Field(None, max_length=100, description="Kim o'zgartirdi (audit uchun)")
+
+
+class AlertUpdate(BaseModel):
+    holat: str | None = Field(None, description="yangi | korilmoqda | tasdiqlangan | rad_etilgan")
+    oqilgan: bool | None = None
+    izoh: str | None = Field(None, max_length=2000)
 
 
 class ScanRequest(BaseModel):
@@ -146,8 +168,11 @@ class Service:
         self.model_path = model_path
         self._model = None
         self._model_error: str | None = None
-        self.llm_mode = llm_mode if llm_mode in MODES else "none"
-        self.llm_model = llm_model or None  # None: the mode's standard model (app/llm.py, LLM_MODEL)
+        from .llm import normalize_mode
+
+        self.llm_mode = normalize_mode(llm_mode)  # claude | ollama (local) | rules (none); older names work too
+        self._llm_model = llm_model or None  # None: the mode's standard model (see llm_model())
+        self._llm_error_at = 0.0
         self._resolver = None
         self._llm_error: str | None = None
         self._image_reader = None  # Claude reads hard camera photos (LLM_MODE=claude only)
@@ -157,6 +182,9 @@ class Service:
         self.store_lock = threading.Lock()
         self.jobs: dict[str, dict] = {}
         self.executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="kanal")
+        self.video_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="video")
+        self.video_lock = threading.Lock()  # one video at a time (ffmpeg, Whisper and OCR are CPU-heavy)
+        self.monitor = None  # app/monitoring.py (started by scripts/serve.py, or created on first request)
         self._summaries: dict[str, tuple[float, dict]] = {}  # history rows, by report file mtime
 
     # lazy components ---------------------------------------------------------------------------
@@ -173,17 +201,45 @@ class Service:
 
     @property
     def resolver(self):
-        if self.llm_mode == "none" or self._llm_error is not None:
+        import time
+
+        if self.llm_mode == "none":
             return None
+        if self._llm_error is not None and time.monotonic() - self._llm_error_at < 60:
+            return None  # the provider failed: rules for a minute, then it is tried again (Ollama may start later)
+        if self._llm_error is not None and self._resolver is not None:
+            self._llm_error = None  # the minute is over: try the provider again
         if self._resolver is None:
             try:
                 from .llm import make_resolver
 
-                self._resolver = make_resolver(self.llm_mode, self.llm_model)
+                inner = make_resolver(self.llm_mode, self._llm_model)
+
+                def guarded(text, res, meta, _inner=inner):
+                    out, stats = _inner(text, res, meta)
+                    reason = str(stats.get("zaxira_sababi") or "")
+                    if "vaqti tugadi" in reason or "ulanib bo'lmadi" in reason:
+                        # the provider is down or too slow: rules only for a minute (the next requests do not wait)
+                        self._llm_error, self._llm_error_at = reason, time.monotonic()
+                    return out, stats
+
+                self._resolver = guarded
+                self._llm_error = None
             except Exception as e:  # noqa: BLE001 - no key / no Ollama: rules only
-                self._llm_error = str(e)
+                self._llm_error, self._llm_error_at = str(e), time.monotonic()
                 return None
         return self._resolver
+
+    def llm_model(self) -> str | None:
+        from .llm import deepseek_model, local_model, resolve_model
+
+        if self.llm_mode in ("claude", "claude_only"):
+            return resolve_model(self._llm_model)
+        if self._llm_model and self.llm_mode != "none":
+            return self._llm_model
+        if self.llm_mode == "deepseek":
+            return deepseek_model()
+        return local_model() if self.llm_mode == "local" else None
 
     @property
     def image_reader(self):
@@ -194,7 +250,7 @@ class Service:
         try:
             from .llm import make_image_reader
 
-            self._image_reader = make_image_reader(self.llm_model)
+            self._image_reader = make_image_reader(self._llm_model)
         except Exception as e:  # noqa: BLE001 - no key: OCR only
             self._reader_error = str(e)
             return None
@@ -209,8 +265,14 @@ class Service:
         return self._ocr
 
     def mode_info(self) -> dict:
-        return {"llm": self.llm_mode if self.resolver is not None else "none",
+        from .llm import provider_label
+
+        active = self.resolver is not None
+        return {"llm": self.llm_mode if active else "none",
                 "llm_xato": self._llm_error,
+                "sozlangan": self.llm_mode,
+                "provayder": provider_label(self.llm_mode, self.llm_model(), fallback=self.llm_mode != "none" and not active),
+                "llm_model": self.llm_model() if active else None,
                 "model": Path(self.model_path).name if self.model is not None else None,
                 "foto_oqish": "claude" if self.image_reader is not None else None}
 
@@ -298,8 +360,17 @@ class Service:
             f["id"] = f"T{i + 1}"
         rejim = self.mode_info()
         # did anything of this ad leave the country (Claude)? the LLM step or the photo reader
-        rejim["chetga_chiqdi"] = bool((llm or {}).get("chaqiruvlar")) and self.llm_mode in ("claude", "claude_only") \
+        rejim["chetga_chiqdi"] = bool((llm or {}).get("chaqiruvlar")) and self.llm_mode in ("claude", "claude_only",
+                                                                                         "deepseek") \
             or result.get("matn_manbasi") == "claude"
+        llm_failed = bool((llm or {}).get("xato")) or (llm or {}).get("zaxira_sababi")
+        if llm_failed:  # the provider was configured but this call failed: rules result, with the reason
+            from .llm import provider_label
+
+            rejim["provayder"] = provider_label(self.llm_mode, fallback=True)
+            rejim["zaxira_sababi"] = (llm or {}).get("zaxira_sababi") or "LLM javob bermadi"
+        elif rejim.get("llm_xato") and self.llm_mode != "none":
+            rejim["zaxira_sababi"] = rejim["llm_xato"]
         report = {"id": uuid.uuid4().hex[:12], "kirish_turi": kirish_turi, "yaratilgan": _now(), "dalil": dalil,
                   "ogohlantirish": self.engine.disclaimer, "rejim": rejim}
         if llm:
@@ -346,29 +417,77 @@ class Service:
     def frames_dir(self, digest: str) -> Path:
         return self.data_dir / "uploads" / f"{digest}_kadrlar"
 
-    def analyze_video(self, data: bytes, ext: str, *, izoh_matn="", kanal=None, manba_turi=None, sana=None,
-                      havola=None, majburiy=True) -> dict:
-        import cv2
+    def claude_backend(self):
+        """LLM backend for video prompt A (the configured provider: Claude or Ollama); LLMError if unavailable."""
+        from .llm import make_backend
 
-        from .video import analyze_video, read_frames
+        return make_backend(self.llm_mode)
+
+    def analyze_video(self, data: bytes, ext: str, *, izoh_matn="", kanal=None, manba_turi=None, sana=None,
+                      havola=None, majburiy=True, fayl_nomi: str | None = None, progress=None,
+                      dalil_extra: dict | None = None) -> dict:
+        """app/video_ads.py: ffmpeg frames + audio -> speech -> ad segments (Claude) -> existing analysis per segment.
+        VideoError -> 422 in the endpoint. The result is cached by the video's sha256."""
+        from .video_ads import VideoAdsPipeline
 
         path, digest = self.save_upload(data, ext)
-        frames, info = read_frames(path)  # VideoError -> 422 in the endpoint
-        fdir = self.frames_dir(digest)
-        fdir.mkdir(exist_ok=True)
-        for fr in frames:  # evidence: the frames the findings point to
-            out = fdir / f"{fr.index}.jpg"
-            if not out.exists():
-                cv2.imwrite(str(out), fr.image, [int(cv2.IMWRITE_JPEG_QUALITY), 88])
-        with self.ocr_lock:
-            v = analyze_video(path, source_type=manba_turi, channel=kanal or havola, caption=izoh_matn or "",
-                              reference_date=sana, reference_source="post sanasi" if sana else None,
-                              model=self.model, force=majburiy, ocr=self.ocr, engine=self.engine,
-                              resolver=self.resolver, frames=frames, info=info)
-        dalil = {"sha256": digest, "fayl": path.name, "havola": havola, "olingan_vaqt": _now()}
-        report = self.build_report(v.to_dict(), "video", dalil, v.llm)
+        def ocr(image):  # the OCR engine is shared with image analysis
+            with self.ocr_lock:
+                return self.ocr(image)
+
+        pipe = VideoAdsPipeline(engine=self.engine, model=self.model, resolver=self.resolver, ocr=ocr,
+                                llm_mode=self.llm_mode, claude_backend_factory=self.claude_backend,
+                                llm_model=self.llm_model())
+        analyze_kw = {"source_type": manba_turi, "channel": kanal or havola, "force": majburiy,
+                      "reference_date": sana, "reference_source": "post sanasi" if sana else None}
+        with self.video_lock:
+            result = pipe.run(path, digest, self.data_dir / "uploads" / f"{digest}_video", self.frames_dir(digest),
+                              caption=izoh_matn or "", name=fayl_nomi, analyze_kw=analyze_kw,
+                              progress=progress or (lambda _: None))
+        result = json.loads(json.dumps(result))  # a fresh copy (the cache may be reused)
+        llm = result.pop("_llm", None) or {}
+        a = (result.get("video") or {}).get("qismlarni_topish") or {}
+        if a.get("chaqiruvlar") and not a.get("kesh"):  # prompt A counts as an LLM call (data left the country)
+            llm = {**llm, "chaqiruvlar": llm.get("chaqiruvlar", 0) + 1,
+                   "kirish_tokenlar": llm.get("kirish_tokenlar", 0) + a.get("kirish_tokenlar", 0),
+                   "chiqish_tokenlar": llm.get("chiqish_tokenlar", 0) + a.get("chiqish_tokenlar", 0),
+                   "narx_usd": round(llm.get("narx_usd", 0.0) + a.get("narx_usd", 0.0), 5),
+                   "model": llm.get("model") or a.get("model")}
+        dalil = {"sha256": digest, "fayl": path.name, "havola": havola, "olingan_vaqt": _now(), "fayl_nomi": fayl_nomi}
+        dalil.update(dalil_extra or {})
+        report = self.build_report(result, "video", dalil, llm or None)
         self.save(report)
         return report
+
+    def get_monitor(self):
+        if self.monitor is None:
+            from .monitoring import Monitor
+
+            self.monitor = Monitor(self, self.data_dir / "monitoring")
+        return self.monitor
+
+    def start_video_job(self, data: bytes, ext: str, **kw) -> dict:
+        """Background video analysis with stages (the same job store as the channel scan): GET /api/vazifa/{id}."""
+        job = {"id": uuid.uuid4().hex[:12], "tur": "video", "holat": "kutilmoqda", "bosqich": "navbatda",
+               "boshlangan": _now(), "tugagan": None, "natija": None, "xato": None, "xato_kodi": None}
+        self.jobs[job["id"]] = job
+
+        def run() -> None:
+            from .video import VideoError
+
+            job["holat"] = "ishlamoqda"
+            try:
+                job["natija"] = self.analyze_video(data, ext, progress=lambda s: job.__setitem__("bosqich", s), **kw)
+                job["holat"], job["bosqich"] = "tayyor", "tayyor"
+            except VideoError as e:
+                job["holat"], job["xato"], job["xato_kodi"] = "xato", str(e), 422
+            except Exception as e:  # noqa: BLE001 - the job reports its own error
+                job["holat"], job["xato"], job["xato_kodi"] = "xato", f"Video tahlilida kutilmagan xato: {e}", 500
+            finally:
+                job["tugagan"] = _now()
+
+        self.video_executor.submit(run)
+        return job
 
     # channel scan ------------------------------------------------------------------------------
     def start_scan(self, req: ScanRequest) -> dict:
@@ -455,6 +574,12 @@ def _highlight(text: str, findings: list[dict]) -> str:
     return "".join(out).replace("\n", "<br>")
 
 
+def _mode_label(report: dict) -> str:
+    from .monitoring import mode_label
+
+    return mode_label(report)
+
+
 def render_html(report: dict, image_png: bytes | None = None,
                 frames: list[tuple[int, float, bytes]] | None = None) -> str:
     def e(x: Any) -> str:
@@ -475,14 +600,29 @@ def render_html(report: dict, image_png: bytes | None = None,
         parts = " | ".join(f"«{e(p['matn'])}»" for p in f.get("parchalar", [])[:5])
         prec = "".join(f"<li>{e(p.get('holat', ''))}: {e(p.get('natija', ''))} ({e(p.get('manba', ''))})</li>"
                        for p in f.get("oxshash_qarorlar", [])[:2])
+        when = ""
+        if f.get("vaqt_s") is not None:  # video: time of the finding and where it came from
+            when = (f' · <b>{int(f["vaqt_s"] // 60):02d}:{int(f["vaqt_s"] % 60):02d}</b>'
+                    f' ({e(", ".join(f.get("manba") or []))})')
         rows.append(
             f'<div class="finding"><h3><span class="badge {f["daraja"].lower()}">{e(f["daraja"])}</span> '
-            f'{e(f.get("id", ""))} · {e(f["qoida_id"])}: {e(f["nomi"])} '
+            f'{e(f.get("id", ""))}{when} · {e(f["qoida_id"])}: {e(f["nomi"])} '
             f'({", ".join(str(m) + "-m." for m in f["moddalar"])})</h3>'
             f'<p>{e(f["izoh"])}</p>' + (f"<p><b>Parcha:</b> {parts}</p>" if parts else "") + cites
             + (f'<p><b>Inspektor uchun savol:</b> {e(f["savol"])}</p>' if f.get("savol") else "")
             + (f'<p><b>Tavsiya:</b> {e(f["tavsiya"])}</p>' if f.get("tavsiya") else "")
             + (f"<p><b>O'xshash qo'mita qarorlari:</b></p><ul>{prec}</ul>" if prec else "") + "</div>")
+    guesses = "".join(
+        f"<li><b>{e(t.get('qoida_id'))}</b>{(': ' + e(t['nomi'])) if t.get('nomi') else ''}"
+        f"{(' · LLM: ' + e(t['modda']) + '-m.') if t.get('modda') else ''}"
+        f"{(' · ' + e(t['provayder'])) if t.get('provayder') else ''}"
+        f"{('<br>«' + e(t['parcha']) + '»') if t.get('parcha') else ''}"
+        f"{('<br>' + e(t['izoh'])) if t.get('izoh') else ''}"
+        f"<br><small>Nega tasdiqlanmadi: {e('; '.join(t.get('muammolar') or []))}</small></li>"
+        for t in report.get("taxminlar") or [])
+    guesses_html = (f"<h2>Tekshirilmagan taxminlar (xavf bahosiga ta'sir qilmaydi)</h2><p class=\"meta\">LLM taklif qildi, "
+                    f"lekin qoida, modda yoki iqtibos qonun matnida tasdiqlanmadi. Daraja, topilmalar va jarimaga "
+                    f"kirmaydi; inspektor xohlasa tekshiradi.</p><ul class=\"guess\">{guesses}</ul>") if guesses else ""
     notes = "".join(f"<li><b>{e(n['nomi'])}:</b> {e(n['matn'])}</li>" for n in report.get("eslatmalar", []))
     reviews = "".join(f"<li>{e(r['topilma'])}: {e(r['qaror'])} {e(r.get('izoh') or '')} ({e(r['vaqt'])})</li>"
                       for r in report.get("korib_chiqish", []))
@@ -495,6 +635,34 @@ def render_html(report: dict, image_png: bytes | None = None,
     img = ""
     if image_png:
         img = f'<img class="ad" src="data:image/png;base64,{base64.b64encode(image_png).decode()}" alt="reklama">'
+    timeline = ""
+    v = report.get("video") or {}
+    if v.get("reklama_qismlari") is not None:  # video: advertising segments on a timeline
+        def mm(t: Any) -> str:
+            return "—" if t is None else f"{int(t // 60):02d}:{int(t % 60):02d}"
+
+        ids = [f.get("id", "") for f in report.get("topilmalar", [])]
+        trs = []
+        for q in v["reklama_qismlari"]:
+            mark = q.get("reklama_belgisi") or {}
+            mark_txt = ("bor: «" + e(mark.get("iqtibos") or "") + "»") if mark.get("bor") else (
+                "yo'q" if mark.get("bor") is False else "—")
+            claims = "".join(f"<li>{mm(c.get('vaqt_s'))} ({e(c.get('manba'))}, {e(c.get('turi'))}): «{e(c['iqtibos'])}»"
+                             + ("" if c.get("tasdiqlandi") else " <small>(matnda tasdiqlanmadi)</small>") + "</li>"
+                             for c in q.get("davolar", []))
+            trs.append(f"<tr><td>{mm(q['boshlanish_s'])}–{mm(q['tugash_s'])}</td>"
+                       f"<td><span class=\"badge {str(q.get('daraja', 'YASHIL')).lower()}\">{e(q.get('daraja'))}</span></td>"
+                       f"<td>{e(q.get('reklama_beruvchi') or '—')}</td><td>{mark_txt}</td>"
+                       f"<td>{e(', '.join(ids[i] for i in q.get('topilmalar', []) if i < len(ids)) or '—')}</td>"
+                       f"<td>{e(q.get('izoh'))}{'<ul>' + claims + '</ul>' if claims else ''}</td></tr>")
+        src = {"claude": "Claude (kadrlar + nutq), kodda tekshirilgan", "butun_video": "butun video bitta qism"}
+        speech = v.get("nutq") or {}
+        timeline = (f"<h2>Reklama qismlari (vaqt chizig'i)</h2><p class=\"meta\">Video {mm(v.get('davomiylik_s'))} · "
+                    f"qismlar: {e(src.get(v.get('qismlar_manbasi'), v.get('qismlar_manbasi')))} · nutq: "
+                    f"{e(v.get('nutq_holati'))}{' (' + e(speech.get('til')) + ')' if speech.get('til') else ''}</p>"
+                    "<table class=\"tl\"><tr><th>Vaqt</th><th>Daraja</th><th>Reklama beruvchi</th>"
+                    "<th>Reklama belgisi</th><th>Topilmalar</th><th>Izoh va da'volar</th></tr>"
+                    + ("".join(trs) or "<tr><td colspan=6>Reklama qismi topilmadi</td></tr>") + "</table>")
     for idx, t, png in frames or []:  # video: the frames the findings point to
         img += (f'<figure><img class="ad" src="data:image/png;base64,{base64.b64encode(png).decode()}" '
                 f'alt="kadr {idx}"><figcaption>Kadr {idx}, {t:.1f} s</figcaption></figure>')
@@ -513,16 +681,25 @@ def render_html(report: dict, image_png: bytes | None = None,
  .finding {{ border-left: 4px solid #999; padding: 4px 10px; margin: 10px 0; page-break-inside: avoid; }}
  blockquote {{ margin: 6px 0; padding: 6px 10px; background: #f1f3f8; border-left: 3px solid #4a5d8c; }}
  small, .meta {{ color: #555; }} .disclaimer {{ margin-top: 18px; font-size: 11px; color: #555; }}
+ ul.guess {{ color: #555; }} ul.guess li {{ margin: 6px 0; }}
+ .demo {{ background: #6a1b9a; color: #fff; font-weight: bold; padding: 6px 10px; border-radius: 4px; margin-bottom: 10px;
+          letter-spacing: 0.5px; }}
+ table.tl {{ border-collapse: collapse; width: 100%; font-size: 12px; }}
+ table.tl td, table.tl th {{ border: 1px solid #ccc; padding: 4px 6px; vertical-align: top; text-align: left; }}
 </style></head><body>
+{'<div class="demo">DEMO: namunaviy manbadan olingan material (to&#39;qima brendlar), haqiqiy qoidabuzarlik emas</div>' if (report.get('dalil') or {}).get('demo') else ''}
 <h1>Reklama tekshiruvi hisoboti</h1>
 <p class="meta">ID {e(report.get('id', ''))} · {e(report.get('yaratilgan', ''))} · kirish: {e(report.get('kirish_turi', ''))}
  · til: {e(report.get('til', ''))} · kategoriya: {e(report.get('kategoriya', ''))}
  · kanal: {e(report.get('kanal') or '—')} ({e(report.get('kanal_turi') or "turi noma'lum")})
- · sana: {e(report.get('sana') or '')} ({e(report.get('sana_manbasi') or '')})</p>
+ · sana: {e(report.get('sana') or '')} ({e(report.get('sana_manbasi') or '')})
+ · tahlil rejimi: <b>{e(_mode_label(report))}</b></p>
 <p><span class="level">{e(_LEVEL_TEXT.get(level, level))}</span></p>
 {sanction}
 <h2>Reklama</h2>{img}<div class="ad">{_highlight(report.get('matn', ''), report.get('topilmalar', []))}</div>
+{timeline}
 <h2>Topilmalar ({len(report.get('topilmalar', []))})</h2>{''.join(rows) or "<p>Topilma yo'q.</p>"}
+{guesses_html}
 {f'<h2>Eslatmalar</h2><ul>{notes}</ul>' if notes else ''}
 {f'<h2>Inspektor qarorlari</h2><ul>{reviews}</ul>' if reviews else ''}
 <p class="meta">Dalil: {evidence}</p>
@@ -560,6 +737,52 @@ def html_to_pdf(html_text: str, timeout: float = 90.0) -> bytes:
         if not out.exists() or out.stat().st_size == 0:
             raise HTTPException(500, "PDF tayyorlanmadi")
         return out.read_bytes()
+
+
+def warm_up(app: FastAPI) -> threading.Thread:
+    """Demo warm-up (scripts/serve.py): load the OCR models and print one tiny PDF in a background thread, so the
+    first real image and the first PDF are fast. Chrome's very first headless start after boot took ~7 s on the
+    demo Mac; the OCR models load on the first image. Errors are only printed: the server works without warm-up."""
+    svc = app.state.svc
+
+    def run() -> None:
+        import time
+
+        t0 = time.perf_counter()
+        try:
+            from PIL import Image
+
+            img = Image.new("RGB", (320, 80), "white")
+            with svc.ocr_lock:
+                svc.ocr(img)
+            print(f"[isitish] OCR tayyor: {time.perf_counter() - t0:.1f} s", flush=True)
+        except Exception as e:  # noqa: BLE001
+            print(f"[isitish] OCR yuklanmadi: {e}", flush=True)
+        t2 = time.perf_counter()
+        try:  # ASR models from .env (uz -> rubaiSTT, ru -> Whisper); missing ones are only reported
+            from .video_ads import asr_config, get_hf_asr, get_whisper
+
+            cfg = asr_config()
+            for name in dict.fromkeys([cfg["uz"], cfg["ru"]]):
+                t3 = time.perf_counter()
+                try:
+                    get_whisper() if name == "whisper" else get_hf_asr(name)
+                    print(f"[isitish] ASR {name} tayyor: {time.perf_counter() - t3:.1f} s", flush=True)
+                except Exception as e:  # noqa: BLE001 - not in the local cache: video works without speech
+                    print(f"[isitish] ASR {name} yuklanmadi: {type(e).__name__}: {str(e)[:160]}", flush=True)
+        except Exception as e:  # noqa: BLE001
+            print(f"[isitish] ASR: {e}", flush=True)
+        t1 = time.perf_counter()
+        try:
+            if find_browser() is not None:
+                html_to_pdf("<!doctype html><meta charset='utf-8'><p>isitish</p>", timeout=120.0)
+                print(f"[isitish] PDF tayyor: {time.perf_counter() - t1:.1f} s", flush=True)
+        except Exception as e:  # noqa: BLE001
+            print(f"[isitish] PDF ishlamadi: {e}", flush=True)
+
+    t = threading.Thread(target=run, name="isitish", daemon=True)
+    t.start()
+    return t
 
 
 # ------------------------------------------------------------------------------------------- web UI
@@ -616,7 +839,7 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         Path(data_dir or os.environ.get("AI17_DATA") or DEFAULT_DATA),
         Path(kesh_dir or os.environ.get("AI17_KESH") or DEFAULT_KESH),
         model_path if model_path is not None else os.environ.get("AI17_MODEL", str(DEFAULT_MODEL)),
-        (llm_mode or os.environ.get("LLM_MODE") or "none").strip().lower(),
+        (llm_mode or os.environ.get("LLM_MODE") or "none"),
         llm_model,
     )
     app = FastAPI(title="Reklama nazorati API", version=VERSION,
@@ -690,9 +913,13 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
                             izoh_matn: str = Query("", max_length=MAX_TEXT, description="Post matni (video ostidagi)"),
                             kanal: str | None = Query(None), manba_turi: str | None = Query(None),
                             sana: str | None = Query(None), havola: str | None = Query(None),
-                            majburiy: bool = Query(True)) -> dict:
-        """Video so'rov tanasida (multipart emas). Har ~2 s da yoki sahna o'zgarganda bitta kadr (ko'pi bilan 60),
-        kadrlar OCR'dan o'tadi, takroriy matn birlashtiriladi, keyin qoidalar. Nutq (STT) hali yo'q."""
+                            majburiy: bool = Query(True),
+                            fayl_nomi: str | None = Query(None, max_length=200,
+                                                          description="Asl fayl nomi (zaxira transkript uchun)"),
+                            fon: bool = Query(False, description="true: 202 va vazifa ID, holat GET /api/vazifa/{id}")):
+        """Video so'rov tanasida (multipart emas), 10 daqiqagacha. ffmpeg: kalit kadrlar (sahna almashishi yoki har
+        5 s, ko'pi bilan 12) va ovoz; nutq faster-whisper bilan matnga; Claude (LLM_MODE=claude) reklama qismlarini
+        topadi; har bir qism mavjud matn tahlilidan o'tadi. Kalit bo'lmasa butun video bitta qism. Natija keshlanadi."""
         from .video import VideoError
 
         ctype = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
@@ -703,14 +930,26 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             raise HTTPException(422, "Video bo'sh")
         if len(data) > MAX_VIDEO:
             raise HTTPException(413, "Video 100 MB dan katta")
+        kw = dict(izoh_matn=izoh_matn, kanal=kanal, manba_turi=manba_turi, sana=sana, havola=havola,
+                  majburiy=majburiy, fayl_nomi=fayl_nomi)
+        if fon:
+            from fastapi.responses import JSONResponse
+
+            return JSONResponse(svc.start_video_job(data, VIDEO_TYPES[ctype], **kw), status_code=202)
         from starlette.concurrency import run_in_threadpool
 
         try:
-            return await run_in_threadpool(svc.analyze_video, data, VIDEO_TYPES[ctype], izoh_matn=izoh_matn,
-                                           kanal=kanal, manba_turi=manba_turi, sana=sana, havola=havola,
-                                           majburiy=majburiy)
+            return await run_in_threadpool(svc.analyze_video, data, VIDEO_TYPES[ctype], **kw)
         except VideoError as e:
             raise HTTPException(422, str(e)) from e
+
+    @app.get("/api/vazifa/{job_id}", tags=["tahlil"])
+    def video_job(job_id: str) -> dict:
+        """Fon vazifasi holati: holat (kutilmoqda|ishlamoqda|tayyor|xato), bosqich, tayyor bo'lsa natija (hisobot)."""
+        job = svc.jobs.get(job_id)
+        if job is None or job.get("tur") != "video":
+            raise HTTPException(404, "Vazifa topilmadi")
+        return job
 
     @app.post("/api/analyze/url", tags=["tahlil"])
     def analyze_url(req: UrlRequest) -> dict:
@@ -884,6 +1123,113 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             # inspector feedback becomes a dataset later (docs/04): report id, finding, verdict
             f.write(json.dumps({"hisobot": rid, **item}, ensure_ascii=False) + "\n")
         return {"hisobot": rid, "korib_chiqish": report["korib_chiqish"]}
+
+    # ---------------------------------------------------------------- monitoring (web/src/lib/kuzatuv.ts)
+    @app.get("/api/monitoring/sources", tags=["kuzatuv"])
+    def monitoring_sources() -> list[dict]:
+        """Kuzatilayotgan Telegram kanallari va Instagram akkauntlari (30 kunlik tekshirilgan va qoidabuzarlik soni)."""
+        return svc.get_monitor().sources()
+
+    def admin(request: Request) -> tuple[str, str | None]:
+        """Changes need ADMIN_TOKEN (.env): header "Authorization: Bearer <token>" or "X-Admin-Token". -> (who, ip)"""
+        import hmac
+
+        want = os.environ.get("ADMIN_TOKEN", "")
+        auth = request.headers.get("authorization", "")
+        got = auth[7:].strip() if auth.lower().startswith("bearer ") else request.headers.get("x-admin-token", "")
+        if not want:
+            raise HTTPException(403, "Manbalarni o'zgartirish o'chiq: serverda ADMIN_TOKEN sozlanmagan (.env)")
+        if not got or not hmac.compare_digest(got.encode(), want.encode()):
+            raise HTTPException(401, "Admin kaliti noto'g'ri yoki berilmagan")
+        from urllib.parse import unquote
+
+        who = unquote(request.headers.get("x-admin-ism") or "").strip() or "admin"
+        return who[:100], request.client.host if request.client else None
+
+    def registry():
+        mon = svc.get_monitor()
+        if mon.registry is None:
+            raise HTTPException(409, "Kuzatuvchi qat'iy ro'yxat rejimida: manbalarni boshqarib bo'lmaydi")
+        return mon
+
+    @app.post("/api/monitoring/sources", tags=["kuzatuv"], status_code=201)
+    def monitoring_source_add(req: SourceAdd, request: Request) -> dict:
+        """Manba qo'shish (ADMIN_TOKEN). Telegram: @kanal, kanal yoki https://t.me/kanal bir xil. Instagram: Business
+        Discovery bilan tekshiriladi; token bo'lmasa ogohlantirish bilan saqlanadi. Takroriy manba qo'shilmaydi."""
+        from .monitoring import IgNotBusiness
+
+        who, ip = admin(request)
+        mon = registry()
+        try:
+            item, warning = mon.registry.add(req.platforma, req.username, req.izoh, req.qoshgan or who, ip,
+                                             verify=mon.verify_source)
+        except IgNotBusiness as e:
+            raise HTTPException(422, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(409 if "allaqachon" in str(e) else 422, str(e)) from e
+        return {"manba": mon._registry_row(item), "ogohlantirish": warning}
+
+    @app.patch("/api/monitoring/sources/{sid}", tags=["kuzatuv"])
+    def monitoring_source_patch(sid: str, req: SourcePatch, request: Request) -> dict:
+        """faol, izoh yoki nom (ADMIN_TOKEN). Har o'zgarish audit logga yoziladi."""
+        who, ip = admin(request)
+        mon = registry()
+        item = mon.registry.update(sid, req.qoshgan or who, ip, faol=req.faol, izoh=req.izoh, nom=req.nom)
+        if item is None:
+            raise HTTPException(404, "Manba topilmadi")
+        return {"manba": mon._registry_row(item)}
+
+    @app.delete("/api/monitoring/sources/{sid}", tags=["kuzatuv"])
+    def monitoring_source_delete(sid: str, request: Request) -> dict:
+        """Faolsizlantirish (ADMIN_TOKEN): manba butunlay o'chirilmaydi, eski bildirishnomalar va dalillar qoladi."""
+        who, ip = admin(request)
+        mon = registry()
+        item = mon.registry.update(sid, who, ip, faol=False)
+        if item is None:
+            raise HTTPException(404, "Manba topilmadi")
+        return {"manba": mon._registry_row(item)}
+
+    @app.get("/api/monitoring/audit", tags=["kuzatuv"])
+    def monitoring_audit(limit: int = Query(200, ge=1, le=2000)) -> list[dict]:
+        """Kim, qachon, qaysi manbani qo'shdi, o'zgartirdi yoki faolsizlantirdi (yangisi birinchi)."""
+        mon = svc.get_monitor()
+        return mon.registry.audit_rows(limit) if mon.registry is not None else []
+
+    @app.get("/api/monitoring/alerts", tags=["kuzatuv"])
+    def monitoring_alerts(holat: str | None = Query(None), platforma: str | None = Query(None),
+                          daraja: str | None = Query(None), limit: int = Query(200, ge=1, le=1000)) -> dict:
+        """Inspektor navbati: QIZIL birinchi, keyin SARIQ; daraja ichida yangisi birinchi."""
+        return svc.get_monitor().alerts(holat=holat, daraja=daraja, limit=limit, platforma=platforma)
+
+    @app.get("/api/monitoring/alerts/{aid}", tags=["kuzatuv"])
+    def monitoring_alert(aid: str) -> dict:
+        a = svc.get_monitor().alert(aid)
+        if a is None:
+            raise HTTPException(404, "Bildirishnoma topilmadi")
+        return a
+
+    @app.post("/api/monitoring/alerts/{aid}", tags=["kuzatuv"])
+    def monitoring_alert_update(aid: str, req: AlertUpdate) -> dict:
+        """Holat: yangi | korilmoqda (ko'rildi) | tasdiqlangan | rad_etilgan; oqilgan; izoh."""
+        try:
+            a = svc.get_monitor().update(aid, holat=req.holat, oqilgan=req.oqilgan, izoh=req.izoh)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        if a is None:
+            raise HTTPException(404, "Bildirishnoma topilmadi")
+        return a
+
+    @app.get("/api/monitoring/status", tags=["kuzatuv"])
+    def monitoring_status() -> dict:
+        """Manba (telethon | web | demo), kanallar, oxirgi va keyingi tekshiruv, xatolar."""
+        mon = svc.get_monitor()
+        mon._refresh_status()
+        return mon.status
+
+    @app.post("/api/monitoring/poll", tags=["kuzatuv"])
+    def monitoring_poll() -> dict:
+        """Hozir bir marta tekshirish (demo uchun): yangi postlar, saralash, tahlil."""
+        return svc.get_monitor().poll_once()
 
     @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH"], include_in_schema=False)
     def api_not_found(rest: str) -> None:

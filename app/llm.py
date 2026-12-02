@@ -31,7 +31,7 @@ from typing import Any
 
 from .law import ROOT
 
-MODES = ("none", "local", "claude", "claude_only")
+MODES = ("none", "local", "claude", "claude_only", "deepseek")
 MODEL_ALIASES = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5", "opus": "claude-opus-5-5"}
 DEFAULT_CLAUDE_MODEL = "opus"
 # input, output per 1M tokens. Cache write 1.25x input, cache read 0.1x input, Batch API 50% of everything.
@@ -40,8 +40,36 @@ PRICES = {"claude-haiku-5-5": (0.10, 0.50), "claude-sonnet-5-5": (2.00, 10.00), 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5"}
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
-DEFAULT_LOCAL_MODEL = os.environ.get("LLM_LOCAL_MODEL", "qwen3:4b-instruct-2507-q4_K_M")
-DATA_ABROAD = {"none": "yo'q", "local": "yo'q", "claude": "faqat noaniq holatlar", "claude_only": "hammasi"}
+DEFAULT_LOCAL_MODEL = os.environ.get("OLLAMA_MODEL") or os.environ.get("LLM_LOCAL_MODEL") or "qwen3:4b-instruct-2507-q4_K_M"
+# LLM_MODE names (.env): claude | ollama | rules; the older internal names still work
+MODE_ALIASES = {"rules": "none", "qoidalar": "none", "ollama": "local", "lokal": "local"}
+
+
+def normalize_mode(mode: str | None) -> str:
+    m = (mode or "none").strip().lower()
+    m = MODE_ALIASES.get(m, m)
+    return m if m in MODES else "none"
+
+
+def local_model() -> str:
+    """OLLAMA_MODEL is read at call time (python-dotenv may load .env after this module is imported)."""
+    return os.environ.get("OLLAMA_MODEL") or os.environ.get("LLM_LOCAL_MODEL") or DEFAULT_LOCAL_MODEL
+
+
+def provider_label(mode: str, model: str | None = None, fallback: bool = False) -> str:
+    """For reports and the dashboard: "Claude", "Lokal: <model>", "Qoidalar" or "Qoidalar (zaxira)"."""
+    if fallback:
+        return "Qoidalar (zaxira)"
+    mode = normalize_mode(mode)
+    if mode in ("claude", "claude_only"):
+        return "Claude"
+    if mode == "local":
+        return f"Lokal: {model or local_model()}"
+    if mode == "deepseek":
+        return f"DeepSeek: {model or deepseek_model()}"
+    return "Qoidalar"
+DATA_ABROAD = {"none": "yo'q", "local": "yo'q", "claude": "faqat noaniq holatlar", "claude_only": "hammasi",
+               "deepseek": "faqat noaniq holatlar"}
 
 # Product categories where several rules need understanding of claims (D + L in docs/03): health claims,
 # testimonials, guaranteed income, hidden credit terms. Not QIZIL yet there -> ask the LLM.
@@ -62,8 +90,11 @@ def model_name(mode: str, model: str | None = None) -> str | None:
     Written into evaluation reports, so /api/benchmark shows the model even when none was given."""
     if mode in ("claude", "claude_only"):
         return resolve_model(model)
+    mode = normalize_mode(mode)
     if mode == "local":
-        return model or DEFAULT_LOCAL_MODEL
+        return model or local_model()
+    if mode == "deepseek":
+        return model or deepseek_model()
     return None
 
 
@@ -214,6 +245,9 @@ class ClaudeBackend:
     """Claude via the official SDK: structured output, cached system prompt, refusal fallback (Opus/Sonnet)."""
 
     name = "claude"
+    provider = "claude"
+    label = "Claude"
+    vision = True
 
     def __init__(self, model: str | None = None, effort: str | None = None, max_tokens: int = 8000):
         if not load_api_key():
@@ -369,49 +403,253 @@ def make_image_reader(model: str | None = None, effort: str | None = None, backe
 
 
 class OllamaBackend:
-    """Local model through Ollama's HTTP API (MIT runtime; model licence Apache-2.0 or MIT)."""
+    """Local model through Ollama's HTTP API /api/chat (MIT runtime; model licence Apache-2.0 or MIT).
+
+    The same prompts and JSON schemas as Claude; `format` = the JSON schema (structured output), temperature 0.
+    `user` may be a string or Claude-style content blocks: text blocks are joined, image blocks go to `images`
+    (only if the model has the "vision" capability; otherwise the caller sends OCR text instead, see `vision`).
+    One retry; then LLMError (the caller falls back to the rules)."""
 
     name = "local"
+    provider = "ollama"
 
-    def __init__(self, model: str | None = None, url: str = OLLAMA_URL, num_ctx: int = 8192, timeout: float = 300):
+    def __init__(self, model: str | None = None, url: str | None = None, num_ctx: int | None = None,
+                 timeout: float | None = None, client: Any = None):
         import httpx
 
         self.httpx = httpx
-        self.model = model or DEFAULT_LOCAL_MODEL
-        self.url = url.rstrip("/")
-        self.num_ctx = num_ctx
-        self.timeout = timeout
+        self.model = model or local_model()
+        self.url = (url or os.environ.get("OLLAMA_URL") or OLLAMA_URL).rstrip("/")
+        self.num_ctx = num_ctx or int(os.environ.get("OLLAMA_NUM_CTX") or 24576)  # the law text is ~15K tokens
+        self.timeout = timeout or float(os.environ.get("OLLAMA_TIMEOUT") or 180)
+        self.client = client or httpx.Client(timeout=self.timeout)
+        self._vision: bool | None = None
+
+    @property
+    def label(self) -> str:
+        return f"Lokal: {self.model}"
 
     def available(self) -> bool:
         try:
-            r = self.httpx.get(f"{self.url}/api/tags", timeout=3)
-            return r.status_code == 200 and any(m.get("name", "").startswith(self.model.split(":")[0])
-                                                for m in r.json().get("models", []))
-        except self.httpx.HTTPError:
+            r = self.client.get(f"{self.url}/api/tags", timeout=3)
+            names = {m.get("name", "") for m in r.json().get("models", [])} if r.status_code == 200 else set()
+            return self.model in names or f"{self.model}:latest" in names
+        except (self.httpx.HTTPError, ValueError):
             return False
 
-    def complete(self, system: str, user: str, schema: dict) -> LLMReply:
+    @property
+    def vision(self) -> bool:
+        """Can the model read images? (/api/show capabilities contains "vision")."""
+        if self._vision is None:
+            try:
+                r = self.client.post(f"{self.url}/api/show", json={"model": self.model}, timeout=10)
+                self._vision = "vision" in (r.json().get("capabilities") or []) if r.status_code == 200 else False
+            except (self.httpx.HTTPError, ValueError):
+                self._vision = False
+        return self._vision
+
+    @staticmethod
+    def _message(user: Any, vision: bool) -> dict:
+        if isinstance(user, str):
+            return {"role": "user", "content": user}
+        texts, images = [], []
+        for block in user:
+            if block.get("type") == "text":
+                texts.append(block["text"])
+            elif block.get("type") == "image" and vision:
+                images.append(block["source"]["data"])  # base64, as Ollama wants it
+        msg = {"role": "user", "content": "\n".join(texts)}
+        if images:
+            msg["images"] = images
+        return msg
+
+    def complete(self, system: str, user: Any, schema: dict) -> LLMReply:
         last: Exception | None = None
         t0 = time.perf_counter()
-        for attempt in (1, 2):
+        has_images = not isinstance(user, str) and any(b.get("type") == "image" for b in user)
+        message = self._message(user, self.vision if has_images else False)
+        for attempt in (1, 2):  # one retry, then the rules
             try:
                 body = {
                     "model": self.model, "stream": False, "format": schema,
                     "options": {"temperature": 0, "num_ctx": self.num_ctx},
-                    "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                    "messages": [{"role": "system", "content": system}, message],
                 }
-                if self.model.startswith(("qwen3", "deepseek-r1")):
-                    body["think"] = False  # thinking models: answer directly (speed on 4 GB VRAM)
-                r = self.httpx.post(f"{self.url}/api/chat", timeout=self.timeout, json=body)
+                if self.model.startswith(("qwen3", "deepseek-r1")) and "instruct" not in self.model:
+                    body["think"] = False  # thinking models: answer directly
+                r = self.client.post(f"{self.url}/api/chat", timeout=self.timeout, json=body)
                 r.raise_for_status()
-                body = r.json()
-                data = json.loads(body["message"]["content"])
-                usage = {"input_tokens": int(body.get("prompt_eval_count") or 0),
-                         "output_tokens": int(body.get("eval_count") or 0)}
+                out = r.json()
+                data = json.loads(out["message"]["content"])
+                if not isinstance(data, dict):
+                    raise LLMError("JSON obyekt emas")
+                usage = {"input_tokens": int(out.get("prompt_eval_count") or 0),
+                         "output_tokens": int(out.get("eval_count") or 0)}
                 return LLMReply(data, self.model, usage, 0.0, (time.perf_counter() - t0) * 1000, attempt)
-            except (json.JSONDecodeError, KeyError, self.httpx.HTTPError) as e:
+            except (json.JSONDecodeError, KeyError, TypeError, ValueError, LLMError, self.httpx.HTTPError) as e:
                 last = e
-        raise LLMError(f"lokal LLM javobi olinmadi: {last}")
+        if isinstance(last, self.httpx.TimeoutException):
+            kind = f"javob vaqti tugadi ({self.timeout:g} s)"
+        elif isinstance(last, self.httpx.TransportError):
+            kind = "ulanib bo'lmadi"
+        else:
+            kind = "javob buzilgan yoki xato"
+        raise LLMError(f"Ollama ({self.model}) {kind}: {type(last).__name__}: {str(last)[:160]}")
+
+
+# DeepSeek API (OpenAI-format chat completions), per api-docs.deepseek.com: models deepseek-flash
+# (vision) and deepseek-v4-pro; response_format json_object only (no JSON schema); the word "json" and an example
+# must be in the prompt; content can come back blank. Prices per 1M tokens (USD): (cache hit, cache miss, output),
+# peak = 01:00-04:00 and 06:00-10:00 UTC Mon-Fri, off-peak = half.
+DEEPSEEK_URL = "https://api.deepseek.com"
+DEEPSEEK_PRICES_PEAK = {"deepseek-flash": (0.006, 0.30, 1.20), "deepseek-v4-pro": (0.044, 1.32, 3.96)}
+DEEPSEEK_VISION = {"deepseek-flash"}
+
+
+def deepseek_model() -> str:
+    return os.environ.get("DEEPSEEK_MODEL") or "deepseek-flash"
+
+
+def deepseek_cost(model: str, usage: dict, when=None) -> float:
+    import datetime as _dt
+
+    hit, miss, out = DEEPSEEK_PRICES_PEAK.get(model, (0.0, 0.0, 0.0))
+    now = when or _dt.datetime.now(_dt.timezone.utc)
+    peak = now.weekday() < 5 and (1 <= now.hour < 4 or 6 <= now.hour < 10)
+    k = 1.0 if peak else 0.5
+    cached = usage.get("cache_read_input_tokens", 0)
+    fresh = usage.get("input_tokens", 0)
+    return (cached * hit + fresh * miss + usage.get("output_tokens", 0) * out) * k / 1e6
+
+
+def schema_check(data: Any, schema: dict, path: str = "$") -> list[str]:
+    """Minimal JSON-schema check (object/array/string/integer/number/boolean, enum, required, anyOf, no extra keys):
+    DeepSeek has no structured output, so its answer is checked in code against the same schema."""
+    errs: list[str] = []
+    if "anyOf" in schema:
+        if all(schema_check(data, s, path) for s in schema["anyOf"]):
+            errs.append(f"{path}: hech bir variantga mos emas")
+        return errs
+    t = schema.get("type")
+    types = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
+    if t in types and not isinstance(data, types[t]):
+        return [f"{path}: {t} emas"]
+    if t in ("integer", "number"):
+        if isinstance(data, bool) or not isinstance(data, (int, float)) or (t == "integer" and not float(data).is_integer()):
+            return [f"{path}: {t} emas"]
+    if "enum" in schema and data not in schema["enum"]:
+        errs.append(f"{path}: ruxsat etilmagan qiymat {data!r}")
+    if t == "object":
+        for k in schema.get("required", []):
+            if k not in data:
+                errs.append(f"{path}.{k}: yo'q")
+        props = schema.get("properties", {})
+        for k, v in data.items():
+            if k in props:
+                errs += schema_check(v, props[k], f"{path}.{k}")
+            elif schema.get("additionalProperties") is False:
+                errs.append(f"{path}.{k}: ortiqcha maydon")
+    if t == "array" and "items" in schema:
+        for i, v in enumerate(data):
+            errs += schema_check(v, schema["items"], f"{path}[{i}]")
+    return errs
+
+
+class DeepSeekBackend:
+    """DeepSeek API through httpx (no new package). The same prompts as Claude; the JSON schema is appended to the
+    system prompt (json_object mode) and the answer is checked against it in code. Thinking off, temperature 0.
+    One retry (also on blank content or schema errors), then LLMError -> the rules (the caller)."""
+
+    name = "deepseek"
+    provider = "deepseek"
+
+    def __init__(self, model: str | None = None, key: str | None = None, url: str | None = None,
+                 timeout: float | None = None, client: Any = None):
+        import httpx
+
+        key = key or os.environ.get("DEEPSEEK_API_KEY")
+        if not key:
+            raise LLMError("DEEPSEEK_API_KEY topilmadi (.env). Kalitni .env ga yozing: DEEPSEEK_API_KEY=...")
+        self.httpx = httpx
+        self.key = key
+        self.model = model or deepseek_model()
+        self.url = (url or os.environ.get("DEEPSEEK_URL") or DEEPSEEK_URL).rstrip("/")
+        self.timeout = timeout or float(os.environ.get("DEEPSEEK_TIMEOUT") or 120)
+        self.client = client or httpx.Client(timeout=self.timeout)
+        self.vision = self.model in DEEPSEEK_VISION
+
+    @property
+    def label(self) -> str:
+        return f"DeepSeek: {self.model}"
+
+    def _safe(self, text: str) -> str:
+        return text.replace(self.key, "***")
+
+    def _user(self, user: Any) -> Any:
+        if isinstance(user, str):
+            return user
+        parts = []
+        for b in user:
+            if b.get("type") == "text":
+                parts.append({"type": "text", "text": b["text"]})
+            elif b.get("type") == "image" and self.vision:
+                src = b["source"]
+                parts.append({"type": "image_url",
+                              "image_url": {"url": f"data:{src['media_type']};base64,{src['data']}"}})
+        return parts
+
+    def complete(self, system: str, user: Any, schema: dict) -> LLMReply:
+        sys_text = (system + "\n\nJAVOB FORMATI: faqat bitta JSON obyekt (json), quyidagi JSON sxemaga to'liq mos, "
+                    "boshqa matnsiz:\n" + json.dumps(schema, ensure_ascii=False))
+        last: Exception | None = None
+        t0 = time.perf_counter()
+        thinking_ok = True
+        for attempt in (1, 2):
+            try:
+                body: dict[str, Any] = {
+                    "model": self.model, "temperature": 0, "max_tokens": 8000,
+                    "response_format": {"type": "json_object"},
+                    "messages": [{"role": "system", "content": sys_text}, {"role": "user", "content": self._user(user)}],
+                }
+                if thinking_ok:
+                    body["thinking"] = {"type": "disabled"}  # temperature has no effect in thinking mode
+                r = self.client.post(f"{self.url}/chat/completions", json=body, timeout=self.timeout,
+                                     headers={"Authorization": f"Bearer {self.key}"})
+                if r.status_code == 400 and thinking_ok and "thinking" in r.text:
+                    thinking_ok = False  # this account/model does not take the field: send without it
+                    raise LLMError("thinking maydoni qabul qilinmadi")
+                if r.status_code in (401, 403):
+                    raise LLMError(f"DeepSeek kaliti yaroqsiz ({r.status_code})")
+                r.raise_for_status()
+                out = r.json()
+                choice = out["choices"][0]
+                if choice.get("finish_reason") == "length":
+                    raise LLMError("javob max_tokens da kesildi")
+                text = (choice["message"].get("content") or "").strip()
+                if not text:
+                    raise LLMError("bo'sh javob")
+                data = json.loads(text)
+                problems = schema_check(data, schema)
+                if problems:
+                    raise LLMError("JSON sxemaga mos emas: " + "; ".join(problems[:3]))
+                u = out.get("usage") or {}
+                hit = int(u.get("prompt_cache_hit_tokens") or 0)
+                usage = {"input_tokens": int(u.get("prompt_tokens") or 0) - hit, "cache_read_input_tokens": hit,
+                         "output_tokens": int(u.get("completion_tokens") or 0)}
+                return LLMReply(data, out.get("model") or self.model, usage, deepseek_cost(self.model, usage),
+                                (time.perf_counter() - t0) * 1000, attempt)
+            except (json.JSONDecodeError, KeyError, IndexError, TypeError, ValueError, LLMError,
+                    self.httpx.HTTPError) as e:
+                if isinstance(e, LLMError) and "kaliti yaroqsiz" in str(e):
+                    raise
+                last = e
+        if isinstance(last, self.httpx.TimeoutException):
+            kind = f"javob vaqti tugadi ({self.timeout:g} s)"
+        elif isinstance(last, self.httpx.TransportError):
+            kind = "ulanib bo'lmadi"
+        else:
+            kind = "javob buzilgan yoki xato"
+        raise LLMError(self._safe(f"DeepSeek ({self.model}) {kind}: {type(last).__name__}: {str(last)[:160]}"))
 
 
 # --------------------------------------------------------------------------------------------
@@ -432,14 +670,26 @@ def ambiguous(res) -> tuple[bool, list[str]]:
     return bool(reasons), reasons
 
 
-def _guard(engine, items: list[dict], text: str):
+def unverified_item(engine, item: dict, problems: list[str], provider: str | None) -> dict:
+    """An LLM finding that did not pass the guard, as the LLM wrote it (for the "Tekshirilmagan taxminlar" section)."""
+    rule = engine.rules_by_id.get(str(item.get("qoida_id") or ""))
+    return {"qoida_id": item.get("qoida_id"), "nomi": rule.title if rule else None, "modda": item.get("modda"),
+            "llm_darajasi": item.get("daraja"), "iqtibos": item.get("iqtibos") or None,
+            "parcha": item.get("parcha") or None, "izoh": item.get("izoh") or None, "muammolar": problems,
+            "provayder": provider}
+
+
+def _guard(engine, items: list[dict], text: str, provider: str | None = None):
+    """-> (verified [(guard result, item)], unverified [dict], stats). Only verified findings reach the result."""
     from .guard import check_llm_finding
 
-    out, stats = [], {"rad_etildi": 0, "oylab_topilgan_modda": 0, "tasdiqlanmagan_iqtibos": 0, "parcha_topilmadi": 0}
+    out, unverified = [], []
+    stats = {"rad_etildi": 0, "oylab_topilgan_modda": 0, "tasdiqlanmagan_iqtibos": 0, "parcha_topilmadi": 0}
     for it in items:
         g = check_llm_finding(engine, it, text)
         if g.finding is None:
             stats["rad_etildi"] += 1
+            unverified.append(unverified_item(engine, it, g.problems, provider))
             continue
         if not g.ok:
             stats["rad_etildi"] += 1
@@ -450,8 +700,11 @@ def _guard(engine, items: list[dict], text: str):
                 stats["tasdiqlanmagan_iqtibos"] += 1
             elif "parcha" in p:
                 stats["parcha_topilmadi"] += 1
-        out.append((g, it))
-    return out, stats
+        if g.ok:
+            out.append((g, it))
+        else:
+            unverified.append(unverified_item(engine, it, g.problems, provider))
+    return out, unverified, stats
 
 
 def _note(text: str):
@@ -466,16 +719,21 @@ def resolve(text: str, res, meta: dict, backend, engine, mode: str):
     from .normalize import detect_language
     from .rules import AnalysisResult, Finding, _rank
 
-    stats: dict[str, Any] = {"chaqiruvlar": 0, "malumot_chetga": DATA_ABROAD.get(mode, "")}
+    stats: dict[str, Any] = {"chaqiruvlar": 0, "malumot_chetga": DATA_ABROAD.get(mode, ""),
+                             "provayder": getattr(backend, "label", None) or provider_label(mode)}
     if mode == "claude_only":
         system = system_prompt(engine)
         user = user_message(text, meta)
     else:
         send, reasons = ambiguous(res)
+        if not send and meta.get("llm_majburiy") and res.ad_status != "reklama_emas":
+            # a video segment Claude marked as advertising: its spoken claims need reading (video_ads, step 6)
+            send, reasons = True, ["video reklama qismi: nutqdagi va kadrdagi da'volarni tekshirish kerak"]
         if not send:
             return res, stats
-        # a small local model gets the compact prompt (rule list without the law text)
-        system = system_prompt(engine, include_law=getattr(backend, "name", "") != "local")
+        # the same prompt for every provider; OLLAMA_IXCHAM=1 drops the law text for a very small local model
+        compact = getattr(backend, "name", "") == "local" and os.environ.get("OLLAMA_IXCHAM") == "1"
+        system = system_prompt(engine, include_law=not compact)
         user = user_message(text, meta, res, reasons)
     schema = output_schema(engine)
     stats["chaqiruvlar"] = 1
@@ -483,6 +741,7 @@ def resolve(text: str, res, meta: dict, backend, engine, mode: str):
         reply = backend.complete(system, user, schema)
     except LLMError as e:
         stats["xato"] = 1
+        stats["zaxira_sababi"] = str(e)[:300]
         res.notes.append(_note(f"LLM ishlamadi ({e}): faqat qoidalar natijasi."))
         return res, stats
     stats.update({"model": reply.model, "kirish_tokenlar": reply.usage.get("input_tokens", 0)
@@ -491,8 +750,10 @@ def resolve(text: str, res, meta: dict, backend, engine, mode: str):
                   "llm_ms": round(reply.ms, 1), "urinishlar": reply.attempts})
     data = reply.data
     items = [it for it in data.get("topilmalar") or [] if isinstance(it, dict)]
-    guarded, gstats = _guard(engine, items, text)
+    guarded, unverified, gstats = _guard(engine, items, text, stats.get("provayder"))
     stats.update(gstats)
+    stats["taxminlar"] = len(unverified)
+    stats["javob"] = data  # the raw structured answer (shown in the report; the guard result is in topilmalar)
 
     if mode == "claude_only":
         # Claude's answer as it is (levels and articles as written), for the comparison; guard stats separate
@@ -512,7 +773,7 @@ def resolve(text: str, res, meta: dict, backend, engine, mode: str):
                              primary_category=data.get("kategoriya") or "boshqa", findings=findings,
                              level=level if status != "reklama_emas" else "YASHIL", sanction=None, notes=[],
                              obfuscated_words=[], elapsed_ms=reply.ms, ad_status=status,
-                             channel=res.channel, channel_type=res.channel_type)
+                             channel=res.channel, channel_type=res.channel_type, unverified=unverified)
         if status == "reklama_emas":
             out.findings = []
         return out, stats
@@ -531,14 +792,20 @@ def resolve(text: str, res, meta: dict, backend, engine, mode: str):
         res.ad_reasons = res.ad_reasons + ["LLM: reklama emas"]
     if res.primary_category == "boshqa" and data.get("kategoriya") not in (None, "", "boshqa", "reklama_emas"):
         res.primary_category = data["kategoriya"]
-    res.notes.append(_note(f"{reply.model}: {added} ta yangi topilma (tekshiruvdan o'tmagani SARIQ)."))
+    res.unverified.extend(unverified)
+    res.notes.append(_note(f"{reply.model}: {added} ta tasdiqlangan yangi topilma"
+                           + (f", {len(unverified)} ta tekshirilmagan taxmin (xavf bahosiga ta'sir qilmaydi)"
+                              if unverified else "") + "."))
     stats["qoshildi"] = added
     return res, stats
 
 
 def make_backend(mode: str, model: str | None = None, effort: str | None = None):
+    mode = normalize_mode(mode)
     if mode in ("claude", "claude_only"):
         return ClaudeBackend(model, effort)
+    if mode == "deepseek":
+        return DeepSeekBackend(model)
     if mode == "local":
         b = OllamaBackend(model)
         if not b.available():
@@ -552,6 +819,7 @@ def make_resolver(mode: str, model: str | None = None, effort: str | None = None
     """For scripts/eval.py: resolver(text, result, meta) -> (result, stats)."""
     from .rules import get_engine
 
+    mode = normalize_mode(mode)
     if mode == "none":
         return None
     backend = make_backend(mode, model, effort)
@@ -565,5 +833,4 @@ def make_resolver(mode: str, model: str | None = None, effort: str | None = None
 
 @lru_cache(maxsize=1)
 def current_mode() -> str:
-    mode = os.environ.get("LLM_MODE", "none").strip().lower()
-    return mode if mode in MODES else "none"
+    return normalize_mode(os.environ.get("LLM_MODE"))

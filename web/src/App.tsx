@@ -99,7 +99,7 @@ function ServerHolati() {
   if (h === undefined) return null
   const ok = h !== null
   const title = ok
-    ? `Server ${h.versiya} · ${h.qoidalar} qoida · ${LLM_REJIM[h.rejim.llm] ?? h.rejim.llm}${h.pdf ? '' : " · PDF yo'q"}`
+    ? `Server ${h.versiya} · ${h.qoidalar} qoida · ${h.rejim.provayder ?? LLM_REJIM[h.rejim.llm] ?? h.rejim.llm}${h.pdf ? '' : " · PDF yo'q"}`
     : "Server ishlamayapti: faqat namunalar ochiladi"
   return (
     <div
@@ -109,7 +109,7 @@ function ServerHolati() {
       }`}
     >
       <span className={`size-2 rounded-full ${ok ? 'bg-yashil' : 'bg-slate-400'}`} />
-      <span className="hidden md:inline">{ok ? `Server · ${LLM_REJIM[h.rejim.llm] ?? h.rejim.llm}` : 'Server oflayn'}</span>
+      <span className="hidden md:inline">{ok ? `Server · ${h.rejim.provayder ?? LLM_REJIM[h.rejim.llm] ?? h.rejim.llm}` : 'Server oflayn'}</span>
     </div>
   )
 }

@@ -1,0 +1,1082 @@
+"""Channel monitor (Telegram and Instagram): new posts -> cheap filter -> existing analysis -> inspector queue.
+
+Instagram: only the official Graph API, Business Discovery (IG_USER_ID, IG_ACCESS_TOKEN, IG_AKKAUNTLAR), or
+DEMO_INSTAGRAM=<folder> with saved posts. A video with media_url goes to the video pipeline; without it (the API
+omits it for some videos) the caption and thumbnail are checked and the alert says "video qo'lda yuklansin".
+No scraping libraries. The filter, the seen ids and the queue are shared with Telegram.
+
+Telegram sources (in this order, the first that works):
+  1. Telethon (TG_API_ID, TG_API_HASH and a logged-in session file; login once: scripts/tg_login.py);
+  2. the public web preview t.me/s/<kanal> (app/telegram.py, no account);
+  3. demo: DEMO_KANAL=<folder> with postlar.json; one post comes out per poll as a "new post"
+     (for the demo when the internet or the account does not work). DEMO_KANAL replaces 1 and 2.
+
+Every post id is remembered per channel (seen.json): a post is never analysed twice, also after a restart.
+The filter (no LLM) keeps posts with commercial signals (uz/ru keywords, a link, a phone number, or media without
+text). The reason is stored for every post, also for the ones it drops (postlar.jsonl).
+Analysis uses the existing pipelines: Service.analyze_text / analyze_image / analyze_video (video <= 10 minutes).
+QIZIL and SARIQ results become alerts for the inspector queue (GET /api/monitoring/alerts, QIZIL first).
+
+Settings (.env): TG_KANALLAR (comma separated), KUZATUV_DAQIQA (poll interval, minutes, may be fractional),
+KUZATUV_LIMIT (posts per channel per poll), TG_API_ID, TG_API_HASH, TG_SESSION, DEMO_KANAL, KUZATUV (0 = off).
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import re
+import threading
+import time
+import uuid
+from pathlib import Path
+from typing import Any, Callable
+
+from .law import ROOT
+
+LEVEL_ORDER = {"QIZIL": 0, "SARIQ": 1, "YASHIL": 2}
+STATES = ("yangi", "korilmoqda", "tasdiqlangan", "rad_etilgan")
+VIDEO_MAX_S = 600.0
+
+
+def _now() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def _env(name: str, default: str = "") -> str:
+    return (os.environ.get(name) or default).strip()
+
+
+def channels_from_env() -> list[str]:
+    from .telegram import CHANNEL_RE
+
+    out = []
+    for raw in re.split(r"[,\s]+", _env("TG_KANALLAR")):
+        name = raw.strip().lstrip("@").removeprefix("https://t.me/").removeprefix("t.me/").strip("/")
+        if name and CHANNEL_RE.match(name) and name not in out:
+            out.append(name)
+    return out
+
+
+# --------------------------------------------------------------------------------------------
+# Cheap filter (no LLM)
+# --------------------------------------------------------------------------------------------
+
+KEYWORDS = {
+    "narx": ["narx", "narxi", "so'm", "som", "сўм", "сум", "цена", "стоимость", "руб", "$"],
+    "chegirma": ["chegirma", "aksiya", "skidka", "скидк", "акция", "распродаж", "bonus", "бонус", "sovg'a", "подарок",
+                 "bepul", "бесплатно", "-%", "%"],
+    "promokod": ["promokod", "promo kod", "промокод", "kupon", "купон"],
+    "buyurtma": ["buyurtma", "zakaz", "заказ", "sotib oling", "sotuvda", "sotiladi", "купить", "купите", "доставка",
+                 "yetkazib", "dostavka", "oformit", "оформ", "kredit", "кредит", "muddatli", "рассрочк", "bo'lib to'lash"],
+    "havola": ["havola", "ssilka", "ссылк", "link in bio", "linkda", "tavsifda", "описани", "bio"],
+}
+PHONE_RE = re.compile(r"(?:\+?998[\s\-()]*\d{2}[\s\-()]*\d{3}[\s\-]*\d{2}[\s\-]*\d{2})|(?:\b\d{2}[\s\-]\d{3}[\s\-]\d{2}[\s\-]\d{2}\b)")
+LINK_RE = re.compile(r"(?:https?://|www\.|\bt\.me/|@[A-Za-z0-9_]{4,}bot\b)", re.I)
+
+
+def _fold(text: str) -> str:
+    from .normalize import unify_apostrophes
+
+    return unify_apostrophes(text or "").lower()
+
+
+def triage(text: str, has_image: bool = False, has_video: bool = False) -> tuple[bool, list[str]]:
+    """-> (to full analysis?, reasons). Passes on any commercial signal, or on media without text (OCR/ASR decide)."""
+    t = _fold(text)
+    reasons = []
+    for group, words in KEYWORDS.items():
+        hit = next((w for w in words if w in t and (w not in ("%", "$", "som") or re.search(
+            r"\d\s*%|\$\s*\d|\d\s*\$|\d\s*som\b", t))), None)
+        if hit:
+            reasons.append(f"kalit so'z ({group}): {hit}")
+    if PHONE_RE.search(text or ""):
+        reasons.append("telefon raqami")
+    if LINK_RE.search(text or ""):
+        reasons.append("havola")
+    if (has_image or has_video) and len(t.strip()) < 40:
+        reasons.append("matnsiz " + ("video" if has_video else "rasm") + ": OCR/ASR bilan tekshiriladi")
+    return bool(reasons), reasons or ["tijoriy belgi yo'q (narx, chegirma, promokod, buyurtma, havola, telefon)"]
+
+
+# --------------------------------------------------------------------------------------------
+# Sources. A post: {kanal, id, sana, matn, havola, korishlar, rasm: bytes|None, rasm_ext, video: bytes|None,
+#                    video_ext, video_s, video_url, kanal_nomi}
+# --------------------------------------------------------------------------------------------
+
+class SourceError(RuntimeError):
+    pass
+
+
+class IgNotBusiness(SourceError):
+    pass
+
+
+IG_NOT_BUSINESS = "Bu akkaunt Business/Creator emas, API orqali kuzatib bo'lmaydi"
+
+
+class WebSource:
+    """t.me/s/<kanal> (public channels, no account)."""
+    name = "web"
+
+    def __init__(self, limit: int = 20):
+        self.limit = limit
+
+    def fetch(self, channel: str, after_id: int) -> list[dict]:
+        from . import telegram
+
+        posts = telegram.fetch_recent(channel, self.limit)
+        out = []
+        for p in sorted(posts, key=lambda x: x["id"]):
+            if p["id"] <= after_id:
+                continue
+            out.append({"kanal": channel, "id": p["id"], "sana": p.get("sana") or _now(), "matn": p.get("matn") or "",
+                        "havola": p.get("havola"), "korishlar": p.get("korishlar"),
+                        "rasm_url": (p.get("rasm_urllar") or [None])[0], "video_url": p.get("video_url"),
+                        "video_s": p.get("video_s"), "video_bor": bool(p.get("video")),
+                        "media_korinmaydi": bool(p.get("media_korinmaydi"))})
+        return out
+
+    def load_media(self, post: dict) -> None:
+        from . import telegram
+
+        if post.get("video_url") and (post.get("video_s") or 0) <= VIDEO_MAX_S:
+            post["video"], post["video_ext"] = telegram.download_video(post["video_url"]), ".mp4"
+        if post.get("rasm_url") and not post.get("video"):
+            img = telegram.download_image(post["rasm_url"])
+            if img:
+                post["rasm"], post["rasm_ext"] = img, ".png" if img[:8] == b"\x89PNG\r\n\x1a\n" else ".jpg"
+
+
+class TelethonSource:
+    """A logged-in Telegram account (Telethon). Raises SourceError if not configured or not logged in."""
+    name = "telethon"
+
+    def __init__(self, api_id: str, api_hash: str, session: str, limit: int = 20):
+        if not api_id or not api_hash:
+            raise SourceError("TG_API_ID / TG_API_HASH yo'q")
+        if not Path(session + ".session").exists() and not Path(session).exists():
+            raise SourceError(f"Telethon sessiyasi yo'q ({session}.session): scripts/tg_login.py bilan bir marta kiring")
+        self.api_id, self.api_hash, self.session, self.limit = int(api_id), api_hash, session, limit
+        self.titles: dict[str, str] = {}
+        self._run(self._check())
+
+    def _run(self, coro):
+        import asyncio
+
+        loop = asyncio.new_event_loop()
+        try:
+            return loop.run_until_complete(coro)
+        finally:
+            loop.close()
+
+    def _client(self):
+        from telethon import TelegramClient
+
+        return TelegramClient(self.session, self.api_id, self.api_hash)
+
+    async def _check(self):
+        c = self._client()
+        await c.connect()
+        try:
+            if not await c.is_user_authorized():
+                raise SourceError("Telethon sessiyasi tasdiqlanmagan: scripts/tg_login.py bilan qayta kiring")
+        finally:
+            await c.disconnect()
+
+    async def _fetch(self, channel: str, after_id: int) -> list[dict]:
+        c = self._client()
+        await c.connect()
+        out = []
+        try:
+            ent = await c.get_entity(channel)
+            self.titles[channel] = getattr(ent, "title", None) or channel
+            msgs = await c.get_messages(ent, limit=self.limit, min_id=after_id)
+            for m in sorted(msgs, key=lambda x: x.id):
+                post = {"kanal": channel, "id": m.id, "sana": m.date.isoformat() if m.date else _now(),
+                        "matn": m.message or "", "havola": f"https://t.me/{channel}/{m.id}",
+                        "korishlar": getattr(m, "views", None), "kanal_nomi": self.titles[channel]}
+                if m.video or m.gif:
+                    dur = next((getattr(a, "duration", None) for a in (m.document.attributes or [])
+                                if hasattr(a, "duration")), None) if m.document else None
+                    post["video_bor"], post["video_s"] = True, float(dur) if dur else None
+                    size = getattr(m.document, "size", 0) or 0
+                    if (dur is None or dur <= VIDEO_MAX_S) and size <= 100 * 1024 * 1024:
+                        post["video"], post["video_ext"] = await m.download_media(file=bytes), ".mp4"
+                elif m.photo:
+                    post["rasm"], post["rasm_ext"] = await m.download_media(file=bytes), ".jpg"
+                out.append(post)
+        finally:
+            await c.disconnect()
+        return out
+
+    def fetch(self, channel: str, after_id: int) -> list[dict]:
+        return self._run(self._fetch(channel, after_id))
+
+    def load_media(self, post: dict) -> None:  # media comes with the message
+        pass
+
+
+class DemoSource:
+    """DEMO_KANAL folder: postlar.json = [{"kanal", "kanal_nomi"?, "matn", "rasm"?, "video"?, "korishlar"?}, ...]
+    (rasm/video: paths relative to the folder). One post per poll, in order, as a new post with today's date."""
+    name = "demo"
+
+    def __init__(self, folder: str | Path):
+        self.folder = Path(folder)
+        if not self.folder.is_absolute():
+            self.folder = ROOT / self.folder
+        f = self.folder / "postlar.json"
+        if not f.exists():
+            raise SourceError(f"demo kanal topilmadi: {f}")
+        self.posts = json.loads(f.read_text(encoding="utf-8"))
+        for i, p in enumerate(self.posts, 1):
+            p.setdefault("id", i)
+            p.setdefault("kanal", "demo_kanal")
+
+    def channels(self) -> list[str]:
+        return list(dict.fromkeys(p["kanal"] for p in self.posts))
+
+    def fetch(self, channel: str, after_id: int) -> list[dict]:
+        nxt = [p for p in self.posts if p["kanal"] == channel and p["id"] > after_id]
+        if not nxt:
+            return []
+        p = dict(nxt[0])  # one new post per poll
+        post = {"kanal": channel, "id": p["id"], "sana": _now(), "matn": p.get("matn") or "",
+                "havola": p.get("havola") or f"https://t.me/{channel}/{p['id']}", "korishlar": p.get("korishlar"),
+                "kanal_nomi": p.get("kanal_nomi"), "demo": True}
+        if p.get("rasm"):
+            path = self.folder / p["rasm"]
+            post["rasm"], post["rasm_ext"] = path.read_bytes(), path.suffix.lower()
+        if p.get("video"):
+            path = self.folder / p["video"]
+            if path.exists():
+                post["video"], post["video_ext"], post["video_bor"] = path.read_bytes(), path.suffix.lower(), True
+        return [post]
+
+    def load_media(self, post: dict) -> None:
+        pass
+
+
+# --------------------------------------------------------------------------------------------
+# Instagram: only the official Graph API (Business Discovery). No scraping libraries.
+# --------------------------------------------------------------------------------------------
+
+IG_FIELDS = "id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp"
+IG_PRODUCT = {"REELS": "reels", "STORY": "story"}
+
+
+def accounts_from_env() -> list[str]:
+    out = []
+    for raw in re.split(r"[,\s]+", _env("IG_AKKAUNTLAR")):
+        name = raw.strip().lstrip("@").removeprefix("https://www.instagram.com/").removeprefix(
+            "https://instagram.com/").removeprefix("instagram.com/").strip("/")
+        if name and re.fullmatch(r"[A-Za-z0-9._]{1,30}", name) and name not in out:
+            out.append(name)
+    return out
+
+
+def _ig_post(username: str, m: dict) -> dict:
+    """A Graph API media object -> a monitor post (media bytes are loaded later by load_media)."""
+    kind = m.get("media_type") or "IMAGE"
+    product = m.get("media_product_type") or ""
+    return {"platforma": "instagram", "kanal": username, "id": str(m["id"]), "sana": m.get("timestamp") or _now(),
+            "matn": m.get("caption") or "", "havola": m.get("permalink"), "media_turi": kind,
+            "material_turi": IG_PRODUCT.get(product, "video" if kind == "VIDEO" else "post"),
+            "video_bor": kind == "VIDEO", "media_url": m.get("media_url"), "thumbnail_url": m.get("thumbnail_url")}
+
+
+class InstagramSource:
+    """GET /{IG_USER_ID}?fields=business_discovery.username(<u>){...,media{...}} (Instagram Graph API).
+    The access token is sent as a parameter and never written to logs or errors."""
+    name = "instagram_api"
+    platform = "instagram"
+
+    def __init__(self, user_id: str, token: str, limit: int = 20, version: str | None = None, client: Any = None):
+        if not user_id or not token:
+            raise SourceError("IG_USER_ID / IG_ACCESS_TOKEN yo'q")
+        import httpx
+
+        self.user_id, self.token, self.limit = user_id, token, limit
+        self.base = f"https://graph.facebook.com/{version or _env('IG_API_VERSION', 'v21.0')}"
+        self.client = client or httpx.Client(timeout=60.0, follow_redirects=True)
+        self.titles: dict[str, str] = {}
+        self.followers: dict[str, int] = {}
+
+    def _safe(self, text: str) -> str:
+        return text.replace(self.token, "***") if self.token else text
+
+    def fetch(self, username: str, after_id: Any = None) -> list[dict]:
+        fields = (f"business_discovery.username({username}){{username,name,followers_count,"
+                  f"media.limit({self.limit}){{{IG_FIELDS}}}}}")
+        try:
+            r = self.client.get(f"{self.base}/{self.user_id}", params={"fields": fields, "access_token": self.token})
+        except Exception as e:  # noqa: BLE001 - the message may contain the URL with the token
+            raise SourceError(self._safe(f"Instagram API'ga ulanib bo'lmadi: {type(e).__name__}")) from None
+        try:
+            data = r.json()
+        except ValueError:
+            data = {}
+        if r.status_code != 200 or "error" in data:
+            err = (data.get("error") or {}) if isinstance(data, dict) else {}
+            raise SourceError(self._safe(f"Instagram API xatosi {r.status_code}: {err.get('message') or 'javob yo`q'}"
+                                         f" (kod {err.get('code')})"))
+        bd = data.get("business_discovery") or {}
+        if bd.get("name"):
+            self.titles[username] = bd["name"]
+        if bd.get("followers_count") is not None:
+            self.followers[username] = int(bd["followers_count"])
+        media = (bd.get("media") or {}).get("data") or []
+        return sorted((_ig_post(username, m) for m in media if m.get("id")), key=lambda p: p["sana"])
+
+    def verify(self, username: str) -> dict:
+        """Before adding: is it a Business/Creator account? -> {"nomi", "obunachilar"}. IgNotBusiness otherwise."""
+        fields = f"business_discovery.username({username}){{username,name,followers_count}}"
+        try:
+            r = self.client.get(f"{self.base}/{self.user_id}", params={"fields": fields, "access_token": self.token})
+        except Exception as e:  # noqa: BLE001 - the message may contain the URL with the token
+            raise SourceError(self._safe(f"Instagram API'ga ulanib bo'lmadi: {type(e).__name__}")) from None
+        try:
+            data = r.json()
+        except ValueError:
+            data = {}
+        err = data.get("error") if isinstance(data, dict) else None
+        if r.status_code == 200 and not err and data.get("business_discovery"):
+            bd = data["business_discovery"]
+            return {"nomi": bd.get("name") or bd.get("username") or username, "obunachilar": bd.get("followers_count")}
+        code = (err or {}).get("code")
+        if code == 190:
+            raise SourceError("Instagram token yaroqsiz yoki muddati o'tgan (IG_ACCESS_TOKEN)")
+        if code in (4, 17, 32, 613):
+            raise SourceError("Instagram API so'rovlar limiti tugadi, birozdan keyin urinib ko'ring")
+        raise IgNotBusiness(IG_NOT_BUSINESS)
+
+    def _download(self, url: str, max_bytes: int = 100 * 1024 * 1024) -> bytes | None:
+        try:
+            with self.client.stream("GET", url) as r:
+                if r.status_code != 200:
+                    return None
+                buf = bytearray()
+                for chunk in r.iter_bytes():
+                    buf += chunk
+                    if len(buf) > max_bytes:
+                        return None
+                return bytes(buf)
+        except Exception:  # noqa: BLE001 - no media: the caption is still analysed
+            return None
+
+    def load_media(self, post: dict) -> None:
+        load_ig_media(post, self._download)
+
+
+def load_ig_media(post: dict, get: Callable[[str], bytes | None]) -> None:
+    """VIDEO with media_url -> the video pipeline. VIDEO without it (Business Discovery omits it, e.g. for
+    copyrighted audio) -> caption + thumbnail, flagged "video qo'lda yuklansin". IMAGE/CAROUSEL -> the image."""
+    if post.get("media_turi") == "VIDEO":
+        data = get(post["media_url"]) if post.get("media_url") else None
+        if data:
+            post["video"], post["video_ext"] = data, ".mp4"
+            return
+        post["video_qolda"] = True
+        thumb = get(post["thumbnail_url"]) if post.get("thumbnail_url") else None
+        if thumb:
+            post["rasm"], post["rasm_ext"] = thumb, ".png" if thumb[:8] == b"\x89PNG\r\n\x1a\n" else ".jpg"
+        return
+    url = post.get("media_url") or post.get("thumbnail_url")
+    data = get(url) if url else None
+    if data:
+        post["rasm"], post["rasm_ext"] = data, ".png" if data[:8] == b"\x89PNG\r\n\x1a\n" else ".jpg"
+
+
+class DemoInstagramSource:
+    """DEMO_INSTAGRAM folder: postlar.json = [{"akkaunt", "nomi"?, "obunachilar"?, "media": {Graph API media object;
+    media_url / thumbnail_url are file names in the folder, or null}}]. One post per poll, in order."""
+    name = "instagram_demo"
+    platform = "instagram"
+    uses_seen = True
+
+    def __init__(self, folder: str | Path):
+        self.folder = Path(folder)
+        if not self.folder.is_absolute():
+            self.folder = ROOT / self.folder
+        f = self.folder / "postlar.json"
+        if not f.exists():
+            raise SourceError(f"Instagram demo topilmadi: {f}")
+        self.items = json.loads(f.read_text(encoding="utf-8"))
+        self.titles = {i["akkaunt"]: i["nomi"] for i in self.items if i.get("nomi")}
+        self.followers = {i["akkaunt"]: i["obunachilar"] for i in self.items if i.get("obunachilar")}
+
+    def channels(self) -> list[str]:
+        return list(dict.fromkeys(i["akkaunt"] for i in self.items))
+
+    def fetch(self, username: str, after_id: Any = None, seen: set | None = None) -> list[dict]:
+        for i in self.items:
+            if i["akkaunt"] == username and str(i["media"]["id"]) not in (seen or set()):
+                post = _ig_post(username, i["media"])
+                post["sana"] = _now()  # a "new" post in the demo
+                post["demo"] = True
+                return [post]
+        return []
+
+    def _read(self, name: str) -> bytes | None:
+        p = self.folder / name
+        return p.read_bytes() if p.exists() else None
+
+    def load_media(self, post: dict) -> None:
+        load_ig_media(post, self._read)
+
+
+# --------------------------------------------------------------------------------------------
+# Monitor: state on disk, one poll, the background loop, the alert queue
+# --------------------------------------------------------------------------------------------
+
+
+def normalize_username(platform: str, raw: str) -> str:
+    """'@kanal', 'kanal', 'https://t.me/kanal', 't.me/s/kanal/123' -> 'kanal' (Telegram);
+    '@akk', 'https://www.instagram.com/akk/' -> 'akk' (Instagram). Lowercase: both are case-insensitive.
+    ValueError if it is not a valid name."""
+    from .telegram import CHANNEL_RE
+
+    v = (raw or "").strip()
+    v = re.sub(r"^(?:https?://)?(?:www\.)?", "", v, flags=re.I)
+    if platform == "telegram":
+        v = re.sub(r"^(?:t\.me|telegram\.me|telegram\.dog)/(?:s/)?", "", v, flags=re.I)
+        v = v.lstrip("@").split("?")[0].split("/")[0].strip()
+        if not CHANNEL_RE.match(v):
+            raise ValueError("Telegram kanal nomi noto'g'ri: 4-64 belgi, lotin harflari, raqam va _ (masalan, @kanal yoki "
+                             "https://t.me/kanal)")
+        return v.lower()
+    if platform == "instagram":
+        v = re.sub(r"^(?:instagram\.com|instagr\.am)/", "", v, flags=re.I)
+        v = v.lstrip("@").split("?")[0].strip("/").split("/")[0].strip()
+        if not re.fullmatch(r"[A-Za-z0-9._]{1,30}", v):
+            raise ValueError("Instagram akkaunt nomi noto'g'ri (masalan, @akkaunt yoki https://www.instagram.com/akkaunt/)")
+        return v.lower()
+    raise ValueError("platforma: telegram yoki instagram")
+
+
+class SourceRegistry:
+    """Monitored sources (monitoring/manbalar_royxati.json) and the audit log (monitoring/audit.jsonl).
+
+    On the first run TG_KANALLAR, IG_AKKAUNTLAR and the demo folders are imported; after that the .env lists are not
+    used. A source is never removed: "delete" sets faol=false, so old alerts and evidence keep their source."""
+
+    FIELDS = ("id", "platforma", "username", "nom", "izoh", "faol", "qoshgan", "qoshilgan_vaqt", "oxirgi_tekshiruv",
+              "oxirgi_xato", "auditoriya")
+
+    def __init__(self, folder: Path, seed: Callable[[], list[tuple[str, str]]] | None = None):
+        self.dir = Path(folder)
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.path = self.dir / "manbalar_royxati.json"
+        self.lock = threading.RLock()
+        if not self.path.exists():
+            items = []
+            for platform, name in (seed() if seed else []):
+                try:
+                    u = normalize_username(platform, name)
+                except ValueError:
+                    continue
+                if not any(i["id"] == f"{platform[:2]}-{u}" for i in items):
+                    items.append(self._new(platform, u, None, None, "import (.env)"))
+            self._write(items)
+            for i in items:
+                self.audit("import", i["id"], "import (.env)", None, i)
+
+    @staticmethod
+    def _new(platform: str, username: str, nom: str | None, izoh: str | None, who: str) -> dict:
+        return {"id": f"{'tg' if platform == 'telegram' else 'ig'}-{username}", "platforma": platform,
+                "username": username, "nom": nom or username, "izoh": izoh, "faol": True, "qoshgan": who,
+                "qoshilgan_vaqt": _now(), "oxirgi_tekshiruv": None, "oxirgi_xato": None, "auditoriya": None}
+
+    def _read(self) -> list[dict]:
+        try:
+            return json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return []
+
+    def _write(self, items: list[dict]) -> None:
+        tmp = self.path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp.replace(self.path)
+
+    def audit(self, action: str, sid: str, who: str, before: dict | None, after: dict | None, ip: str | None = None) -> None:
+        row = {"vaqt": _now(), "kim": who, "ip": ip, "amal": action, "manba": sid, "oldin": before, "keyin": after}
+        with open(self.dir / "audit.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    def audit_rows(self, limit: int = 200) -> list[dict]:
+        p = self.dir / "audit.jsonl"
+        if not p.exists():
+            return []
+        rows = [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
+        return rows[-limit:][::-1]
+
+    def all(self) -> list[dict]:
+        with self.lock:
+            return self._read()
+
+    def get(self, sid: str) -> dict | None:
+        return next((i for i in self.all() if i["id"] == sid), None)
+
+    def active(self, platform: str) -> list[str]:
+        return [i["username"] for i in self.all() if i["platforma"] == platform and i["faol"]]
+
+    def add(self, platform: str, raw: str, izoh: str | None, who: str, ip: str | None = None,
+            verify: Callable[[str, str], tuple[dict | None, str | None]] | None = None) -> tuple[dict, str | None]:
+        """-> (source, warning). ValueError: bad name or duplicate. IgNotBusiness: not a Business/Creator account."""
+        u = normalize_username(platform, raw)
+        sid = f"{'tg' if platform == 'telegram' else 'ig'}-{u}"
+        with self.lock:
+            items = self._read()
+            old = next((i for i in items if i["id"] == sid), None)
+            if old is not None and old["faol"]:
+                raise ValueError(f"Bu manba allaqachon kuzatilmoqda: {sid}")
+            info, warning = verify(platform, u) if verify else (None, None)
+            if old is not None:  # an inactive source is switched on again (its history stays)
+                before = dict(old)
+                old.update({"faol": True, "izoh": izoh if izoh is not None else old.get("izoh")})
+                if info:
+                    old.update({"nom": info.get("nomi") or old["nom"], "auditoriya": info.get("obunachilar")})
+                self._write(items)
+                self.audit("qayta_yoqildi", sid, who, before, old, ip)
+                return old, warning
+            item = self._new(platform, u, (info or {}).get("nomi"), izoh, who)
+            item["auditoriya"] = (info or {}).get("obunachilar")
+            items.append(item)
+            self._write(items)
+            self.audit("qoshildi", sid, who, None, item, ip)
+            return item, warning
+
+    def update(self, sid: str, who: str, ip: str | None = None, **fields) -> dict | None:
+        allowed = {k: v for k, v in fields.items() if k in ("faol", "izoh", "nom") and v is not None}
+        with self.lock:
+            items = self._read()
+            item = next((i for i in items if i["id"] == sid), None)
+            if item is None:
+                return None
+            before = dict(item)
+            item.update(allowed)
+            if item == before:
+                return item
+            self._write(items)
+            action = ("faolsizlantirildi" if allowed.get("faol") is False else "yoqildi") if "faol" in allowed \
+                and allowed["faol"] != before["faol"] else "ozgartirildi"
+            self.audit(action, sid, who, before, item, ip)
+            return item
+
+    def record(self, platform: str, username: str, *, checked: bool = False, error: str | None = None,
+               title: str | None = None, audience: int | None = None) -> None:
+        """The monitor writes the check time / last error (no audit: this is not a user change)."""
+        sid = f"{'tg' if platform == 'telegram' else 'ig'}-{username}"
+        with self.lock:
+            items = self._read()
+            item = next((i for i in items if i["id"] == sid), None)
+            if item is None:
+                return
+            if checked:
+                item["oxirgi_tekshiruv"] = _now()
+                item["oxirgi_xato"] = None
+            if error is not None:
+                item["oxirgi_xato"] = f"{_now()} {error}"[:400]
+            if title and item.get("nom") in (None, "", username):
+                item["nom"] = title
+            if audience is not None:
+                item["auditoriya"] = audience
+            self._write(items)
+
+
+class Feed:
+    """One platform: a source and its channels/accounts."""
+
+    def __init__(self, platform: str, source: Any, channels: list[str], note: str | None = None):
+        self.platform, self.source, self.channels, self.note = platform, source, channels, note
+
+    def key(self, ch: str) -> str:  # telegram keys stay plain (seen.json of the first version)
+        return ch if self.platform == "telegram" else f"ig:{ch}"
+
+class Monitor:
+    """Registry mode (default): the active sources are re-read from SourceRegistry on every poll, so sources added
+    in the dashboard are monitored without a restart. Fixed mode: `channels` or `feeds` given (tests, scripts)."""
+
+    def __init__(self, svc: Any, data_dir: Path, channels: list[str] | None = None, source: Any = None,
+                 interval_min: float | None = None, feeds: list[Feed] | None = None,
+                 platform_sources: dict[str, Any] | None = None):
+        self.svc = svc
+        self.dir = Path(data_dir)
+        (self.dir / "alerts").mkdir(parents=True, exist_ok=True)
+        self.lock = threading.RLock()
+        self.interval_min = interval_min if interval_min is not None else float(_env("KUZATUV_DAQIQA", "10") or 10)
+        self.limit = int(_env("KUZATUV_LIMIT", "20") or 20)
+        self._pending_error = None
+        self.registry: SourceRegistry | None = None
+        self._fixed: list[Feed] | None = None
+        self.notes: dict[str, str | None] = {}
+        self.platform_sources: dict[str, Any] = {}
+        if feeds is not None:
+            self._fixed = feeds
+        elif channels is not None:
+            self._fixed = [Feed("telegram", source, channels)] if source is not None else self._fixed_from_env(channels)
+        else:
+            self.platform_sources = dict(platform_sources or {})
+            if source is not None:
+                self.platform_sources.setdefault("telegram", source)
+            if "telegram" not in self.platform_sources:
+                self.platform_sources["telegram"], self.notes["telegram"] = self._pick_source()
+            if "instagram" not in self.platform_sources:
+                self.platform_sources["instagram"], self.notes["instagram"] = self._pick_instagram()
+            self.registry = SourceRegistry(self.dir, seed=self._seed)
+        self.seen: dict[str, list] = self._load("seen.json", {})
+        self.meta: dict[str, dict] = self._load("manbalar.json", {})
+        self.status = {"oxirgi_tekshiruv": None, "keyingi": None, "xatolar": [], "ishlayapti": False,
+                       "interval_daqiqa": self.interval_min}
+        self._refresh_status()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    # -- feeds (fixed, or rebuilt from the registry) --
+    @property
+    def feeds(self) -> list[Feed]:
+        if self._fixed is not None:
+            return self._fixed
+        out = []
+        for pl in ("telegram", "instagram"):
+            src = self.platform_sources.get(pl)
+            if src is not None:
+                out.append(Feed(pl, src, self.registry.active(pl), self.notes.get(pl)))
+        return out
+
+    @property
+    def source(self):  # first-version attributes (Telegram)
+        tg = next((f for f in self.feeds if f.platform == "telegram"), None)
+        return tg.source if tg else None
+
+    @property
+    def source_note(self):
+        tg = next((f for f in self.feeds if f.platform == "telegram"), None)
+        return tg.note if tg else None
+
+    @property
+    def channels(self) -> list[str]:
+        tg = next((f for f in self.feeds if f.platform == "telegram"), None)
+        return tg.channels if tg else []
+
+    def _refresh_status(self) -> None:
+        self.status.update({"manba": self.source.name if self.source else None, "manba_izoh": self.source_note,
+                            "kanallar": self.channels,
+                            "manbalar": [{"platforma": f.platform, "manba": f.source.name, "izoh": f.note,
+                                          "akkauntlar": f.channels} for f in self.feeds]})
+
+    def _seed(self) -> list[tuple[str, str]]:
+        """First run: TG_KANALLAR, IG_AKKAUNTLAR and the demo folders go into the registry."""
+        out = [("telegram", c) for c in channels_from_env()] + [("instagram", a) for a in accounts_from_env()]
+        for pl in ("telegram", "instagram"):
+            src = self.platform_sources.get(pl)
+            if src is not None and hasattr(src, "channels"):
+                out += [(pl, c) for c in src.channels()]
+        return out
+
+    def _pick_instagram(self):
+        demo_ig = _env("DEMO_INSTAGRAM")
+        if demo_ig:
+            return DemoInstagramSource(demo_ig), "demo rejimi (DEMO_INSTAGRAM)"
+        try:
+            return InstagramSource(_env("IG_USER_ID"), _env("IG_ACCESS_TOKEN"), self.limit), None
+        except SourceError as e:
+            return None, str(e)
+
+    def _fixed_from_env(self, channels: list[str]) -> list[Feed]:
+        src, note = self._pick_source()
+        return [Feed("telegram", src, channels, note)]
+
+    def _pick_source(self):
+        demo = _env("DEMO_KANAL")
+        if demo:
+            return DemoSource(demo), "demo rejimi (DEMO_KANAL)"
+        try:
+            return TelethonSource(_env("TG_API_ID"), _env("TG_API_HASH"),
+                                  _env("TG_SESSION", str(self.dir / "kuzatuv")), self.limit), None
+        except SourceError as e:
+            return WebSource(self.limit), f"t.me/s/ zaxira yo'li: {e}"
+        except Exception as e:  # noqa: BLE001 - no network / Telegram error: the web preview
+            return WebSource(self.limit), f"t.me/s/ zaxira yo'li: Telethon ishlamadi ({type(e).__name__}: {e})"
+
+    # -- persistence --
+    def _load(self, name: str, default):
+        p = self.dir / name
+        try:
+            return json.loads(p.read_text(encoding="utf-8")) if p.exists() else default
+        except (OSError, json.JSONDecodeError):
+            return default
+
+    def _save(self, name: str, data) -> None:
+        p = self.dir / name
+        tmp = p.with_suffix(p.suffix + ".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp.replace(p)
+
+    def _log(self, row: dict) -> None:
+        with open(self.dir / "postlar.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    # -- one poll --
+    def poll_once(self) -> dict:
+        """Fetch new posts of every channel/account, filter, analyse. -> counts."""
+        counts = {"yangi_postlar": 0, "saralashdan_otdi": 0, "tahlil": 0, "bildirishnoma": 0, "xato": 0}
+        with self.lock:
+            if getattr(self, "_pending_error", None):
+                self._error(self._pending_error)
+                self._pending_error = None
+            feeds = self.feeds  # registry mode: the active sources are read again on every poll
+            for feed in feeds:
+                for ch in feed.channels:
+                    self._poll_channel(feed, ch, counts)
+            if self.registry is not None:  # active sources of a platform without a configured API
+                for pl in ("telegram", "instagram"):
+                    if self.platform_sources.get(pl) is None:
+                        for u in self.registry.active(pl):
+                            self.registry.record(pl, u, error=self.notes.get(pl) or f"{pl} manbasi sozlanmagan")
+            self._refresh_status()
+            self.status["oxirgi_tekshiruv"] = _now()
+            self.status["oxirgi_natija"] = counts
+        return counts
+
+    def _poll_channel(self, feed: Feed, ch: str, counts: dict) -> None:
+        key = feed.key(ch)
+        seen_list = self.seen.get(key, [])
+        seen = {str(x) for x in seen_list}
+        ints = [int(x) for x in seen_list if str(x).isdigit()]
+        after = max(ints) if ints and feed.platform == "telegram" else 0
+        try:
+            if getattr(feed.source, "uses_seen", False):
+                posts = feed.source.fetch(ch, after, seen=seen)
+            else:
+                posts = feed.source.fetch(ch, after)
+        except Exception as e:  # noqa: BLE001 - one channel's error does not stop the others
+            self._error(f"{feed.platform}/{ch}: {type(e).__name__}: {str(e)[:200]}")
+            if self.registry is not None:
+                self.registry.record(feed.platform, ch, error=f"{type(e).__name__}: {str(e)[:200]}")
+            counts["xato"] += 1
+            return
+        m = self.meta.setdefault(key, {"tekshirilgan": [], "qoidabuzarlik": []})
+        m["oxirgi_tekshiruv"] = _now()
+        if getattr(feed.source, "titles", {}).get(ch):
+            m["nomi"] = feed.source.titles[ch]
+        if getattr(feed.source, "followers", {}).get(ch) is not None:
+            m["auditoriya"] = feed.source.followers[ch]
+        if self.registry is not None:
+            self.registry.record(feed.platform, ch, checked=True, title=m.get("nomi"), audience=m.get("auditoriya"))
+        for post in posts:
+            if str(post["id"]) in seen:
+                continue
+            post.setdefault("platforma", feed.platform)
+            post["_feed"] = feed
+            if post.get("kanal_nomi"):
+                m["nomi"] = post["kanal_nomi"]
+            counts["yangi_postlar"] += 1
+            self._handle(post, m, counts)
+            seen.add(str(post["id"]))
+            new = [*seen_list, post["id"]]
+            seen_list = new
+            self.seen[key] = new[-5000:]
+            self._save("seen.json", self.seen)  # after each post: a crash never analyses it twice
+        self._save("manbalar.json", self.meta)
+
+    def _error(self, text: str) -> None:
+        self.status["xatolar"] = (self.status["xatolar"] + [f"{_now()} {text}"])[-20:]
+
+    def _handle(self, post: dict, meta: dict, counts: dict) -> None:
+        has_img = bool(post.get("rasm") or post.get("rasm_url") or post.get("thumbnail_url")
+                       or (post.get("media_url") and not post.get("video_bor")))
+        has_vid = bool(post.get("video_bor") or post.get("video"))
+        ok, reasons = triage(post.get("matn", ""), has_img, has_vid)
+        if not ok and post.get("media_korinmaydi"):
+            reasons = ["media t.me/s/ da ko'rinmaydi (katta video yoki boshqa turdagi media): Telethon bilan o'qiladi",
+                       *reasons]
+        row = {"vaqt": _now(), "platforma": post.get("platforma", "telegram"), "kanal": post["kanal"], "id": post["id"],
+               "sana": post.get("sana"),
+               "havola": post.get("havola"), "saralash": {"otdi": ok, "sabablar": reasons}, "hisobot": None,
+               "daraja": None, "xato": None}
+        if not ok:
+            self._log(row)
+            return
+        counts["saralashdan_otdi"] += 1
+        try:
+            (post["_feed"].source if post.get("_feed") else self.source).load_media(post)
+            rep = self._analyze(post)
+            counts["tahlil"] += 1
+            row.update({"hisobot": rep["id"], "daraja": rep["daraja"], "kirish": rep["kirish_turi"],
+                        "video_qolda": bool(post.get("video_qolda"))})
+            meta["tekshirilgan"] = (meta.get("tekshirilgan", []) + [_now()])[-2000:]
+            if rep["daraja"] in ("QIZIL", "SARIQ"):
+                meta["qoidabuzarlik"] = (meta.get("qoidabuzarlik", []) + [_now()])[-2000:]
+                row["bildirishnoma"] = self._alert(post, rep, reasons)
+                counts["bildirishnoma"] += 1
+        except Exception as e:  # noqa: BLE001 - the post is logged with its error; the queue continues
+            row["xato"] = f"{type(e).__name__}: {str(e)[:300]}"
+            counts["xato"] += 1
+            self._error(f"{post.get('platforma', 'telegram')}/{post['kanal']}/{post['id']}: {row['xato']}")
+        self._log(row)
+
+    def _analyze(self, post: dict) -> dict:
+        svc, kw = self.svc, {"kanal": post["kanal"], "sana": (post.get("sana") or "")[:10] or None,
+                             "havola": post.get("havola")}
+        extra = {"post_sanasi": post.get("sana"), "korishlar": post.get("korishlar"), "manba": "kuzatuv",
+                 "platforma": post.get("platforma", "telegram")}
+        if post.get("demo"):
+            extra["demo"] = True  # demo source: shown as DEMO on the card and in the PDF
+        if post.get("video_qolda"):
+            extra["video_qolda"] = "Instagram API video faylini bermadi: caption va muqova tekshirildi, video qo'lda yuklansin"
+        if post.get("video"):
+            from .video import VideoError
+
+            try:
+                return svc.analyze_video(post["video"], post.get("video_ext") or ".mp4", izoh_matn=post.get("matn") or "",
+                                         fayl_nomi=f"{post['kanal']}_{post['id']}{post.get('video_ext') or '.mp4'}",
+                                         dalil_extra=extra, **kw)
+            except VideoError as e:  # too long / broken: the text and thumbnail are still checked
+                extra["video_xato"] = str(e)
+        if post.get("rasm"):
+            return svc.analyze_image(post["rasm"], post.get("rasm_ext") or ".jpg", izoh_matn=post.get("matn") or "",
+                                     kirish_turi="havola", dalil_extra=extra, **kw)
+        return svc.analyze_text(post.get("matn") or "", kirish_turi="havola", dalil_extra=extra, **kw)
+
+    def _alert(self, post: dict, rep: dict, reasons: list[str]) -> str:
+        aid = uuid.uuid4().hex[:12]
+        material = {"tur": post.get("material_turi") or ("video" if rep["kirish_turi"] == "video" else "post"),
+                    "havola": post.get("havola"), "korishlar": _views(post.get("korishlar"))}
+        if post.get("video_qolda"):
+            material["video_qolda"] = True  # the queue shows "video qo'lda yuklansin"
+        if rep["kirish_turi"] == "video":
+            v = rep.get("video") or {}
+            # the card shows the frame of the most severe finding (not the video's first frame)
+            worst = sorted((f for f in rep.get("topilmalar", []) if f.get("kadrlar")),
+                           key=lambda f: (LEVEL_ORDER.get(f["daraja"], 3), f.get("vaqt_s") or 0))
+            frame = worst[0]["kadrlar"][0]["indeks"] if worst else 0
+            material.update({"davomiylik_s": v.get("davomiylik_s"),
+                             "rasm": f"/api/reports/{rep['id']}/kadr/{frame}?belgilangan=1",
+                             "rasm_shakli": "tik" if (v.get("olcham") or [16, 9])[1] > (v.get("olcham") or [16, 9])[0]
+                             else "yotiq"})
+            q = [x for x in (v.get("reklama_qismlari") or []) if x.get("topilmalar")]
+            if q:
+                material["boshlanish_s"] = q[0]["boshlanish_s"]
+        elif (rep.get("dalil") or {}).get("fayl"):
+            material.update({"rasm": f"/api/reports/{rep['id']}/rasm",
+                             "rasm_shakli": "tik" if material["tur"] in ("reels", "story") else "kvadrat"})
+        else:
+            material["rasm"] = None
+        alert = {"id": aid, "yaratilgan": _now(), "holat": "yangi", "oqilgan": False, "izoh": None,
+                 "platforma": post.get("platforma", "telegram"), "kanal": post["kanal"], "post_id": post["id"],
+                 "post_sanasi": post.get("sana"), "video_qolda": bool(post.get("video_qolda")),
+                 "demo": bool(post.get("demo")),
+                 "material": material, "hisobot_id": rep["id"], "saralash": reasons}
+        self._save(f"alerts/{aid}.json", alert)
+        return aid
+
+    # -- background loop --
+    def start(self) -> None:
+        if self._thread and self._thread.is_alive():
+            return
+        self._stop.clear()
+        self._thread = threading.Thread(target=self._loop, name="kuzatuv", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def _loop(self) -> None:
+        self.status["ishlayapti"] = True
+        while not self._stop.is_set():
+            try:
+                self.poll_once()
+            except Exception as e:  # noqa: BLE001
+                self._error(f"tekshiruv: {type(e).__name__}: {e}")
+            wait = max(5.0, self.interval_min * 60)
+            self.status["keyingi"] = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=wait)).isoformat(
+                timespec="seconds")
+            self._stop.wait(wait)
+        self.status["ishlayapti"] = False
+
+    # -- queue (shapes of web/src/lib/kuzatuv.ts) --
+    def source_row(self, ch: str, platform: str = "telegram") -> dict:
+        key = ch if platform == "telegram" else f"ig:{ch}"
+        m = self.meta.get(key, {})
+        since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30)).isoformat()
+        active = any(f.platform == platform and ch in f.channels for f in self.feeds)
+        common = {"oxirgi_tekshiruv": m.get("oxirgi_tekshiruv") or "", "faol": active,
+                  "tekshirilgan": sum(1 for x in m.get("tekshirilgan", []) if x >= since),
+                  "qoidabuzarlik": sum(1 for x in m.get("qoidabuzarlik", []) if x >= since)}
+        if platform == "instagram":
+            return {"id": f"ig-{ch}", "platforma": "instagram", "nomi": m.get("nomi") or ch, "handle": f"@{ch}",
+                    "havola": f"https://www.instagram.com/{ch}/", "auditoriya": m.get("auditoriya"), "tur": "bloger",
+                    **common}
+        info = self.svc.engine.channels.get(ch.lower(), {}) if hasattr(self.svc.engine, "channels") else {}
+        return {"id": f"tg-{ch}", "platforma": "telegram", "nomi": m.get("nomi") or info.get("nomi") or ch,
+                "handle": f"@{ch}", "havola": f"https://t.me/{ch}", "auditoriya": m.get("auditoriya"),
+                "tur": info.get("turi") or "boshqa", **common}
+
+    def sources(self) -> list[dict]:
+        if self.registry is not None:  # every registered source, the inactive ones too (their history stays)
+            alerts = self._alerts_raw()
+            return [self._registry_row(i, alerts) for i in self.registry.all()]
+        pairs = [(f.platform, ch) for f in self.feeds for ch in f.channels]
+        pairs += [("instagram", k[3:]) if k.startswith("ig:") else ("telegram", k) for k in self.meta]
+        return [self.source_row(ch, pl) for pl, ch in dict.fromkeys(pairs)]
+
+    def _registry_row(self, item: dict, alerts: list[dict] | None = None) -> dict:
+        """The queue's source shape (web/src/lib/kuzatuv.ts KuzatuvManbasi) + the registry fields."""
+        row = self.source_row(item["username"], item["platforma"])
+        alerts = self._alerts_raw() if alerts is None else alerts
+        n = sum(1 for a in alerts if a["kanal"] == item["username"] and a.get("platforma", "telegram") == item["platforma"])
+        row.update({"nomi": item.get("nom") or row["nomi"], "faol": item["faol"],
+                    "auditoriya": item.get("auditoriya") if item.get("auditoriya") is not None else row["auditoriya"],
+                    "oxirgi_tekshiruv": item.get("oxirgi_tekshiruv") or row["oxirgi_tekshiruv"],
+                    "username": item["username"], "nom": item.get("nom"), "izoh": item.get("izoh"),
+                    "qoshgan": item.get("qoshgan"), "qoshilgan_vaqt": item.get("qoshilgan_vaqt"),
+                    "oxirgi_xato": item.get("oxirgi_xato"), "bildirishnomalar": n})
+        return row
+
+    def verify_source(self, platform: str, username: str) -> tuple[dict | None, str | None]:
+        """Before adding: Instagram -> Business Discovery (IgNotBusiness), Telegram -> the public channel's title.
+        A missing token or a network error only gives a warning (the source is saved)."""
+        if platform == "instagram":
+            src = self.platform_sources.get("instagram")
+            if src is None or not hasattr(src, "verify"):
+                if isinstance(src, DemoInstagramSource):
+                    known = username in src.channels()
+                    return ({"nomi": src.titles.get(username), "obunachilar": src.followers.get(username)},
+                            None if known else "Demo rejimi: akkaunt Instagram API bilan tekshirilmadi")
+                return None, ("Instagram API sozlanmagan (IG_USER_ID / IG_ACCESS_TOKEN): akkaunt tekshirilmadi, "
+                              "token qo'yilgach kuzatiladi")
+            try:
+                return src.verify(username), None
+            except IgNotBusiness:
+                raise
+            except SourceError as e:
+                return None, f"Akkaunt tekshirilmadi: {e}"
+        if isinstance(self.platform_sources.get("telegram"), (DemoSource, TelethonSource)):
+            return None, None  # demo, or an account that may also read private channels: checked on the next poll
+        try:
+            from .telegram import fetch_channel_info
+
+            info = fetch_channel_info(username)
+        except Exception as e:  # noqa: BLE001 - offline: saved, checked on the next poll
+            return None, f"Kanal tekshirilmadi ({type(e).__name__}): keyingi tekshiruvda ko'riladi"
+        if info is None:
+            raise ValueError(f"Ochiq Telegram kanali topilmadi: @{username} (yopiq kanal t.me/s/ orqali ko'rinmaydi)")
+        return info, None
+
+    def _alerts_raw(self) -> list[dict]:
+        out = []
+        for p in (self.dir / "alerts").glob("*.json"):
+            try:
+                out.append(json.loads(p.read_text(encoding="utf-8")))
+            except (OSError, json.JSONDecodeError):
+                continue
+        return out
+
+    def _full(self, a: dict, report: dict | None = None) -> dict:
+        rep = report or self.svc.load(a["hisobot_id"])
+        since = a["yaratilgan"]
+        pl = a.get("platforma", "telegram")
+        earlier = sum(1 for x in self._alerts_raw() if x["kanal"] == a["kanal"] and x.get("platforma", "telegram") == pl
+                      and x["yaratilgan"] < since)
+        return {"id": a["id"], "yaratilgan": a["yaratilgan"], "holat": a["holat"], "oqilgan": a["oqilgan"],
+                "izoh": a["izoh"], "manba": self.source_row(a["kanal"], pl), "material": a["material"],
+                "takroriy": earlier, "post_sanasi": a.get("post_sanasi"), "saralash": a.get("saralash", []),
+                "video_qolda": bool(a.get("video_qolda")),
+                "demo": bool(a.get("demo") or (rep.get("dalil") or {}).get("demo")),
+                "tahlil_rejimi": mode_label(rep), "hisobot": rep}
+
+    def row(self, a: dict) -> dict:
+        full = self._full(a)
+        h = full.pop("hisobot")
+        tops = sorted(h.get("topilmalar", []), key=lambda f: (LEVEL_ORDER.get(f["daraja"], 3), len(f["moddalar"])))
+        parts = list(dict.fromkeys(p["matn"] for f in tops for p in f.get("parchalar", [])))[:4]
+        return {**full, "daraja": h["daraja"], "sarlavha": tops[0]["nomi"] if tops else "Qoidabuzarlik ehtimoli",
+                "moddalar": sorted({m for f in h.get("topilmalar", []) for m in f["moddalar"]}),
+                "topilmalar": len(h.get("topilmalar", [])), "taxminlar": len(h.get("taxminlar") or []),
+                "hisobot_id": h["id"], "parchalar": parts,
+                "matn_boshi": (h.get("matn") or "")[:240]}
+
+    def alerts(self, holat: str | None = None, daraja: str | None = None, limit: int = 200,
+               platforma: str | None = None) -> dict:
+        rows = []
+        for a in self._alerts_raw():
+            try:
+                rows.append(self.row(a))
+            except Exception:  # noqa: BLE001 - a report file was removed: skip the alert
+                continue
+        if holat == "faol":
+            rows = [r for r in rows if r["holat"] in ("yangi", "korilmoqda")]
+        elif holat:
+            rows = [r for r in rows if r["holat"] == holat]
+        if daraja:
+            rows = [r for r in rows if r["daraja"] == daraja]
+        if platforma:
+            rows = [r for r in rows if r["manba"]["platforma"] == platforma]
+        # QIZIL first, then SARIQ; newest first inside a level
+        rows.sort(key=lambda r: r["yaratilgan"], reverse=True)
+        rows.sort(key=lambda r: LEVEL_ORDER.get(r["daraja"], 3))
+        return {"jami": len(rows), "oqilmagan": sum(1 for r in rows if not r["oqilgan"]), "bildirishnomalar": rows[:limit]}
+
+    def alert(self, aid: str) -> dict | None:
+        p = self.dir / "alerts" / f"{aid}.json"
+        if not re.fullmatch(r"[0-9a-f]{12}", aid or "") or not p.exists():
+            return None
+        return self._full(json.loads(p.read_text(encoding="utf-8")))
+
+    def update(self, aid: str, holat: str | None = None, oqilgan: bool | None = None, izoh: str | None = None) -> dict | None:
+        with self.lock:
+            p = self.dir / "alerts" / f"{aid}.json"
+            if not re.fullmatch(r"[0-9a-f]{12}", aid or "") or not p.exists():
+                return None
+            a = json.loads(p.read_text(encoding="utf-8"))
+            if holat is not None:
+                if holat not in STATES:
+                    raise ValueError(f"holat: {', '.join(STATES)}")
+                a["holat"] = holat
+                if holat != "yangi":
+                    a["oqilgan"] = True
+            if oqilgan is not None:
+                a["oqilgan"] = bool(oqilgan)
+            if izoh is not None:
+                a["izoh"] = izoh.strip() or None
+            a["ozgartirilgan"] = _now()
+            self._save(f"alerts/{aid}.json", a)
+            return self._full(a)
+
+
+def mode_label(report: dict) -> str:
+    """Which provider made the report: "Claude", "Lokal: <model>", "Qoidalar" (rules mode) or "Qoidalar (zaxira)"
+    (an LLM was configured but did not answer). Older reports without rejim.provayder: derived from rejim.llm."""
+    rejim = report.get("rejim") or {}
+    if rejim.get("provayder"):
+        return rejim["provayder"]
+    if rejim.get("llm") in ("claude", "claude_only") and not rejim.get("llm_xato"):
+        return "Claude"
+    if rejim.get("llm") == "local" and not rejim.get("llm_xato"):
+        return f"Lokal: {rejim.get('llm_model') or 'model'}"
+    return "Qoidalar (zaxira)" if rejim.get("llm_xato") else "Qoidalar"
+
+
+def _views(v: Any) -> int | None:
+    """'12.3K' / '1.2M' / 1234 -> int."""
+    if v is None or v == "":
+        return None
+    if isinstance(v, (int, float)):
+        return int(v)
+    m = re.fullmatch(r"([\d.,]+)\s*([KkMm]?)", str(v).strip())
+    if not m:
+        return None
+    n = float(m.group(1).replace(",", "."))
+    return int(n * {"k": 1e3, "m": 1e6}.get(m.group(2).lower(), 1))
+
+
+def start_from_env(svc: Any) -> Monitor | None:
+    """For scripts/serve.py: start the monitor (KUZATUV=0 disables). Always on otherwise: sources added in the
+    dashboard live in the registry, so the .env lists may be empty after the first run."""
+    if _env("KUZATUV", "1") == "0":
+        return None
+    mon = Monitor(svc, Path(svc.data_dir) / "monitoring")
+    mon.start()
+    return mon

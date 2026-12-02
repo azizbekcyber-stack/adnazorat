@@ -28,6 +28,14 @@ export interface KuzatuvManbasi {
   oxirgi_tekshiruv: string
   tekshirilgan: number // 30 kunda tekshirilgan material
   qoidabuzarlik: number // 30 kunda
+  // Manbalarni boshqarish (server registri; namunada yo'q)
+  username?: string
+  nom?: string | null
+  izoh?: string | null
+  qoshgan?: string | null
+  qoshilgan_vaqt?: string | null
+  oxirgi_xato?: string | null
+  bildirishnomalar?: number
 }
 
 export interface Material {
@@ -39,6 +47,7 @@ export interface Material {
   boshlanish_s?: number // uzun videoda reklama qismi boshlanishi
   rasm?: string | null // kreativ yoki kadr: /api/monitoring/alerts/{id}/rasm. Matnli postda null
   rasm_shakli?: RasmShakli
+  video_qolda?: boolean // Instagram API video faylini bermadi: caption va muqova tekshirildi, video qo'lda yuklansin
 }
 
 export interface Bildirishnoma {
@@ -51,6 +60,8 @@ export interface Bildirishnoma {
   material: Material
   takroriy: number // shu manbaning 30 kundagi oldingi qoidabuzarliklari
   hisobot: Hisobot
+  demo?: boolean // demo manbadan (DEMO_KANAL / DEMO_INSTAGRAM): haqiqiy qoidabuzarlik emas
+  tahlil_rejimi?: string // "Claude" | "Lokal: <model>" | "Qoidalar" | "Qoidalar (zaxira)"
 }
 
 export interface BildirishnomaQator extends Omit<Bildirishnoma, 'hisobot'> {
@@ -58,6 +69,7 @@ export interface BildirishnomaQator extends Omit<Bildirishnoma, 'hisobot'> {
   sarlavha: string
   moddalar: number[]
   topilmalar: number
+  taxminlar?: number // tekshirilmagan LLM taxminlari (xavfga ta'sir qilmaydi)
   hisobot_id: string
   parchalar: string[] // reklamadagi qoidabuzar so'zlar (kartada ko'rinadi)
   matn_boshi: string // rasm bo'lmasa kartada matn ko'rsatiladi
@@ -330,3 +342,64 @@ export function yangilanishniKuzat(fn: () => void) {
   window.addEventListener(YANGILANDI, fn)
   return () => window.removeEventListener(YANGILANDI, fn)
 }
+
+// ------------------------------------------------------------------ manbalarni boshqarish (admin)
+// O'zgartirish ADMIN_TOKEN bilan (brauzerda saqlanadi), o'qish hammaga ochiq.
+
+const ADMIN_KALIT = 'ai17_admin_kalit'
+const ADMIN_ISM = 'ai17_admin_ism'
+
+export function adminOl(): { kalit: string; ism: string } {
+  try {
+    return { kalit: localStorage.getItem(ADMIN_KALIT) ?? '', ism: localStorage.getItem(ADMIN_ISM) ?? '' }
+  } catch {
+    return { kalit: '', ism: '' }
+  }
+}
+
+export function adminSaqla(kalit: string, ism: string) {
+  try {
+    localStorage.setItem(ADMIN_KALIT, kalit)
+    localStorage.setItem(ADMIN_ISM, ism)
+  } catch {
+    /* saqlanmasa ham shu sessiyada ishlaydi */
+  }
+}
+
+export interface ManbaJavob {
+  manba: KuzatuvManbasi
+  ogohlantirish?: string | null
+}
+
+async function adminSorov(url: string, method: string, body?: unknown): Promise<ManbaJavob> {
+  const { kalit, ism } = adminOl()
+  const res = await fetch(url, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(kalit ? { Authorization: `Bearer ${kalit}` } : {}),
+      ...(ism ? { 'X-Admin-Ism': encodeURIComponent(ism) } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  let data: unknown = null
+  try {
+    data = await res.json()
+  } catch {
+    /* javob JSON emas */
+  }
+  if (!res.ok) {
+    const d = (data as { detail?: unknown } | null)?.detail
+    throw new Error(typeof d === 'string' ? d : `Server xatosi (${res.status})`)
+  }
+  xabarBer()
+  return data as ManbaJavob
+}
+
+export const manbaQosh = (b: { platforma: 'telegram' | 'instagram'; username: string; izoh?: string }) =>
+  adminSorov('/api/monitoring/sources', 'POST', { ...b, qoshgan: adminOl().ism || undefined })
+
+export const manbaYangila = (id: string, o: { faol?: boolean; izoh?: string; nom?: string }) =>
+  adminSorov(`/api/monitoring/sources/${encodeURIComponent(id)}`, 'PATCH', { ...o, qoshgan: adminOl().ism || undefined })
+
+export const manbaOchir = (id: string) => adminSorov(`/api/monitoring/sources/${encodeURIComponent(id)}`, 'DELETE')
