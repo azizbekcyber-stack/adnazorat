@@ -24,6 +24,17 @@ onnxruntime==1.32.0
 Pillow==13.0.0
 numpy==2.5.5
 
+# Video: nutqni matnga (lider ruxsati). FFmpeg faqat subprocess orqali (brew), repoga qo'shilmaydi.
+# Model (Systran/faster-whisper-small) HF keshiga bir marta yuklanadi: AI17_WHISPER_DOWNLOAD=1
+faster-whisper==1.2.1
+# O'zbekcha nutq: rubaiSTT v2 medium (transformers + torch, Apple MPS). Lider ruxsati
+transformers==5.24.1
+torch==2.15.0
+accelerate==1.16.0
+
+# Telegram kanallarini kuzatish (Telethon, lider ruxsati). Login bo'lmasa t.me/s/ ishlatiladi
+telethon==1.46.0
+
 # LLM (noaniq holatlar, belgilash; lider ruxsati). Kalit .env da: ANTHROPIC_API_KEY
 anthropic==2.15.0
 python-dotenv==1.2.4

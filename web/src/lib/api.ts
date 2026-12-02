@@ -1,7 +1,7 @@
 // Server bilan aloqa. Faqat nisbiy manzil (/api/...): dev'da Vite proxy, demo'da server web/dist ni o'zi beradi.
 import { kuzatuvHisoboti } from './kuzatuv'
 import { NAMUNA_PREFIX, namunaBenchmark, namunaHisobot, namunaMeta, namunaRasm, type Meta } from './mock'
-import type { Benchmark, Daraja, Health, Hisobot, KanalSkaner, Qaror, QarorHolati, TarixQator } from './types'
+import type { Benchmark, Daraja, Health, Hisobot, KanalSkaner, Qaror, QarorHolati, TarixQator, VideoVazifa } from './types'
 
 export class ApiXato extends Error {
   status: number
@@ -93,10 +93,15 @@ export async function tahlilRasm(fayl: File, q: Qoshimcha & { izoh_matn?: string
   return tarixgaYoz(res)
 }
 
-export async function tahlilVideo(fayl: File, q: Qoshimcha & { izoh_matn?: string }): Promise<Hisobot> {
-  let res: Hisobot
+/** Video fon vazifasi sifatida: server bosqichlarni aytib turadi (kadrlar, nutq, reklama qismlari, tahlil). */
+export async function tahlilVideo(
+  fayl: File,
+  q: Qoshimcha & { izoh_matn?: string },
+  bosqich?: (matn: string) => void,
+): Promise<Hisobot> {
+  let job: VideoVazifa
   try {
-    res = await so_rov<Hisobot>(`/api/analyze/video${query({ ...q })}`, {
+    job = await so_rov<VideoVazifa>(`/api/analyze/video${query({ ...q, fayl_nomi: fayl.name, fon: 'true' })}`, {
       method: 'POST',
       headers: { 'Content-Type': fayl.type || 'video/mp4' },
       body: fayl,
@@ -106,7 +111,15 @@ export async function tahlilVideo(fayl: File, q: Qoshimcha & { izoh_matn?: strin
       throw new ApiXato("Video tahlili serverda hali yoqilmagan. Hozircha videodan skrinshot olib, Rasm orqali tekshiring.", e.status)
     throw e
   }
-  return tarixgaYoz(res)
+  const boshlandi = Date.now()
+  while (job.holat !== 'tayyor' && job.holat !== 'xato') {
+    bosqich?.(job.bosqich)
+    if (Date.now() - boshlandi > 15 * 60 * 1000) throw new ApiXato('Video tahlili juda uzoq davom etdi')
+    await new Promise((r) => setTimeout(r, 800))
+    job = await so_rov<VideoVazifa>(`/api/vazifa/${encodeURIComponent(job.id)}`)
+  }
+  if (job.holat === 'xato' || !job.natija) throw new ApiXato(job.xato ?? 'Video tahlil qilinmadi', job.xato_kodi ?? 0)
+  return tarixgaYoz(job.natija)
 }
 
 export async function tahlilHavola(havola: string): Promise<Hisobot> {

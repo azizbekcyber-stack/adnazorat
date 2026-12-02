@@ -26,10 +26,24 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Reklama nazorati API serveri")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--no-warmup", action="store_true",
+                    help="OCR modellari va PDF brauzerini ishga tushishda oldindan isitmaslik")
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    uvicorn.run("app.api:app", host=args.host, port=args.port, log_level="info")
+    from app.api import app, warm_up
+
+    if not args.no_warmup:
+        warm_up(app)  # background thread: the first image and the first PDF of the demo are fast
+    from app.monitoring import start_from_env
+
+    mon = start_from_env(app.state.svc)  # Telegram channel monitor (TG_KANALLAR or DEMO_KANAL in .env)
+    if mon is not None:
+        app.state.svc.monitor = mon
+        for f in mon.feeds:
+            print(f"[kuzatuv] {f.platform} ({f.source.name}): {', '.join(f.channels)}; har {mon.interval_min:g} daqiqada"
+                  + (f" ({f.note})" if f.note else ""), flush=True)
+    uvicorn.run(app, host=args.host, port=args.port, log_level="info")
     return 0
 
 

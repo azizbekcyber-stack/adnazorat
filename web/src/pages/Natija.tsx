@@ -5,6 +5,7 @@ import { BelgilanganMatn } from '../components/BelgilanganMatn'
 import { DarajaBelgi } from '../components/DarajaBelgi'
 import { Iqtiboslar } from '../components/Iqtiboslar'
 import { RasmKorinish } from '../components/RasmKorinish'
+import { Taxminlar } from '../components/Taxminlar'
 import { TopilmaKarta } from '../components/TopilmaKarta'
 import { Card, Sarlavha, XatoBlok, Yuklanmoqda } from '../components/ui'
 import { VideoKadrlar } from '../components/VideoKadrlar'
@@ -157,9 +158,9 @@ function Natija({ id, boshlangich }: { id: string; boshlangich: Hisobot | null }
         </div>
       )}
 
-      {h.rejim.llm_xato && (
+      {(h.rejim.zaxira_sababi || h.rejim.llm_xato) && (
         <div className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-600">
-          LLM ishlamadi, natija faqat qoidalar asosida: {h.rejim.llm_xato}
+          LLM ishlamadi, natija faqat qoidalar asosida: {h.rejim.zaxira_sababi ?? h.rejim.llm_xato}
         </div>
       )}
 
@@ -222,6 +223,8 @@ function Natija({ id, boshlangich }: { id: string; boshlangich: Hisobot | null }
             ))
           )}
 
+          <Taxminlar taxminlar={h.taxminlar} />
+
           {h.eslatmalar.length > 0 && (
             <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-100 p-5">
               <Sarlavha>Eslatmalar · topilma emas, inspektor e'tiboriga</Sarlavha>
@@ -274,8 +277,8 @@ function Natija({ id, boshlangich }: { id: string; boshlangich: Hisobot | null }
           <dt className="text-slate-500">Tahlil</dt>
           <dd>
             {vaqt(h.yaratilgan)} · {Math.round(h.vaqt_ms)} ms · til: {TIL[h.til] ?? h.til} · rejim:{' '}
-            {LLM_REJIM[h.rejim.llm] ?? h.rejim.llm}
-            {h.rejim.model && <span className="text-slate-500"> ({h.rejim.model})</span>}
+            {h.rejim.provayder ?? LLM_REJIM[h.rejim.llm] ?? h.rejim.llm}
+            {h.rejim.model && <span className="text-slate-500"> (kategoriya: {h.rejim.model})</span>}
           </dd>
           {(h.matn_manbasi || h.rejim.chetga_chiqdi !== undefined) && (
             <>

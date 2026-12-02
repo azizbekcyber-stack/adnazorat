@@ -35,6 +35,24 @@ def _text_with_breaks(node) -> str:
     return HTMLParser(html).text(separator="", strip=False).strip()
 
 
+def _video_src(msg) -> str | None:
+    """Direct video file of a post (the web preview has it for short videos), else None."""
+    v = msg.css_first("video.tgme_widget_message_video, video")
+    src = (v.attributes.get("src") or "") if v is not None else ""
+    return src if src.startswith("https://") else None
+
+
+def _duration(node) -> float | None:
+    """'1:23' or '1:02:03' -> seconds."""
+    parts = (node.text(strip=True) if node is not None else "").split(":")
+    if not parts or not all(x.isdigit() for x in parts):
+        return None
+    s = 0
+    for x in parts:
+        s = s * 60 + int(x)
+    return float(s)
+
+
 def parse_page(html: str, channel_hint: str | None = None) -> list[dict]:
     """Parse one t.me/s page into post dicts (newest last, as on the page)."""
     from selectolax.lexbor import LexborHTMLParser as HTMLParser
@@ -77,6 +95,9 @@ def parse_page(html: str, channel_hint: str | None = None) -> list[dict]:
             "matn": text,
             "rasm_urllar": photos,
             "video": msg.css_first(".tgme_widget_message_video_player, video") is not None,
+            "video_url": _video_src(msg),
+            "video_s": _duration(msg.css_first(".message_video_duration")),
+            "media_korinmaydi": msg.css_first(".message_media_not_supported") is not None,
             "korishlar": views.text(strip=True) if views else "",
             "forward": fwd.text(strip=True) if fwd else "",
             "havola_preview": preview,
@@ -169,3 +190,49 @@ def download_image(url: str, max_bytes: int = MAX_IMAGE_BYTES) -> bytes | None:
         return r.content
     except Exception:  # noqa: BLE001 - a missing image only means text-only analysis
         return None
+
+
+MAX_VIDEO_BYTES = 100 * 1024 * 1024
+
+
+def download_video(url: str, max_bytes: int = MAX_VIDEO_BYTES) -> bytes | None:
+    """A post's video file (size-limited, streamed); None on any error or if it is too big."""
+    if not url or not url.startswith("https://"):
+        return None
+    try:
+        with client(timeout=120.0) as c, c.stream("GET", url) as r:
+            if r.status_code != 200:
+                return None
+            buf = bytearray()
+            for chunk in r.iter_bytes():
+                buf += chunk
+                if len(buf) > max_bytes:
+                    return None
+            return bytes(buf)
+    except Exception:  # noqa: BLE001 - no video: the post's text and thumbnail are still analysed
+        return None
+
+
+def fetch_channel_info(channel: str) -> dict | None:
+    """Title and subscriber count of a public channel from t.me/s/<channel> (confirmation when a source is added).
+    None if there is no public channel with this name; RuntimeError if the page could not be loaded."""
+    from selectolax.lexbor import LexborHTMLParser as HTMLParser
+
+    if not CHANNEL_RE.match(channel or ""):
+        return None
+    with client() as c:
+        html = fetch(c, BASE + channel, max_tries=2)
+    if html is None:
+        raise RuntimeError("t.me sahifasi yuklanmadi (internet)")
+    tree = HTMLParser(html)
+    title = tree.css_first(".tgme_channel_info_header_title")
+    if title is None:
+        return None
+    subs = None
+    for n in tree.css(".tgme_channel_info_counter"):
+        t = n.text(strip=True)
+        if "subscriber" in t or "member" in t:
+            num = re.match(r"([\d.,]+)\s*([KM]?)", t)
+            if num:
+                subs = int(float(num.group(1).replace(",", "")) * {"K": 1e3, "M": 1e6}.get(num.group(2), 1))
+    return {"nomi": title.text(strip=True), "obunachilar": subs}

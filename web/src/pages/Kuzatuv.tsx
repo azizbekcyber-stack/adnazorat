@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { DarajaIkonka } from '../components/DarajaBelgi'
 import { Kreativ } from '../components/Kreativ'
+import { ManbalarBoshqaruvi } from '../components/ManbalarBoshqaruvi'
 import { PlatformaIkonka } from '../components/Platforma'
 import { BoshHolat, Card, INPUT, Tugma, XatoBlok, Yuklanmoqda } from '../components/ui'
 import { metaOl } from '../lib/api'
@@ -98,7 +99,10 @@ export function Kuzatuv() {
       ) : manbalar === null ? (
         <Yuklanmoqda />
       ) : (
-        <Manbalar manbalar={manbalar} />
+        <div className="space-y-5">
+          <ManbalarBoshqaruvi manbalar={manbalar} namuna={namuna} />
+          <Manbalar manbalar={manbalar} />
+        </div>
       )}
     </div>
   )
@@ -150,7 +154,7 @@ function Royxat({
 }) {
   const [belgilanmoqda, setBelgilanmoqda] = useState(false)
   const holatP = sp.get('holat') ?? 'faol'
-  const tartib = (sp.get('tartib') as Saralash) || 'yangi'
+  const tartib = (sp.get('tartib') as Saralash) || 'ogir' // QIZIL birinchi (inspektor navbati)
   const f: BFiltr = {
     holat: holatP === 'hammasi' ? undefined : (holatP as BFiltr['holat']),
     platforma: (sp.get('platforma') as Platforma) || undefined,
@@ -166,7 +170,7 @@ function Royxat({
   const holatSoni = (k: string) => filtrla(asosiy, { ...f, holat: k === 'hammasi' ? undefined : (k as BFiltr['holat']) }).length
   const platformaSoni = (p?: Platforma) => filtrla(asosiy, { ...f, platforma: p }).length
   const platformalar = (Object.keys(PLATFORMA) as Platforma[]).filter((p) => asosiy.some((q) => q.manba.platforma === p))
-  const filtrBor = holatP !== 'faol' || f.platforma || f.daraja || f.q || manbaId || tartib !== 'yangi'
+  const filtrBor = holatP !== 'faol' || f.platforma || f.daraja || f.q || manbaId || tartib !== 'ogir'
 
   async function hammasi() {
     setBelgilanmoqda(true)
@@ -221,7 +225,7 @@ function Royxat({
           <option value="QIZIL">Faqat QIZIL</option>
           <option value="SARIQ">Faqat SARIQ</option>
         </Tanlov>
-        <Tanlov label="Tartib" value={tartib} onChange={(v) => set('tartib', v === 'yangi' ? '' : v)}>
+        <Tanlov label="Tartib" value={tartib} onChange={(v) => set('tartib', v === 'ogir' ? '' : v)}>
           {Object.entries(SARALASH).map(([k, v]) => (
             <option key={k} value={k}>
               {v}
@@ -317,6 +321,11 @@ function Karta({ q }: { q: BildirishnomaQator }) {
             {m.davomiylik_s !== undefined && ` · ${davomiylik(m.davomiylik_s)}`}
             {m.efir && ` · ${m.efir}`}
           </span>
+          {m.video_qolda && (
+            <span className="absolute right-3 bottom-3 rounded-md bg-amber-500 px-2 py-0.5 text-xs font-semibold text-white">
+              Video qo'lda yuklansin
+            </span>
+          )}
         </div>
 
         <div className="flex flex-1 flex-col gap-2.5 p-4">
@@ -328,6 +337,9 @@ function Karta({ q }: { q: BildirishnomaQator }) {
               <span className="font-semibold text-slate-800">{q.manba.nomi}</span>
               {q.manba.auditoriya !== null && <span className="text-slate-500"> · {qisqaSon(q.manba.auditoriya)}</span>}
             </span>
+            {q.demo && (
+              <span className="shrink-0 rounded bg-violet-700 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white">DEMO</span>
+            )}
             <span className="ml-auto shrink-0 text-xs text-slate-500">{nisbiyVaqt(q.yaratilgan)}</span>
           </div>
 
@@ -351,6 +363,8 @@ function Karta({ q }: { q: BildirishnomaQator }) {
               {q.moddalar.length > 3 && ` +${q.moddalar.length - 3}`}
             </span>
             {q.topilmalar > 1 && <span className="text-slate-500">· {q.topilmalar} ta buzilish</span>}
+            {q.tahlil_rejimi && <span className="text-slate-400">· {q.tahlil_rejimi}</span>}
+            {!!q.taxminlar && <span className="text-slate-400">· {q.taxminlar} tekshirilmagan taxmin</span>}
             <span className="ml-auto flex gap-1.5">
               {q.takroriy > 0 && <span className="rounded bg-sariq-bg px-1.5 py-0.5 font-medium text-sariq">takroriy</span>}
               {q.holat !== 'yangi' && (

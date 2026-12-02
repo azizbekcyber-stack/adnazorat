@@ -1,0 +1,22 @@
+{
+ "sha256": "0c5d334d6c9565591f8cb842e39230964942e34f511e92c905406b986ccec8d7",
+ "til": "ru",
+ "izoh": "Sun'iy demo video: nutq macOS `say` (Milena) bilan aytilgan; matn aynan shu, vaqtlar o'lchangan.",
+ "segmentlar": [
+  {
+   "boshlanish": 0.0,
+   "tugash": 0.66,
+   "matn": "Реклама."
+  },
+  {
+   "boshlanish": 1.26,
+   "tugash": 5.85,
+   "matn": "Кредит за пять минут прямо на карту! Самые низкие проценты в Узбекистане."
+  },
+  {
+   "boshlanish": 6.45,
+   "tugash": 9.37,
+   "matn": "Без справок и поручителей. Звоните сейчас!"
+  }
+ ]
+}

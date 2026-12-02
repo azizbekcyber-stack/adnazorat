@@ -22,7 +22,7 @@ const TG_HAVOLA = /^(https?:\/\/)?(t\.me|telegram\.me)\/(s\/)?[A-Za-z0-9_]{4,}\/
 const YUKLANISH_MATNI: Record<Yorliq, string> = {
   matn: "Matn qoidalar bo'yicha tekshirilmoqda…",
   rasm: "Rasmdagi matn o'qilmoqda (OCR), keyin qoidalar tekshiriladi…",
-  video: "Videodan kadrlar olinmoqda va o'qilmoqda. Bu bir daqiqagacha cho'zilishi mumkin…",
+  video: "Video tahlil qilinmoqda: kadrlar, nutq va reklama qismlari. Bu bir necha daqiqa cho'zilishi mumkin…",
   havola: 'Telegram post yuklanmoqda va tekshirilmoqda…',
 }
 
@@ -38,6 +38,7 @@ export function Tekshirish() {
   const [q, setQ] = useState<Qoshimcha>({})
   const [yuklanmoqda, setYuklanmoqda] = useState(false)
   const [xato, setXato] = useState<string | null>(null)
+  const [bosqich, setBosqich] = useState<string | null>(null)
 
   const tayyor =
     (yorliq === 'matn' && matn.trim().length > 0 && matn.length <= MAX_MATN) ||
@@ -50,11 +51,12 @@ export function Tekshirish() {
     if (!tayyor || yuklanmoqda) return
     setYuklanmoqda(true)
     setXato(null)
+    setBosqich(null)
     try {
       let h: Hisobot
       if (yorliq === 'matn') h = await tahlilMatn(matn, q)
       else if (yorliq === 'rasm') h = await tahlilRasm(rasm!, { ...q, izoh_matn: izohMatn || undefined })
-      else if (yorliq === 'video') h = await tahlilVideo(video!, { ...q, izoh_matn: izohMatn || undefined })
+      else if (yorliq === 'video') h = await tahlilVideo(video!, { ...q, izoh_matn: izohMatn || undefined }, setBosqich)
       else h = await tahlilHavola(havola.trim())
       navigate(`/natija/${h.id}`, { state: { hisobot: h } })
     } catch (err) {
@@ -208,6 +210,11 @@ export function Tekshirish() {
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-2xl bg-white/85 px-6 text-center backdrop-blur-[1px]">
             <Spinner className="size-8 text-brand" />
             <p className="font-medium text-slate-700">{YUKLANISH_MATNI[yorliq]}</p>
+            {yorliq === 'video' && bosqich && (
+              <p className="text-sm text-slate-500">
+                Bosqich: <span className="font-semibold text-slate-700">{bosqich}</span>
+              </p>
+            )}
           </div>
         )}
       </Card>

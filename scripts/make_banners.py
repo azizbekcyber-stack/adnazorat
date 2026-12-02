@@ -17,6 +17,8 @@ FONT_CANDIDATES = [
     "C:/Windows/Fonts/arial.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",  # macOS
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
 ]
 
 # name -> (lines as (text, font_size)), background, foreground

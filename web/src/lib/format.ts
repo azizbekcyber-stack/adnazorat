@@ -43,9 +43,10 @@ export const DARAJA_TARTIB: Record<Daraja, number> = { QIZIL: 3, SARIQ: 2, YASHI
 
 export const LLM_REJIM: Record<string, string> = {
   none: "LLM'siz",
-  local: '+ lokal LLM',
+  local: '+ Ollama (lokal)',
   claude: '+ Claude',
   claude_only: 'Faqat Claude',
+  deepseek: '+ DeepSeek',
 }
 
 export const KIRISH_TURI: Record<string, string> = {

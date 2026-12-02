@@ -27,8 +27,11 @@ import json
 from collections import Counter
 from pathlib import Path
 
-MODE_NAMES = {"none": "LLM'siz", "local": "+ lokal LLM", "claude": "+ Claude", "claude_only": "Faqat Claude"}
-ABROAD = {"none": False, "local": False, "claude": True, "claude_only": True}
+MODE_NAMES = {"none": "LLM'siz (qoidalar)", "local": "+ Ollama (lokal)", "claude": "+ Claude", "claude_only": "Faqat Claude",
+              "deepseek": "+ DeepSeek"}
+# LLM_MODE names (.env): rules / ollama / claude
+ENV_NAMES = {"none": "rules", "local": "ollama", "claude": "claude", "claude_only": "claude_only", "deepseek": "deepseek"}
+ABROAD = {"none": False, "local": False, "claude": True, "claude_only": True, "deepseek": True}
 SETS = {"nomzodlar_claude": "C", "nomzodlar_banner": "B"}  # older single-set reports: CSV name -> set
 SET_TITLES = {"C": "Telegram posti", "B": "ko'cha banneri", "C_eski": "Telegram posti", "C_yangi": "Telegram posti",
               "B2": "internet banneri", "video": "video"}
@@ -141,8 +144,9 @@ def _numbers(m: dict) -> dict:
 
 def _head(mode: str, model: str | None, reads: bool) -> dict:
     return {"id": mode + (f":{model}" if model else "") + (":oqish" if reads else ""), "rejim": mode,
-            "nomi": MODE_NAMES.get(mode, mode) + (READS if reads else ""), "model": model, "holat": "tayyor",
-            "claude_oqish": reads}
+            "llm_mode": ENV_NAMES.get(mode, mode),
+            "nomi": MODE_NAMES.get(mode, mode) + (f": {model}" if mode == "local" and model else "")
+            + (READS if reads else ""), "model": model, "holat": "tayyor", "claude_oqish": reads}
 
 
 def _set_row(mode: str, model: str | None, reads: bool, d: dict, fayl: str) -> dict:
@@ -196,7 +200,8 @@ def _row(mode: str, model: str | None, sets: dict[str, tuple[dict, float]], read
 
 def _waiting(mode: str) -> dict:
     """A mode without a run yet (Claude: waiting for the API key)."""
-    return {"id": mode, "rejim": mode, "nomi": MODE_NAMES[mode], "model": None, "holat": "kutilmoqda",
+    return {"id": mode, "rejim": mode, "llm_mode": ENV_NAMES[mode], "nomi": MODE_NAMES[mode], "model": None,
+            "holat": "kutilmoqda",
             "claude_oqish": False, "n": None, "qizil_f1": None, "modda_f1": None, "daraja_aniqligi": None,
             "belgilandi_f1": None, "toqima_modda": None, "vaqt_ms": None, "asossiz_ayblov": None,
             "narx_1000_usd": None, "chetga_chiqadi": ABROAD[mode], "fayl": None, "toplamlar": {}}
@@ -215,7 +220,7 @@ def _order(rows: list[dict]) -> list[dict]:
                              not standard(r), r["model"] or ""))
     groups = Counter((r["rejim"], r["claude_oqish"]) for r in rows)
     for r in rows:
-        if groups[(r["rejim"], r["claude_oqish"])] > 1 and not standard(r):
+        if groups[(r["rejim"], r["claude_oqish"])] > 1 and not standard(r) and r["model"] not in r["nomi"]:
             r["nomi"] += f" ({r['model']})"
     return rows
 

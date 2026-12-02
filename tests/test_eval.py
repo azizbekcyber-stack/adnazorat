@@ -170,7 +170,10 @@ class TestEvalSets(unittest.TestCase):
         self.assertIsNone(_set_of("data/golden/nomzodlar_banner2.csv"))  # B2 is not B
         self.assertIsNone(_set_of(""))
 
-    @unittest.skipUnless(Path("C:/Windows/Fonts/segoeuib.ttf").exists(), "shrift yo'q")
+    @unittest.skipUnless(any(Path(f).exists() for f in ("C:/Windows/Fonts/segoeuib.ttf",
+                                                        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                                                        "/System/Library/Fonts/Supplemental/Arial Bold.ttf")),
+                         "shrift yo'q")
     def test_sets_with_video(self):
         import json
 

@@ -5,8 +5,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-FONT_BOLD = "C:/Windows/Fonts/segoeuib.ttf"
 ROOT = Path(__file__).resolve().parent.parent
+# the same fonts as scripts/make_banners.py (Windows, Linux, macOS)
+FONT_BOLD = next((f for f in ("C:/Windows/Fonts/segoeuib.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                              "/System/Library/Fonts/Supplemental/Arial Bold.ttf") if Path(f).exists()),
+                 "C:/Windows/Fonts/segoeuib.ttf")
 
 
 def make_video(path: Path) -> Path:

@@ -188,6 +188,9 @@ class AnalysisResult:
     channel_type: str | None = None
     reference_date: str | None = None  # ISO date the ad was seen (EXIF, post date or check date)
     reference_source: str | None = None
+    # LLM findings that did not pass the citation guard (leader): shown apart as "Tekshirilmagan taxminlar",
+    # they never change the level, the sanction or the findings list
+    unverified: list[dict] = field(default_factory=list)
 
     @property
     def rule_ids(self) -> list[str]:
@@ -216,6 +219,7 @@ class AnalysisResult:
             "sana": self.reference_date,
             "sana_manbasi": self.reference_source,
             "vaqt_ms": round(self.elapsed_ms, 2),
+            "taxminlar": self.unverified,
         }
 
 

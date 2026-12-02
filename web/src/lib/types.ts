@@ -54,6 +54,9 @@ export interface Topilma {
   oxshash_qarorlar: OxshashQaror[]
   rasmdagi_joylar?: Ramka[]
   kadrlar?: { indeks: number; vaqt_s: number; joylar: Ramka[] }[] // faqat videoda
+  vaqt_s?: number | null // video: topilma videoning qaysi soniyasida
+  qism?: number | null // video: reklama qismi indeksi
+  manba?: string[] // video: nutq | kadr | izoh
   signal: string
   moslik: string[]
   ishonch: number
@@ -109,7 +112,16 @@ export interface Hisobot {
     korishlar?: string | number
   }
   ogohlantirish: string
-  rejim: { llm: string; llm_xato: string | null; model: string | null; foto_oqish?: string | null; chetga_chiqdi?: boolean }
+  rejim: {
+    llm: string
+    llm_xato: string | null
+    model: string | null
+    foto_oqish?: string | null
+    chetga_chiqdi?: boolean
+    provayder?: string // "Claude" | "Lokal: <model>" | "Qoidalar" | "Qoidalar (zaxira)"
+    llm_model?: string | null
+    zaxira_sababi?: string
+  }
   matn_manbasi?: string
   korib_chiqish: KoribChiqish[]
 
@@ -133,6 +145,7 @@ export interface Hisobot {
   ocr?: Ocr
   llm?: Record<string, unknown>
   video?: VideoMalumot
+  taxminlar?: Taxmin[] // tekshirilmagan LLM taxminlari
 }
 
 /** Video tahlili (POST /api/analyze/video). Kadr rasmi: /api/reports/{id}/kadr/{indeks}?belgilangan=1 */
@@ -145,14 +158,63 @@ export interface VideoMalumot {
   kadrlar: { indeks: number; vaqt_s: number; sahna_almashdi: boolean; satrlar: number }[]
   satrlar: { matn: string; birinchi_vaqt_s: number; kadrlar: number[] }[]
   ocr_vaqt_ms: number
-  nutq: null
+  nutq: Nutq | null
+  nutq_holati?: string
+  video_turi?: 'toliq_reklama' | 'ichida_reklama_bor' | 'reklama_yoq' | null
+  qismlar_manbasi?: 'claude' | 'ollama' | 'deepseek' | 'butun_video'
+  reklama_qismlari?: ReklamaQismi[]
+  bosqichlar_ms?: Record<string, number>
+  kesh?: boolean
+}
+
+export interface Nutq {
+  til: string | null
+  manba: string
+  segmentlar: { boshlanish: number; tugash: number; matn: string }[]
+}
+
+export interface ReklamaQismi {
+  indeks: number
+  boshlanish_s: number
+  tugash_s: number
+  reklama_beruvchi: string | null
+  reklama_belgisi: { bor: boolean | null; iqtibos: string | null }
+  davolar: { iqtibos: string; manba: 'nutq' | 'kadr'; vaqt_s: number | null; turi: string; tasdiqlandi: boolean }[]
+  izoh: string
+  ishonch: number | null
+  daraja: Daraja
+  topilmalar: number[] // hisobot.topilmalar indekslari
+}
+
+/** LLM taklif qilgan, lekin qo'riqchidan o'tmagan topilma (xavf bahosiga ta'sir qilmaydi). */
+export interface Taxmin {
+  qoida_id: string | null
+  nomi: string | null
+  modda: number | string | null
+  llm_darajasi: string | null
+  iqtibos: string | null
+  parcha: string | null
+  izoh: string | null
+  muammolar: string[]
+  provayder: string | null
+  qism?: number // videoda: reklama qismi
+}
+
+/** Video fon vazifasi (POST /api/analyze/video?fon=true, GET /api/vazifa/{id}). */
+export interface VideoVazifa {
+  id: string
+  holat: 'kutilmoqda' | 'ishlamoqda' | 'tayyor' | 'xato'
+  bosqich: string
+  natija: Hisobot | null
+  xato: string | null
+  xato_kodi: number | null
 }
 
 export interface Health {
   holat: string
   versiya: string
   qoidalar: number
-  rejim: { llm: string; llm_xato: string | null; model: string | null }
+  rejim: { llm: string; llm_xato: string | null; model: string | null; provayder?: string }
   ocr: string
   pdf: boolean
 }
@@ -205,7 +267,7 @@ export interface KanalSkaner {
 }
 
 export interface BenchmarkRejim {
-  rejim: 'none' | 'local' | 'claude' | 'claude_only'
+  rejim: 'none' | 'local' | 'claude' | 'claude_only' | 'deepseek'
   nomi: string
   model: string | null
   holat: 'tayyor' | 'kutilmoqda'

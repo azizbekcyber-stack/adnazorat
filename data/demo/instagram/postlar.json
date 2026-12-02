@@ -1,0 +1,62 @@
+[
+ {
+  "akkaunt": "demo_bloger",
+  "nomi": "Demo bloger",
+  "obunachilar": 214000,
+  "media": {
+   "id": "17900000000000001",
+   "caption": "Bugungi vlog: tog'ga sayohat. Havola bio'da",
+   "media_type": "VIDEO",
+   "media_product_type": "REELS",
+   "media_url": "../demo_vlog_bukmeker.mp4",
+   "thumbnail_url": null,
+   "permalink": "https://www.instagram.com/reel/DEMO001/",
+   "timestamp": null
+  }
+ },
+ {
+  "akkaunt": "demo_bloger",
+  "nomi": "Demo bloger",
+  "obunachilar": 214000,
+  "media": {
+   "id": "17900000000000002",
+   "caption": "DemoShop bilan hamkorlik: eng arzon narxlar faqat bizda! -70% chegirma, promokod BLOG70",
+   "media_type": "VIDEO",
+   "media_product_type": "REELS",
+   "media_url": null,
+   "thumbnail_url": "reels_muqova.png",
+   "permalink": "https://www.instagram.com/reel/DEMO002/",
+   "timestamp": null
+  }
+ },
+ {
+  "akkaunt": "demo_bloger",
+  "nomi": "Demo bloger",
+  "obunachilar": 214000,
+  "media": {
+   "id": "17900000000000003",
+   "caption": "Omadingizni sinang! Ro'yxatdan o'ting, havola bio'da",
+   "media_type": "IMAGE",
+   "media_product_type": "FEED",
+   "media_url": "post_kazino.png",
+   "thumbnail_url": null,
+   "permalink": "https://www.instagram.com/p/DEMO003/",
+   "timestamp": null
+  }
+ },
+ {
+  "akkaunt": "demo_dokon",
+  "nomi": "Demo do'kon",
+  "obunachilar": 18500,
+  "media": {
+   "id": "17900000000000004",
+   "caption": "Yangi kolleksiya keldi. Narxi 250 000 so'mdan. Manzil: Chilonzor 5",
+   "media_type": "IMAGE",
+   "media_product_type": "FEED",
+   "media_url": "post_kiyim.png",
+   "thumbnail_url": null,
+   "permalink": "https://www.instagram.com/p/DEMO004/",
+   "timestamp": null
+  }
+ }
+]

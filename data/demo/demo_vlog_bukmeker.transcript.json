@@ -1,0 +1,22 @@
+{
+ "sha256": "9d82ce55a6a26e16f110b04c040d006b89e56fc541b7152f68b480d289ec72ac",
+ "til": "ru",
+ "izoh": "Sun'iy demo video: nutq macOS `say` (Milena) bilan aytilgan; matn aynan shu, vaqtlar o'lchangan.",
+ "segmentlar": [
+  {
+   "boshlanish": 0.0,
+   "tugash": 3.73,
+   "matn": "Всем привет! Сегодня мы едем в горы, погода отличная."
+  },
+  {
+   "boshlanish": 4.33,
+   "tugash": 13.31,
+   "matn": "Кстати, делайте ставки на спорт в букмекерской конторе ДемоБет. Бонус сто процентов на первый депозит по промокоду ГОРЫ. Ссылка в описании."
+  },
+  {
+   "boshlanish": 13.91,
+   "tugash": 17.73,
+   "matn": "А теперь продолжаем наш путь. Не забудьте подписаться на канал."
+  }
+ ]
+}
