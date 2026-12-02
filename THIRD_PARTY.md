@@ -44,6 +44,7 @@ Versiyalar `requirements-lock.txt` bilan bir xil. Litsenziya paket metadata'sida
 
 | Claude Haiku 5.5, Sonnet 5.5, Opus 5.5 (API) | Anthropic tijoriy shartlari (API xizmati, model yuklanmaydi) | https://platform.claude.com | Faqat `LLM_MODE=claude` va benchmark; kalit `.env` da. "LLM'siz" rejimda ishlatilmaydi |
 | Ollama 0.40.19 (lokal LLM runtime, Windows dasturi) | MIT (winget metadata, LICENSE) | https://github.com/ollama/ollama | `winget install Ollama.Ollama` (lider ruxsati). Python'dan `httpx` bilan `localhost:11434` |
+| Qwen3-4B-Instruct-2507: `qwen3:4b-instruct-2507-q4_K_M` (Ollama, ID 0edcdef34593, Q4_K_M, lokal rejim standarti, 4,0 mlrd parametr, 2,5 GB) | Apache-2.0 (`ollama show qwen3:4b-instruct-2507-q4_K_M --license` tekshirildi) | https://ollama.com/library/qwen3 | Faqat `LLM_MODE=local` va benchmark. RTX 3050 4 GB: ~55% GPU, ~45% CPU |
 | Qwen3-4B: `qwen3:4b` (Ollama, ID 359d7dd4bcda, Q4_K_M, 4,0 mlrd parametr, 2,5 GB) | Apache-2.0 (`ollama show qwen3:4b --license` tekshirildi) | https://ollama.com/library/qwen3 | Faqat `LLM_MODE=local` va benchmark. RTX 3050 4 GB: ~55% GPU, ~45% CPU |
 
 Modellar repoga qo'shilmaydi: OCR modellari `.venv/Lib/site-packages/rapidocr/models/` ga, e5 esa HuggingFace

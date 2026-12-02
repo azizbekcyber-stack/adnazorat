@@ -40,7 +40,7 @@ PRICES = {"claude-haiku-5-5": (0.10, 0.50), "claude-sonnet-5-5": (2.00, 10.00), 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5"}
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
-DEFAULT_LOCAL_MODEL = os.environ.get("LLM_LOCAL_MODEL", "qwen3:4b")
+DEFAULT_LOCAL_MODEL = os.environ.get("LLM_LOCAL_MODEL", "qwen3:4b-instruct-2507-q4_K_M")
 DATA_ABROAD = {"none": "yo'q", "local": "yo'q", "claude": "faqat noaniq holatlar", "claude_only": "hammasi"}
 
 # Product categories where several rules need understanding of claims (D + L in docs/03): health claims,

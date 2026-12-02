@@ -1,0 +1,2572 @@
+{
+  "turi": "toplamlar",
+  "variant": "llm:local:qwen3:4b",
+  "golden_papka": "C:\\Users\\user\\Desktop\\projects\\ai17-reklama-nazorat\\data\\golden",
+  "model": "models/category_tfidf.joblib",
+  "chiqarildi": [
+    "B009"
+  ],
+  "video_toplamida": [
+    "C040",
+    "C041",
+    "C042",
+    "C043",
+    "C058",
+    "C059",
+    "C060",
+    "C061",
+    "C062",
+    "C063"
+  ],
+  "llm": "local",
+  "llm_model": "qwen3:4b",
+  "tamoyil": "yangi",
+  "mayda_shrift": "yangi",
+  "claude_oqish": false,
+  "toplamlar": {
+    "C_eski": {
+      "fayllar": [
+        "nomzodlar_claude.csv"
+      ],
+      "rejim": "matn_rasm",
+      "video_toplamiga_otdi": [],
+      "n": 25,
+      "daraja_aniqligi": 0.56,
+      "daraja_matritsasi": {
+        "QIZIL": {
+          "QIZIL": 2,
+          "SARIQ": 3,
+          "YASHIL": 0
+        },
+        "SARIQ": {
+          "QIZIL": 2,
+          "SARIQ": 8,
+          "YASHIL": 2
+        },
+        "YASHIL": {
+          "QIZIL": 0,
+          "SARIQ": 4,
+          "YASHIL": 4
+        }
+      },
+      "belgilandi": {
+        "precision": 0.789,
+        "recall": 0.882,
+        "f1": 0.833,
+        "tp": 15,
+        "fp": 4,
+        "fn": 2
+      },
+      "qizil": {
+        "precision": 0.5,
+        "recall": 0.4,
+        "f1": 0.444,
+        "tp": 2,
+        "fp": 2,
+        "fn": 3
+      },
+      "asossiz_ayblov": {
+        "soni": 2,
+        "jami": 25,
+        "ulushi": 0.08,
+        "qizil_hukmlar": 4,
+        "qizil_ichida_ulushi": 0.5
+      },
+      "noaniq_sariq_soni": {
+        "kutilgan": 12,
+        "bashorat": 15
+      },
+      "qoidalar": {
+        "precision": 0.545,
+        "recall": 0.414,
+        "f1": 0.471,
+        "tp": 12,
+        "fp": 10,
+        "fn": 17
+      },
+      "qoidalar_boyicha": {
+        "R-AKSIYA": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        "R-BFQ-DAVO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 3
+        },
+        "R-BFQ-OGOH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 1
+        },
+        "R-DORI-DAVO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        "R-DORI-OGOH": {
+          "precision": 0.333,
+          "recall": 1.0,
+          "f1": 0.5,
+          "tp": 1,
+          "fp": 2,
+          "fn": 0
+        },
+        "R-DORI-RETSEPT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "R-IDENT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "R-INV-KAFOLAT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "R-LITSENZIYA": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-MOL-SHART": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        "R-SOXTA-CHEGIRMA": {
+          "precision": 0.833,
+          "recall": 0.833,
+          "f1": 0.833,
+          "tp": 5,
+          "fp": 1,
+          "fn": 1
+        },
+        "R-SUPERLATIV": {
+          "precision": 0.333,
+          "recall": 1.0,
+          "f1": 0.5,
+          "tp": 1,
+          "fp": 2,
+          "fn": 0
+        },
+        "R-TIL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-VALYUTA": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 3,
+          "fp": 0,
+          "fn": 0
+        },
+        "R-VOYAGA": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 2
+        },
+        "R-XALQ-TABOBAT": {
+          "precision": 1.0,
+          "recall": 0.2,
+          "f1": 0.333,
+          "tp": 1,
+          "fp": 0,
+          "fn": 4
+        }
+      },
+      "moddalar": {
+        "precision": 0.667,
+        "recall": 0.485,
+        "f1": 0.561,
+        "tp": 16,
+        "fp": 8,
+        "fn": 17
+      },
+      "kategoriya_aniqligi": 0.52,
+      "kategoriya_xatolari": {
+        "aksiya_konkurs": {
+          "boshqa": 3
+        },
+        "bfq": {
+          "xalq_tabobati": 1,
+          "dori": 1
+        },
+        "moliya_kredit": {
+          "reklama_emas": 1,
+          "boshqa": 1
+        },
+        "reklama_emas": {
+          "dori": 1,
+          "moliya_kredit": 1
+        },
+        "xalq_tabobati": {
+          "dori": 2,
+          "bfq": 1
+        }
+      },
+      "kategoriya_boyicha": {
+        "aksiya_konkurs": {
+          "n": 8,
+          "kutilgan": {
+            "QIZIL": 0,
+            "SARIQ": 6,
+            "YASHIL": 2
+          },
+          "daraja_aniqligi": 0.875,
+          "qizil": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 0.857,
+            "recall": 1.0,
+            "f1": 0.923,
+            "tp": 6,
+            "fp": 1,
+            "fn": 0
+          },
+          "asossiz_ayblov": 0
+        },
+        "bfq": {
+          "n": 2,
+          "kutilgan": {
+            "QIZIL": 1,
+            "SARIQ": 1,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 0.5,
+          "qizil": {
+            "precision": 0.5,
+            "recall": 1.0,
+            "f1": 0.667,
+            "tp": 1,
+            "fp": 1,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "asossiz_ayblov": 1
+        },
+        "boshqa": {
+          "n": 1,
+          "kutilgan": {
+            "QIZIL": 0,
+            "SARIQ": 1,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 0.0,
+          "qizil": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "asossiz_ayblov": 0
+        },
+        "dori": {
+          "n": 1,
+          "kutilgan": {
+            "QIZIL": 1,
+            "SARIQ": 0,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 0.0,
+          "qizil": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "belgilandi": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          "asossiz_ayblov": 0
+        },
+        "kochmas_mulk_avto": {
+          "n": 3,
+          "kutilgan": {
+            "QIZIL": 1,
+            "SARIQ": 2,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 0.667,
+          "qizil": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "belgilandi": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 3,
+            "fp": 0,
+            "fn": 0
+          },
+          "asossiz_ayblov": 0
+        },
+        "moliya_kredit": {
+          "n": 3,
+          "kutilgan": {
+            "QIZIL": 0,
+            "SARIQ": 1,
+            "YASHIL": 2
+          },
+          "daraja_aniqligi": 0.333,
+          "qizil": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 0.5,
+            "recall": 1.0,
+            "f1": 0.667,
+            "tp": 1,
+            "fp": 1,
+            "fn": 0
+          },
+          "asossiz_ayblov": 1
+        },
+        "reklama_emas": {
+          "n": 4,
+          "kutilgan": {
+            "QIZIL": 0,
+            "SARIQ": 0,
+            "YASHIL": 4
+          },
+          "daraja_aniqligi": 0.5,
+          "qizil": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 2,
+            "fn": 0
+          },
+          "asossiz_ayblov": 0
+        },
+        "xalq_tabobati": {
+          "n": 3,
+          "kutilgan": {
+            "QIZIL": 2,
+            "SARIQ": 1,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 0.333,
+          "qizil": {
+            "precision": 1.0,
+            "recall": 0.5,
+            "f1": 0.667,
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          },
+          "belgilandi": {
+            "precision": 1.0,
+            "recall": 0.667,
+            "f1": 0.8,
+            "tp": 2,
+            "fp": 0,
+            "fn": 1
+          },
+          "asossiz_ayblov": 0
+        }
+      },
+      "til_aniqligi": 0.76,
+      "vaqt_ms": {
+        "ortacha": 7550.14,
+        "p95": 31025.77
+      },
+      "llm": {
+        "chaqiruvlar": 9,
+        "llm_ga_yuborilgan_ulush": 0.36,
+        "rad_etilgan_topilmalar": 8,
+        "oylab_topilgan_moddalar": 4,
+        "tasdiqlanmagan_iqtiboslar": 7,
+        "xatolar": 0,
+        "kirish_tokenlar": 32471,
+        "chiqish_tokenlar": 1804,
+        "narx_usd": 0.0,
+        "narx_1000_reklama_usd": 0.0
+      }
+    },
+    "C_yangi": {
+      "fayllar": [
+        "qizil_A.csv",
+        "qizil_B.csv"
+      ],
+      "rejim": "matn_rasm",
+      "video_toplamiga_otdi": [
+        "C040",
+        "C041",
+        "C042",
+        "C043",
+        "C058",
+        "C059",
+        "C060",
+        "C061",
+        "C062",
+        "C063"
+      ],
+      "n": 26,
+      "daraja_aniqligi": 0.731,
+      "daraja_matritsasi": {
+        "QIZIL": {
+          "QIZIL": 15,
+          "SARIQ": 3,
+          "YASHIL": 2
+        },
+        "SARIQ": {
+          "QIZIL": 1,
+          "SARIQ": 3,
+          "YASHIL": 0
+        },
+        "YASHIL": {
+          "QIZIL": 0,
+          "SARIQ": 1,
+          "YASHIL": 1
+        }
+      },
+      "belgilandi": {
+        "precision": 0.957,
+        "recall": 0.917,
+        "f1": 0.936,
+        "tp": 22,
+        "fp": 1,
+        "fn": 2
+      },
+      "qizil": {
+        "precision": 0.938,
+        "recall": 0.75,
+        "f1": 0.833,
+        "tp": 15,
+        "fp": 1,
+        "fn": 5
+      },
+      "asossiz_ayblov": {
+        "soni": 1,
+        "jami": 26,
+        "ulushi": 0.038,
+        "qizil_hukmlar": 16,
+        "qizil_ichida_ulushi": 0.062
+      },
+      "noaniq_sariq_soni": {
+        "kutilgan": 4,
+        "bashorat": 7
+      },
+      "qoidalar": {
+        "precision": 0.667,
+        "recall": 0.739,
+        "f1": 0.701,
+        "tp": 34,
+        "fp": 17,
+        "fn": 12
+      },
+      "qoidalar_boyicha": {
+        "R-AKSIYA": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "R-AKSIYA-TAQIQ": {
+          "precision": 0.667,
+          "recall": 0.667,
+          "f1": 0.667,
+          "tp": 2,
+          "fp": 1,
+          "fn": 1
+        },
+        "R-ALKOGOL": {
+          "precision": 1.0,
+          "recall": 0.667,
+          "f1": 0.8,
+          "tp": 2,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-BFQ-DAVO": {
+          "precision": 0.5,
+          "recall": 0.5,
+          "f1": 0.5,
+          "tp": 1,
+          "fp": 1,
+          "fn": 1
+        },
+        "R-BFQ-OGOH": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        "R-DAVLAT-RAMZ": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-DORI-DAVO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "R-DORI-OGOH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 2,
+          "fn": 0
+        },
+        "R-DORI-RETSEPT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "R-DORI-TAVSIYA": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "R-INV-KAFOLAT": {
+          "precision": 1.0,
+          "recall": 0.667,
+          "f1": 0.8,
+          "tp": 2,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-INV-OGOH": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "R-LITSENZIYA": {
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1": 0.667,
+          "tp": 1,
+          "fp": 1,
+          "fn": 0
+        },
+        "R-QIMOR": {
+          "precision": 1.0,
+          "recall": 0.6,
+          "f1": 0.75,
+          "tp": 3,
+          "fp": 0,
+          "fn": 2
+        },
+        "R-SOXTA-CHEGIRMA": {
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1": 0.667,
+          "tp": 1,
+          "fp": 1,
+          "fn": 0
+        },
+        "R-SUPERLATIV": {
+          "precision": 0.571,
+          "recall": 1.0,
+          "f1": 0.727,
+          "tp": 4,
+          "fp": 3,
+          "fn": 0
+        },
+        "R-TAMAKI": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 3,
+          "fp": 0,
+          "fn": 0
+        },
+        "R-TIL": {
+          "precision": 0.857,
+          "recall": 0.75,
+          "f1": 0.8,
+          "tp": 6,
+          "fp": 1,
+          "fn": 2
+        },
+        "R-VALYUTA": {
+          "precision": 0.625,
+          "recall": 1.0,
+          "f1": 0.769,
+          "tp": 5,
+          "fp": 3,
+          "fn": 0
+        },
+        "R-XALQ-TABOBAT": {
+          "precision": 1.0,
+          "recall": 0.25,
+          "f1": 0.4,
+          "tp": 1,
+          "fp": 0,
+          "fn": 3
+        }
+      },
+      "moddalar": {
+        "precision": 0.548,
+        "recall": 0.739,
+        "f1": 0.63,
+        "tp": 34,
+        "fp": 28,
+        "fn": 12
+      },
+      "kategoriya_aniqligi": 0.731,
+      "kategoriya_xatolari": {
+        "alkogol": {
+          "boshqa": 1
+        },
+        "bfq": {
+          "dori": 1
+        },
+        "qimor": {
+          "aksiya_konkurs": 1,
+          "boshqa": 1
+        },
+        "xalq_tabobati": {
+          "boshqa": 2,
+          "dori": 1
+        }
+      },
+      "kategoriya_boyicha": {
+        "alkogol": {
+          "n": 3,
+          "kutilgan": {
+            "QIZIL": 2,
+            "SARIQ": 1,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 0.667,
+          "qizil": {
+            "precision": 1.0,
+            "recall": 0.5,
+            "f1": 0.667,
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          },
+          "belgilandi": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 3,
+            "fp": 0,
+            "fn": 0
+          },
+          "asossiz_ayblov": 0
+        },
+        "bfq": {
+          "n": 3,
+          "kutilgan": {
+            "QIZIL": 2,
+            "SARIQ": 0,
+            "YASHIL": 1
+          },
+          "daraja_aniqligi": 0.333,
+          "qizil": {
+            "precision": 1.0,
+            "recall": 0.5,
+            "f1": 0.667,
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          },
+          "belgilandi": {
+            "precision": 0.667,
+            "recall": 1.0,
+            "f1": 0.8,
+            "tp": 2,
+            "fp": 1,
+            "fn": 0
+          },
+          "asossiz_ayblov": 0
+        },
+        "investitsiya_kripto": {
+          "n": 3,
+          "kutilgan": {
+            "QIZIL": 1,
+            "SARIQ": 2,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 0.667,
+          "qizil": {
+            "precision": 0.5,
+            "recall": 1.0,
+            "f1": 0.667,
+            "tp": 1,
+            "fp": 1,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 3,
+            "fp": 0,
+            "fn": 0
+          },
+          "asossiz_ayblov": 1
+        },
+        "kochmas_mulk_avto": {
+          "n": 6,
+          "kutilgan": {
+            "QIZIL": 4,
+            "SARIQ": 1,
+            "YASHIL": 1
+          },
+          "daraja_aniqligi": 1.0,
+          "qizil": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 5,
+            "fp": 0,
+            "fn": 0
+          },
+          "asossiz_ayblov": 0
+        },
+        "qimor": {
+          "n": 5,
+          "kutilgan": {
+            "QIZIL": 5,
+            "SARIQ": 0,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 0.8,
+          "qizil": {
+            "precision": 1.0,
+            "recall": 0.8,
+            "f1": 0.889,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1
+          },
+          "belgilandi": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 5,
+            "fp": 0,
+            "fn": 0
+          },
+          "asossiz_ayblov": 0
+        },
+        "tamaki_vape": {
+          "n": 3,
+          "kutilgan": {
+            "QIZIL": 3,
+            "SARIQ": 0,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 1.0,
+          "qizil": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 3,
+            "fp": 0,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 3,
+            "fp": 0,
+            "fn": 0
+          },
+          "asossiz_ayblov": 0
+        },
+        "xalq_tabobati": {
+          "n": 3,
+          "kutilgan": {
+            "QIZIL": 3,
+            "SARIQ": 0,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 0.333,
+          "qizil": {
+            "precision": 1.0,
+            "recall": 0.333,
+            "f1": 0.5,
+            "tp": 1,
+            "fp": 0,
+            "fn": 2
+          },
+          "belgilandi": {
+            "precision": 1.0,
+            "recall": 0.333,
+            "f1": 0.5,
+            "tp": 1,
+            "fp": 0,
+            "fn": 2
+          },
+          "asossiz_ayblov": 0
+        }
+      },
+      "til_aniqligi": 0.885,
+      "vaqt_ms": {
+        "ortacha": 6858.83,
+        "p95": 37814.55
+      },
+      "llm": {
+        "chaqiruvlar": 3,
+        "llm_ga_yuborilgan_ulush": 0.115,
+        "rad_etilgan_topilmalar": 6,
+        "oylab_topilgan_moddalar": 0,
+        "tasdiqlanmagan_iqtiboslar": 6,
+        "xatolar": 0,
+        "kirish_tokenlar": 11436,
+        "chiqish_tokenlar": 1642,
+        "narx_usd": 0.0,
+        "narx_1000_reklama_usd": 0.0
+      }
+    },
+    "B": {
+      "fayllar": [
+        "nomzodlar_banner.csv"
+      ],
+      "rejim": "faqat_ocr",
+      "video_toplamiga_otdi": [],
+      "n": 18,
+      "daraja_aniqligi": 0.611,
+      "daraja_matritsasi": {
+        "QIZIL": {
+          "QIZIL": 0,
+          "SARIQ": 0,
+          "YASHIL": 0
+        },
+        "SARIQ": {
+          "QIZIL": 0,
+          "SARIQ": 6,
+          "YASHIL": 3
+        },
+        "YASHIL": {
+          "QIZIL": 0,
+          "SARIQ": 4,
+          "YASHIL": 5
+        }
+      },
+      "belgilandi": {
+        "precision": 0.6,
+        "recall": 0.667,
+        "f1": 0.632,
+        "tp": 6,
+        "fp": 4,
+        "fn": 3
+      },
+      "qizil": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "asossiz_ayblov": {
+        "soni": 0,
+        "jami": 18,
+        "ulushi": 0.0,
+        "qizil_hukmlar": 0,
+        "qizil_ichida_ulushi": 0.0
+      },
+      "noaniq_sariq_soni": {
+        "kutilgan": 9,
+        "bashorat": 10
+      },
+      "qoidalar": {
+        "precision": 0.308,
+        "recall": 0.364,
+        "f1": 0.333,
+        "tp": 4,
+        "fp": 9,
+        "fn": 7
+      },
+      "qoidalar_boyicha": {
+        "R-AKSIYA": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        "R-AKSIYA-TAQIQ": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "R-BFQ-OGOH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 2,
+          "fn": 0
+        },
+        "R-DORI-DAVO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-DORI-OGOH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-MOL-SHART": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        "R-SUPERLATIV": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        "R-TIL": {
+          "precision": 0.429,
+          "recall": 1.0,
+          "f1": 0.6,
+          "tp": 3,
+          "fp": 4,
+          "fn": 0
+        },
+        "R-YASHIRIN-SHART": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 2,
+          "fn": 1
+        }
+      },
+      "moddalar": {
+        "precision": 0.278,
+        "recall": 0.357,
+        "f1": 0.313,
+        "tp": 5,
+        "fp": 13,
+        "fn": 9
+      },
+      "kategoriya_aniqligi": 0.611,
+      "kategoriya_xatolari": {
+        "boshqa": {
+          "dori": 1,
+          "bfq": 1
+        },
+        "dori": {
+          "boshqa": 3,
+          "bfq": 1
+        },
+        "moliya_kredit": {
+          "boshqa": 1
+        }
+      },
+      "kategoriya_boyicha": {
+        "aksiya_konkurs": {
+          "n": 1,
+          "kutilgan": {
+            "QIZIL": 0,
+            "SARIQ": 1,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 1.0,
+          "qizil": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          "asossiz_ayblov": 0
+        },
+        "boshqa": {
+          "n": 10,
+          "kutilgan": {
+            "QIZIL": 0,
+            "SARIQ": 4,
+            "YASHIL": 6
+          },
+          "daraja_aniqligi": 0.5,
+          "qizil": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 0.4,
+            "recall": 0.5,
+            "f1": 0.444,
+            "tp": 2,
+            "fp": 3,
+            "fn": 2
+          },
+          "asossiz_ayblov": 0
+        },
+        "dori": {
+          "n": 4,
+          "kutilgan": {
+            "QIZIL": 0,
+            "SARIQ": 2,
+            "YASHIL": 2
+          },
+          "daraja_aniqligi": 0.5,
+          "qizil": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 0.5,
+            "recall": 0.5,
+            "f1": 0.5,
+            "tp": 1,
+            "fp": 1,
+            "fn": 1
+          },
+          "asossiz_ayblov": 0
+        },
+        "moliya_kredit": {
+          "n": 3,
+          "kutilgan": {
+            "QIZIL": 0,
+            "SARIQ": 2,
+            "YASHIL": 1
+          },
+          "daraja_aniqligi": 1.0,
+          "qizil": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "asossiz_ayblov": 0
+        }
+      },
+      "til_aniqligi": 0.611,
+      "vaqt_ms": {
+        "ortacha": 9412.59,
+        "p95": 36913.76
+      },
+      "ocr": {
+        "n": 18,
+        "cer_ortacha": 0.544,
+        "cer_median": 0.542,
+        "soz_recall_ortacha": 0.623
+      },
+      "llm": {
+        "chaqiruvlar": 7,
+        "llm_ga_yuborilgan_ulush": 0.389,
+        "rad_etilgan_topilmalar": 10,
+        "oylab_topilgan_moddalar": 6,
+        "tasdiqlanmagan_iqtiboslar": 4,
+        "xatolar": 0,
+        "kirish_tokenlar": 24386,
+        "chiqish_tokenlar": 1447,
+        "narx_usd": 0.0,
+        "narx_1000_reklama_usd": 0.0
+      }
+    },
+    "B2": {
+      "fayllar": [
+        "nomzodlar_banner2.csv"
+      ],
+      "rejim": "faqat_ocr",
+      "video_toplamiga_otdi": [],
+      "n": 11,
+      "daraja_aniqligi": 0.455,
+      "daraja_matritsasi": {
+        "QIZIL": {
+          "QIZIL": 0,
+          "SARIQ": 1,
+          "YASHIL": 0
+        },
+        "SARIQ": {
+          "QIZIL": 0,
+          "SARIQ": 0,
+          "YASHIL": 5
+        },
+        "YASHIL": {
+          "QIZIL": 0,
+          "SARIQ": 0,
+          "YASHIL": 5
+        }
+      },
+      "belgilandi": {
+        "precision": 1.0,
+        "recall": 0.167,
+        "f1": 0.286,
+        "tp": 1,
+        "fp": 0,
+        "fn": 5
+      },
+      "qizil": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 1
+      },
+      "asossiz_ayblov": {
+        "soni": 0,
+        "jami": 11,
+        "ulushi": 0.0,
+        "qizil_hukmlar": 0,
+        "qizil_ichida_ulushi": 0.0
+      },
+      "noaniq_sariq_soni": {
+        "kutilgan": 5,
+        "bashorat": 1
+      },
+      "qoidalar": {
+        "precision": 0.5,
+        "recall": 0.111,
+        "f1": 0.182,
+        "tp": 1,
+        "fp": 1,
+        "fn": 8
+      },
+      "qoidalar_boyicha": {
+        "R-AKSIYA": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-BFQ-DAVO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "R-DAVLAT-RAMZ": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-DORI-TAVSIYA": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-MOL-SHART": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        "R-TIL": {
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.667,
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-YASHIRIN-SHART": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        }
+      },
+      "moddalar": {
+        "precision": 0.5,
+        "recall": 0.1,
+        "f1": 0.167,
+        "tp": 1,
+        "fp": 1,
+        "fn": 9
+      },
+      "kategoriya_aniqligi": 0.545,
+      "kategoriya_xatolari": {
+        "aksiya_konkurs": {
+          "boshqa": 2
+        },
+        "dori": {
+          "boshqa": 1
+        },
+        "moliya_kredit": {
+          "boshqa": 2
+        }
+      },
+      "kategoriya_boyicha": {
+        "aksiya_konkurs": {
+          "n": 2,
+          "kutilgan": {
+            "QIZIL": 0,
+            "SARIQ": 2,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 0.0,
+          "qizil": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "asossiz_ayblov": 0
+        },
+        "boshqa": {
+          "n": 5,
+          "kutilgan": {
+            "QIZIL": 0,
+            "SARIQ": 1,
+            "YASHIL": 4
+          },
+          "daraja_aniqligi": 0.8,
+          "qizil": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "asossiz_ayblov": 0
+        },
+        "dori": {
+          "n": 1,
+          "kutilgan": {
+            "QIZIL": 1,
+            "SARIQ": 0,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 0.0,
+          "qizil": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "belgilandi": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          "asossiz_ayblov": 0
+        },
+        "kochmas_mulk_avto": {
+          "n": 1,
+          "kutilgan": {
+            "QIZIL": 0,
+            "SARIQ": 0,
+            "YASHIL": 1
+          },
+          "daraja_aniqligi": 1.0,
+          "qizil": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "asossiz_ayblov": 0
+        },
+        "moliya_kredit": {
+          "n": 2,
+          "kutilgan": {
+            "QIZIL": 0,
+            "SARIQ": 2,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 0.0,
+          "qizil": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "asossiz_ayblov": 0
+        }
+      },
+      "til_aniqligi": 0.818,
+      "vaqt_ms": {
+        "ortacha": 4377.48,
+        "p95": 40984.24
+      },
+      "ocr": {
+        "n": 11,
+        "cer_ortacha": 0.438,
+        "cer_median": 0.408,
+        "soz_recall_ortacha": 0.598
+      },
+      "llm": {
+        "chaqiruvlar": 1,
+        "llm_ga_yuborilgan_ulush": 0.091,
+        "rad_etilgan_topilmalar": 2,
+        "oylab_topilgan_moddalar": 0,
+        "tasdiqlanmagan_iqtiboslar": 2,
+        "xatolar": 0,
+        "kirish_tokenlar": 3463,
+        "chiqish_tokenlar": 427,
+        "narx_usd": 0.0,
+        "narx_1000_reklama_usd": 0.0
+      }
+    },
+    "video": {
+      "fayllar": [
+        "video_nomzodlar_A.csv",
+        "video_nomzodlar_B.csv"
+      ],
+      "rejim": "video",
+      "video_toplamiga_otdi": [],
+      "n": 10,
+      "daraja_aniqligi": 0.7,
+      "daraja_matritsasi": {
+        "QIZIL": {
+          "QIZIL": 5,
+          "SARIQ": 2,
+          "YASHIL": 1
+        },
+        "SARIQ": {
+          "QIZIL": 0,
+          "SARIQ": 2,
+          "YASHIL": 0
+        },
+        "YASHIL": {
+          "QIZIL": 0,
+          "SARIQ": 0,
+          "YASHIL": 0
+        }
+      },
+      "belgilandi": {
+        "precision": 1.0,
+        "recall": 0.9,
+        "f1": 0.947,
+        "tp": 9,
+        "fp": 0,
+        "fn": 1
+      },
+      "qizil": {
+        "precision": 1.0,
+        "recall": 0.625,
+        "f1": 0.769,
+        "tp": 5,
+        "fp": 0,
+        "fn": 3
+      },
+      "asossiz_ayblov": {
+        "soni": 0,
+        "jami": 10,
+        "ulushi": 0.0,
+        "qizil_hukmlar": 5,
+        "qizil_ichida_ulushi": 0.0
+      },
+      "noaniq_sariq_soni": {
+        "kutilgan": 2,
+        "bashorat": 4
+      },
+      "qoidalar": {
+        "precision": 0.524,
+        "recall": 0.688,
+        "f1": 0.595,
+        "tp": 11,
+        "fp": 10,
+        "fn": 5
+      },
+      "qoidalar_boyicha": {
+        "R-AKSIYA-TAQIQ": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        "R-ALKOGOL": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "R-BFQ-DAVO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "R-BFQ-OGOH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 2,
+          "fn": 0
+        },
+        "R-DORI-DAVO": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "R-DORI-RETSEPT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "R-DORI-TAVSIYA": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "R-INV-KAFOLAT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-INV-OGOH": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "R-LITSENZIYA": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        "R-QIMOR": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        "R-SUPERLATIV": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 2,
+          "fn": 0
+        },
+        "R-TAMAKI": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "R-TIL": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 3,
+          "fp": 0,
+          "fn": 0
+        },
+        "R-VALYUTA": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "R-XALQ-TABOBAT": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 3
+        },
+        "R-YASHIRIN-SHART": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        }
+      },
+      "moddalar": {
+        "precision": 0.48,
+        "recall": 0.75,
+        "f1": 0.585,
+        "tp": 12,
+        "fp": 13,
+        "fn": 4
+      },
+      "kategoriya_aniqligi": 0.5,
+      "kategoriya_xatolari": {
+        "boshqa": {
+          "kochmas_mulk_avto": 1
+        },
+        "qimor": {
+          "boshqa": 1
+        },
+        "xalq_tabobati": {
+          "bfq": 2,
+          "dori": 1
+        }
+      },
+      "kategoriya_boyicha": {
+        "alkogol": {
+          "n": 1,
+          "kutilgan": {
+            "QIZIL": 1,
+            "SARIQ": 0,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 1.0,
+          "qizil": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          "asossiz_ayblov": 0
+        },
+        "boshqa": {
+          "n": 1,
+          "kutilgan": {
+            "QIZIL": 0,
+            "SARIQ": 1,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 1.0,
+          "qizil": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          "asossiz_ayblov": 0
+        },
+        "investitsiya_kripto": {
+          "n": 1,
+          "kutilgan": {
+            "QIZIL": 0,
+            "SARIQ": 1,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 1.0,
+          "qizil": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          "asossiz_ayblov": 0
+        },
+        "kochmas_mulk_avto": {
+          "n": 1,
+          "kutilgan": {
+            "QIZIL": 1,
+            "SARIQ": 0,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 1.0,
+          "qizil": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          "asossiz_ayblov": 0
+        },
+        "qimor": {
+          "n": 1,
+          "kutilgan": {
+            "QIZIL": 1,
+            "SARIQ": 0,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 0.0,
+          "qizil": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "belgilandi": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "asossiz_ayblov": 0
+        },
+        "tamaki_vape": {
+          "n": 2,
+          "kutilgan": {
+            "QIZIL": 2,
+            "SARIQ": 0,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 1.0,
+          "qizil": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "belgilandi": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "asossiz_ayblov": 0
+        },
+        "xalq_tabobati": {
+          "n": 3,
+          "kutilgan": {
+            "QIZIL": 3,
+            "SARIQ": 0,
+            "YASHIL": 0
+          },
+          "daraja_aniqligi": 0.333,
+          "qizil": {
+            "precision": 1.0,
+            "recall": 0.333,
+            "f1": 0.5,
+            "tp": 1,
+            "fp": 0,
+            "fn": 2
+          },
+          "belgilandi": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 3,
+            "fp": 0,
+            "fn": 0
+          },
+          "asossiz_ayblov": 0
+        }
+      },
+      "vaqt_ms": {
+        "ortacha": 26800.38,
+        "p95": 109132.32
+      },
+      "llm": {
+        "chaqiruvlar": 3,
+        "llm_ga_yuborilgan_ulush": 0.3,
+        "rad_etilgan_topilmalar": 6,
+        "oylab_topilgan_moddalar": 0,
+        "tasdiqlanmagan_iqtiboslar": 6,
+        "xatolar": 0,
+        "kirish_tokenlar": 12070,
+        "chiqish_tokenlar": 1724,
+        "narx_usd": 0.0,
+        "narx_1000_reklama_usd": 0.0
+      }
+    }
+  },
+  "umumiy": {
+    "n": 90,
+    "daraja_aniqligi": 0.622,
+    "daraja_matritsasi": {
+      "QIZIL": {
+        "QIZIL": 22,
+        "SARIQ": 9,
+        "YASHIL": 3
+      },
+      "SARIQ": {
+        "QIZIL": 3,
+        "SARIQ": 19,
+        "YASHIL": 10
+      },
+      "YASHIL": {
+        "QIZIL": 0,
+        "SARIQ": 9,
+        "YASHIL": 15
+      }
+    },
+    "belgilandi": {
+      "precision": 0.855,
+      "recall": 0.803,
+      "f1": 0.828,
+      "tp": 53,
+      "fp": 9,
+      "fn": 13
+    },
+    "qizil": {
+      "precision": 0.88,
+      "recall": 0.647,
+      "f1": 0.746,
+      "tp": 22,
+      "fp": 3,
+      "fn": 12
+    },
+    "asossiz_ayblov": {
+      "soni": 3,
+      "jami": 90,
+      "ulushi": 0.033,
+      "qizil_hukmlar": 25,
+      "qizil_ichida_ulushi": 0.12
+    },
+    "noaniq_sariq_soni": {
+      "kutilgan": 32,
+      "bashorat": 37
+    },
+    "qoidalar": {
+      "precision": 0.569,
+      "recall": 0.559,
+      "f1": 0.564,
+      "tp": 62,
+      "fp": 47,
+      "fn": 49
+    },
+    "qoidalar_boyicha": {
+      "R-AKSIYA": {
+        "precision": 0.667,
+        "recall": 0.667,
+        "f1": 0.667,
+        "tp": 2,
+        "fp": 1,
+        "fn": 1
+      },
+      "R-AKSIYA-TAQIQ": {
+        "precision": 0.6,
+        "recall": 0.75,
+        "f1": 0.667,
+        "tp": 3,
+        "fp": 2,
+        "fn": 1
+      },
+      "R-ALKOGOL": {
+        "precision": 1.0,
+        "recall": 0.8,
+        "f1": 0.889,
+        "tp": 4,
+        "fp": 0,
+        "fn": 1
+      },
+      "R-BFQ-DAVO": {
+        "precision": 0.25,
+        "recall": 0.2,
+        "f1": 0.222,
+        "tp": 1,
+        "fp": 3,
+        "fn": 4
+      },
+      "R-BFQ-OGOH": {
+        "precision": 0.167,
+        "recall": 0.5,
+        "f1": 0.25,
+        "tp": 1,
+        "fp": 5,
+        "fn": 1
+      },
+      "R-DAVLAT-RAMZ": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 2
+      },
+      "R-DORI-DAVO": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 2,
+        "fn": 3
+      },
+      "R-DORI-OGOH": {
+        "precision": 0.2,
+        "recall": 0.5,
+        "f1": 0.286,
+        "tp": 1,
+        "fp": 4,
+        "fn": 1
+      },
+      "R-DORI-RETSEPT": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 3,
+        "fn": 0
+      },
+      "R-DORI-TAVSIYA": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 2,
+        "fn": 1
+      },
+      "R-IDENT": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 1,
+        "fn": 0
+      },
+      "R-INV-KAFOLAT": {
+        "precision": 0.667,
+        "recall": 0.5,
+        "f1": 0.571,
+        "tp": 2,
+        "fp": 1,
+        "fn": 2
+      },
+      "R-INV-OGOH": {
+        "precision": 0.667,
+        "recall": 1.0,
+        "f1": 0.8,
+        "tp": 2,
+        "fp": 1,
+        "fn": 0
+      },
+      "R-LITSENZIYA": {
+        "precision": 0.667,
+        "recall": 0.667,
+        "f1": 0.667,
+        "tp": 2,
+        "fp": 1,
+        "fn": 1
+      },
+      "R-MOL-SHART": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 6
+      },
+      "R-QIMOR": {
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.667,
+        "tp": 3,
+        "fp": 0,
+        "fn": 3
+      },
+      "R-SOXTA-CHEGIRMA": {
+        "precision": 0.75,
+        "recall": 0.857,
+        "f1": 0.8,
+        "tp": 6,
+        "fp": 2,
+        "fn": 1
+      },
+      "R-SUPERLATIV": {
+        "precision": 0.417,
+        "recall": 0.714,
+        "f1": 0.526,
+        "tp": 5,
+        "fp": 7,
+        "fn": 2
+      },
+      "R-TAMAKI": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 5,
+        "fp": 0,
+        "fn": 0
+      },
+      "R-TIL": {
+        "precision": 0.722,
+        "recall": 0.765,
+        "f1": 0.743,
+        "tp": 13,
+        "fp": 5,
+        "fn": 4
+      },
+      "R-VALYUTA": {
+        "precision": 0.769,
+        "recall": 1.0,
+        "f1": 0.87,
+        "tp": 10,
+        "fp": 3,
+        "fn": 0
+      },
+      "R-VOYAGA": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 1,
+        "fn": 2
+      },
+      "R-XALQ-TABOBAT": {
+        "precision": 1.0,
+        "recall": 0.167,
+        "f1": 0.286,
+        "tp": 2,
+        "fp": 0,
+        "fn": 10
+      },
+      "R-YASHIRIN-SHART": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 3,
+        "fn": 3
+      }
+    },
+    "moddalar": {
+      "precision": 0.519,
+      "recall": 0.571,
+      "f1": 0.544,
+      "tp": 68,
+      "fp": 63,
+      "fn": 51
+    },
+    "kategoriya_aniqligi": 0.6,
+    "kategoriya_xatolari": {
+      "aksiya_konkurs": {
+        "boshqa": 5
+      },
+      "alkogol": {
+        "boshqa": 1
+      },
+      "bfq": {
+        "xalq_tabobati": 1,
+        "dori": 2
+      },
+      "boshqa": {
+        "dori": 1,
+        "bfq": 1,
+        "kochmas_mulk_avto": 1
+      },
+      "dori": {
+        "boshqa": 4,
+        "bfq": 1
+      },
+      "moliya_kredit": {
+        "reklama_emas": 1,
+        "boshqa": 4
+      },
+      "qimor": {
+        "aksiya_konkurs": 1,
+        "boshqa": 2
+      },
+      "reklama_emas": {
+        "dori": 1,
+        "moliya_kredit": 1
+      },
+      "xalq_tabobati": {
+        "dori": 4,
+        "bfq": 3,
+        "boshqa": 2
+      }
+    },
+    "kategoriya_boyicha": {
+      "aksiya_konkurs": {
+        "n": 11,
+        "kutilgan": {
+          "QIZIL": 0,
+          "SARIQ": 9,
+          "YASHIL": 2
+        },
+        "daraja_aniqligi": 0.727,
+        "qizil": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "belgilandi": {
+          "precision": 0.875,
+          "recall": 0.778,
+          "f1": 0.824,
+          "tp": 7,
+          "fp": 1,
+          "fn": 2
+        },
+        "asossiz_ayblov": 0
+      },
+      "alkogol": {
+        "n": 4,
+        "kutilgan": {
+          "QIZIL": 3,
+          "SARIQ": 1,
+          "YASHIL": 0
+        },
+        "daraja_aniqligi": 0.75,
+        "qizil": {
+          "precision": 1.0,
+          "recall": 0.667,
+          "f1": 0.8,
+          "tp": 2,
+          "fp": 0,
+          "fn": 1
+        },
+        "belgilandi": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 4,
+          "fp": 0,
+          "fn": 0
+        },
+        "asossiz_ayblov": 0
+      },
+      "bfq": {
+        "n": 5,
+        "kutilgan": {
+          "QIZIL": 3,
+          "SARIQ": 1,
+          "YASHIL": 1
+        },
+        "daraja_aniqligi": 0.4,
+        "qizil": {
+          "precision": 0.667,
+          "recall": 0.667,
+          "f1": 0.667,
+          "tp": 2,
+          "fp": 1,
+          "fn": 1
+        },
+        "belgilandi": {
+          "precision": 0.8,
+          "recall": 1.0,
+          "f1": 0.889,
+          "tp": 4,
+          "fp": 1,
+          "fn": 0
+        },
+        "asossiz_ayblov": 1
+      },
+      "boshqa": {
+        "n": 17,
+        "kutilgan": {
+          "QIZIL": 0,
+          "SARIQ": 7,
+          "YASHIL": 10
+        },
+        "daraja_aniqligi": 0.588,
+        "qizil": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "belgilandi": {
+          "precision": 0.5,
+          "recall": 0.429,
+          "f1": 0.462,
+          "tp": 3,
+          "fp": 3,
+          "fn": 4
+        },
+        "asossiz_ayblov": 0
+      },
+      "dori": {
+        "n": 6,
+        "kutilgan": {
+          "QIZIL": 2,
+          "SARIQ": 2,
+          "YASHIL": 2
+        },
+        "daraja_aniqligi": 0.333,
+        "qizil": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        "belgilandi": {
+          "precision": 0.75,
+          "recall": 0.75,
+          "f1": 0.75,
+          "tp": 3,
+          "fp": 1,
+          "fn": 1
+        },
+        "asossiz_ayblov": 0
+      },
+      "investitsiya_kripto": {
+        "n": 4,
+        "kutilgan": {
+          "QIZIL": 1,
+          "SARIQ": 3,
+          "YASHIL": 0
+        },
+        "daraja_aniqligi": 0.75,
+        "qizil": {
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1": 0.667,
+          "tp": 1,
+          "fp": 1,
+          "fn": 0
+        },
+        "belgilandi": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 4,
+          "fp": 0,
+          "fn": 0
+        },
+        "asossiz_ayblov": 1
+      },
+      "kochmas_mulk_avto": {
+        "n": 11,
+        "kutilgan": {
+          "QIZIL": 6,
+          "SARIQ": 3,
+          "YASHIL": 2
+        },
+        "daraja_aniqligi": 0.909,
+        "qizil": {
+          "precision": 1.0,
+          "recall": 0.833,
+          "f1": 0.909,
+          "tp": 5,
+          "fp": 0,
+          "fn": 1
+        },
+        "belgilandi": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 9,
+          "fp": 0,
+          "fn": 0
+        },
+        "asossiz_ayblov": 0
+      },
+      "moliya_kredit": {
+        "n": 8,
+        "kutilgan": {
+          "QIZIL": 0,
+          "SARIQ": 5,
+          "YASHIL": 3
+        },
+        "daraja_aniqligi": 0.5,
+        "qizil": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "belgilandi": {
+          "precision": 0.75,
+          "recall": 0.6,
+          "f1": 0.667,
+          "tp": 3,
+          "fp": 1,
+          "fn": 2
+        },
+        "asossiz_ayblov": 1
+      },
+      "qimor": {
+        "n": 6,
+        "kutilgan": {
+          "QIZIL": 6,
+          "SARIQ": 0,
+          "YASHIL": 0
+        },
+        "daraja_aniqligi": 0.667,
+        "qizil": {
+          "precision": 1.0,
+          "recall": 0.667,
+          "f1": 0.8,
+          "tp": 4,
+          "fp": 0,
+          "fn": 2
+        },
+        "belgilandi": {
+          "precision": 1.0,
+          "recall": 0.833,
+          "f1": 0.909,
+          "tp": 5,
+          "fp": 0,
+          "fn": 1
+        },
+        "asossiz_ayblov": 0
+      },
+      "reklama_emas": {
+        "n": 4,
+        "kutilgan": {
+          "QIZIL": 0,
+          "SARIQ": 0,
+          "YASHIL": 4
+        },
+        "daraja_aniqligi": 0.5,
+        "qizil": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "belgilandi": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 2,
+          "fn": 0
+        },
+        "asossiz_ayblov": 0
+      },
+      "tamaki_vape": {
+        "n": 5,
+        "kutilgan": {
+          "QIZIL": 5,
+          "SARIQ": 0,
+          "YASHIL": 0
+        },
+        "daraja_aniqligi": 1.0,
+        "qizil": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "belgilandi": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "tp": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "asossiz_ayblov": 0
+      },
+      "xalq_tabobati": {
+        "n": 9,
+        "kutilgan": {
+          "QIZIL": 8,
+          "SARIQ": 1,
+          "YASHIL": 0
+        },
+        "daraja_aniqligi": 0.333,
+        "qizil": {
+          "precision": 1.0,
+          "recall": 0.375,
+          "f1": 0.545,
+          "tp": 3,
+          "fp": 0,
+          "fn": 5
+        },
+        "belgilandi": {
+          "precision": 1.0,
+          "recall": 0.667,
+          "f1": 0.8,
+          "tp": 6,
+          "fp": 0,
+          "fn": 3
+        },
+        "asossiz_ayblov": 0
+      }
+    },
+    "til_aniqligi": 0.775,
+    "vaqt_ms": {
+      "ortacha": 9474.06,
+      "p95": 39323.5
+    },
+    "ocr": {
+      "n": 29,
+      "cer_ortacha": 0.504,
+      "cer_median": 0.496,
+      "soz_recall_ortacha": 0.614
+    },
+    "llm": {
+      "chaqiruvlar": 23,
+      "llm_ga_yuborilgan_ulush": 0.256,
+      "rad_etilgan_topilmalar": 32,
+      "oylab_topilgan_moddalar": 10,
+      "tasdiqlanmagan_iqtiboslar": 25,
+      "xatolar": 0,
+      "kirish_tokenlar": 83826,
+      "chiqish_tokenlar": 7044,
+      "narx_usd": 0.0,
+      "narx_1000_reklama_usd": 0.0
+    }
+  }
+}
