@@ -19,7 +19,7 @@ export function jarimaBhm(s: Sanksiya): string {
   return `${oraliq(s.bhm[0], s.bhm[1], String)} BHM`
 }
 
-/** ISO vaqt (UTC) -> mahalliy vaqt: "01.12.2026 17:18". */
+/** ISO vaqt (UTC) -> mahalliy vaqt: "KK.OO.YYYY SS:DD". */
 export function vaqt(iso: string): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return iso
@@ -27,7 +27,7 @@ export function vaqt(iso: string): string {
   return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
-/** "2026-12-01" -> "01.12.2026". */
+/** "YYYY-OO-KK" -> "KK.OO.YYYY". */
 export function sana(s: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s)
   return m ? `${m[3]}.${m[2]}.${m[1]}` : s
