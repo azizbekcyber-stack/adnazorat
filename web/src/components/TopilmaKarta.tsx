@@ -5,6 +5,7 @@ import type { KoribChiqish, Qaror, Topilma } from '../lib/types'
 import { kadrVaqtlari } from '../lib/video'
 import { DarajaBelgi } from './DarajaBelgi'
 import { IqtibosBlok, Iqtiboslar } from './Iqtiboslar'
+import { Strelka } from './ui'
 
 interface Props {
   topilma: Topilma
@@ -110,7 +111,9 @@ export function TopilmaKarta({ topilma: t, qaror, tanlangan, tanla, qarorBer }: 
               <span className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Taxminiy jarima</span>
               <span className="text-lg font-bold">{jarimaSom(t.sanksiya)}</span>
               <span className="text-sm text-slate-500">({jarimaBhm(t.sanksiya)})</span>
-              <span className="ml-auto text-xs text-slate-400 group-open:hidden">asosi ▾</span>
+              <span className="ml-auto inline-flex items-center gap-1 self-center text-xs text-slate-400 group-open:hidden">
+                asosi <Strelka className="size-3.5" />
+              </span>
             </summary>
             <div className="space-y-2 px-4 pb-3">
               {t.sanksiya.izoh && <p className="text-sm text-slate-600">{t.sanksiya.izoh}</p>}

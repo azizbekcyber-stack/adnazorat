@@ -144,7 +144,7 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
         </form>
       )}
 
-      <form className="grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)] lg:grid-cols-[9rem_minmax(0,1.4fr)_minmax(0,1fr)_11rem_auto]" onSubmit={qosh}>
+      <form className="grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)] lg:grid-cols-[9rem_minmax(0,1.4fr)_minmax(0,1fr)_13rem_auto]" onSubmit={qosh}>
         <select className={INPUT} value={platforma} onChange={(e) => setPlatforma(e.target.value as Pl)} aria-label="Platforma">
           <option value="telegram">Telegram</option>
           <option value="instagram">Instagram</option>
@@ -252,7 +252,7 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
                     </select>
                   </td>
                   <td className="hidden py-2 pr-3 whitespace-nowrap text-slate-600 md:table-cell">
-                    {m.oxirgi_tekshiruv ? nisbiyVaqt(m.oxirgi_tekshiruv) : '—'}
+                    {m.oxirgi_tekshiruv ? nisbiyVaqt(m.oxirgi_tekshiruv) : <span className="text-slate-400">—</span>}
                   </td>
                   <td className="hidden max-w-xs truncate py-2 pr-3 text-xs text-qizil lg:table-cell" title={m.oxirgi_xato ?? undefined}>
                     {m.oxirgi_xato ?? <span className="text-slate-400">—</span>}

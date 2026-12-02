@@ -116,12 +116,17 @@ export function Tarix() {
               Tozalash
             </Tugma>
           )}
-          <Link to="/benchmark" className="ml-auto text-sm font-medium text-brand hover:underline">
-            Benchmark (tizim aniqligi)
-          </Link>
-          <Link to="/tekshirish" className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover">
-            + Yangi tekshiruv
-          </Link>
+          <div className="ml-auto flex items-center gap-4">
+            <Link to="/benchmark" className="text-sm font-medium whitespace-nowrap text-brand hover:underline">
+              Benchmark (tizim aniqligi)
+            </Link>
+            <Link
+              to="/tekshirish"
+              className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold whitespace-nowrap text-white hover:bg-brand-hover"
+            >
+              + Yangi tekshiruv
+            </Link>
+          </div>
         </div>
       </Card>
 

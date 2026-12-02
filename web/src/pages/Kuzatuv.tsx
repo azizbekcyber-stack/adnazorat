@@ -290,7 +290,7 @@ function Chip({ faol, onClick, soni, children }: { faol: boolean; onClick: () =>
 
 function Tanlov({ label, value, onChange, children }: { label: string; value: string; onChange: (v: string) => void; children: ReactNode }) {
   return (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={`${INPUT} w-auto! py-2`}>
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={`${INPUT} w-auto!`}>
       {children}
     </select>
   )

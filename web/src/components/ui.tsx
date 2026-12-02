@@ -49,6 +49,24 @@ export function Tugma({
   )
 }
 
+/** Ochiladigan bo'limlar uchun strelka (select strelkasi bilan bir xil shakl). ochiq: yuqoriga qaraydi. */
+export function Strelka({ ochiq = false, className = 'size-4' }: { ochiq?: boolean; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      className={`shrink-0 text-slate-400 transition-transform ${ochiq ? 'rotate-180' : ''} ${className}`}
+    >
+      <path d="M6 8l4 4 4-4" />
+    </svg>
+  )
+}
+
 export function Spinner({ className = 'size-6' }: { className?: string }) {
   return (
     <svg className={`animate-spin ${className}`} viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -101,8 +119,9 @@ export function Maydon({ label, ixtiyoriy, children, yordam }: { label: string; 
   )
 }
 
+// py-2.25: chegara bilan 40px, Tugma (py-2.5) bilan bir xil balandlik: yonma-yon turganda tekis
 export const INPUT =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none'
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.25 text-sm placeholder:text-slate-400 focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none'
 
 export function Stat({ label, qiymat, izoh, urg }: { label: string; qiymat: ReactNode; izoh?: ReactNode; urg?: string }) {
   return (

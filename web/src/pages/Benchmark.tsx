@@ -1,6 +1,6 @@
 // Benchmark: 4 rejim (LLM'siz, + lokal LLM, + Claude, faqat Claude) oltin to'plamda solishtiriladi.
 import { Fragment, useEffect, useState } from 'react'
-import { Card, SahifaSarlavha, Sarlavha, Stat, Yuklanmoqda } from '../components/ui'
+import { Card, SahifaSarlavha, Sarlavha, Stat, Strelka, Yuklanmoqda } from '../components/ui'
 import { benchmarkOl } from '../lib/api'
 import { foiz, vaqt } from '../lib/format'
 import type { Benchmark as BenchmarkT, BenchmarkRejim } from '../lib/types'
@@ -118,7 +118,9 @@ export function Benchmark() {
                         className="text-left disabled:cursor-default"
                       >
                         <span className="font-semibold text-slate-900">
-                          {toplamlar.length > 0 && <span className="mr-1 text-slate-400">{ochiq === r.rejim ? '▾' : '▸'}</span>}
+                          {toplamlar.length > 0 && (
+                            <Strelka className={`mr-1 inline size-3.5 align-[-2px] ${ochiq === r.rejim ? '' : '-rotate-90'}`} />
+                          )}
                           {r.nomi}
                         </span>
                         <span className="block text-xs text-slate-500">{kut ? 'kalit kutilmoqda' : (r.model ?? 'qoidalar + model')}</span>

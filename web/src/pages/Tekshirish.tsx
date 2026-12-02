@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { DarajaBelgi } from '../components/DarajaBelgi'
 import { FaylTanlash } from '../components/FaylTanlash'
-import { Card, INPUT, Maydon, SahifaSarlavha, Spinner, Tugma, XatoBlok } from '../components/ui'
+import { Card, INPUT, Maydon, SahifaSarlavha, Spinner, Strelka, Tugma, XatoBlok } from '../components/ui'
 import { metaOl, tahlilHavola, tahlilMatn, tahlilRasm, tahlilVideo, type Qoshimcha } from '../lib/api'
 import { bayt, davomiylik, MANBA_TURI } from '../lib/format'
 import { NAMUNA_PREFIX, NAMUNALAR, type NamunaKalit } from '../lib/mock'
@@ -240,7 +240,7 @@ function QoshimchaMaydonlar({ q, setQ }: { q: Qoshimcha; setQ: (q: Qoshimcha) =>
             {toldirilgan ? ` · ${toldirilgan} ta to'ldirilgan` : ' · aniqroq natija uchun'}
           </span>
         </span>
-        <span className="text-slate-400 transition group-open:rotate-180">▾</span>
+        <Strelka className="size-4 group-open:rotate-180" />
       </summary>
       <div className="grid grid-cols-1 gap-4 border-t border-slate-200 p-4 sm:grid-cols-2">
         <Maydon label="Manba turi" ixtiyoriy>

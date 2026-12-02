@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { DarajaBelgi } from '../components/DarajaBelgi'
-import { Card, INPUT, Yuklanmoqda } from '../components/ui'
+import { Card, INPUT, Strelka, Yuklanmoqda } from '../components/ui'
 import { metaOl } from '../lib/api'
 import type { Meta } from '../lib/mock'
 import { bandmi, boblarga, lexHavola, norm, QONUN, qonunYukla, type Alifbo, type Modda } from '../lib/qonun'
@@ -113,7 +113,7 @@ export function Qonun() {
               onClick={() => setMundarija(!mundarija)}
               className="mb-3 flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold lg:hidden"
             >
-              Mundarija va qidiruv <span className="text-slate-400">{mundarija ? '▴' : '▾'}</span>
+              Mundarija va qidiruv <Strelka ochiq={mundarija} />
             </button>
             <div className={`${mundarija ? 'block' : 'hidden'} rounded-2xl border border-slate-200 bg-white shadow-sm lg:block`}>
               <div className="border-b border-slate-100 p-3">
