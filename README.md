@@ -81,14 +81,15 @@ qo'mita serveridan chiqmaydi. LLM faqat qoidalar hal qila olmagan noaniq holatda
 | Rejim (90 ta reklama) | QIZIL aniqlik / to'liqlik / F1 | Qoidabuzarlikni ajratish F1 | Asossiz ayblov (QIZIL, lekin aslida emas) | O'ylab topilgan modda yakuniy hisobotda | Vaqt, reklama boshiga |
 |---|---|---|---|---|---|
 | **LLM'siz** (asosiy) | **0,92** / 0,65 / 0,76 | 0,81 | **2 ta (2,2%)** | 0 | **1,6 s** |
-| + lokal LLM (`qwen3:4b-instruct`) | 0,92 / 0,65 / 0,76 | 0,82 | 2 ta | 0 (27 ta tasdiqlanmagan iqtibosni qo'riqchi to'xtatdi) | 22 s |
+| + lokal LLM (`qwen3:4b-instruct`) | 0,92 / 0,65 / 0,76 | 0,82 | 2 ta | 0 (23 ta tasdiqlanmagan iqtibosni qo'riqchi to'xtatdi) | 35 s |
 | + lokal LLM (`qwen3:4b`, thinking) | 0,88 / 0,65 / 0,75 | 0,83 | 3 ta | 0 (10 ta o'ylab topilgan modda va 25 ta iqtibosni qo'riqchi to'xtatdi) | 9,5 s |
 | + Claude (noaniq holatlarda) va faqat Claude | API kaliti bilan o'lchanadi | | | | |
 
 To'plamlar bo'yicha (LLM'siz): Telegram postlari QIZIL F1 0,50 va 0,83; video 0,77; ko'cha fotolari va bannerlarda
 qoidabuzarlikni ajratish F1 0,63 va 0,29 (kamera fotolarida OCR eng zaif joy). Batafsil: `models/eval_toplamlar*.json`.
 
-**Xulosa:** kichik lokal model sifatni oshirmadi va sekinroq. Asosiy rejim LLM'siz qoladi. Iqtibos qo'riqchisi LLM
+**Xulosa:** kichik lokal model sifatni oshirmadi va ancha sekin: 3 ta chaqiruv javob qaytarmadi, o'sha reklamalarda
+qoidalar natijasi qoldi. Asosiy rejim LLM'siz qoladi. Iqtibos qo'riqchisi LLM
 o'ylab topgan modda va iqtiboslarni hisobotga o'tkazmaydi.
 
 ## Ishga tushirish
@@ -133,9 +134,9 @@ cd web && npm install && npm run build && cd ..
 - [x] Telegram bot: post, rasm, video yoki havola yuboriladi, javob va PDF hisobot qaytadi
 - [x] OCR sinovi kamera fotolarida (PP-OCRv6, server detektor, tiling solishtirildi): qiya fotolar va yozuv tanlash
   tuzatildi
-- [ ] OCR tuzatishlarini ishlab chiqarishda yoqish
+- [x] OCR tuzatishlari ishlab chiqarishda yoqildi
 - [ ] Benchmark: Claude rejimlari (noaniq holatlarda va faqat Claude)
-- [ ] Test to'plamida yakuniy o'lchov
+- [x] Test to'plamida yakuniy o'lchov: LLM'siz va lokal LLM (90 ta reklama)
 - [ ] Mentor tavsiyalari jurnali (`docs/mentor_tavsiyalari.md`)
 - [ ] Videoda nutqni matnga aylantirish (STT)
 - [ ] Instagram va TikTok havolasi
