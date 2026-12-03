@@ -357,6 +357,19 @@ class TestComplaintApi(unittest.TestCase):
         self.assertEqual(r.json()["holat"], "rozilik_kutilmoqda")
         self.assertEqual(m.call_args.kwargs["llm"], "noaniq")  # no LLM search for ad segments in citizens' videos
 
+    def test_limits_before_anything_is_read_or_stored(self):
+        """X5 (docs/17): a citizen over the limit gets 429 before the upload is read or saved."""
+        self.svc._complaints = ComplaintDesk(Path(self.tmp.name) / "api" / "c3", per_minute=0)
+        uploads = Path(self.tmp.name) / "api" / "uploads"
+        before = set(uploads.iterdir())
+        video = self.c.post("/api/complaints/submit/video", params={"telegram_id": 5}, content=b"\x00" * 1000,
+                            headers={"Content-Type": "video/mp4"})
+        image = self.c.post("/api/complaints/submit/image", params={"telegram_id": 5}, content=b"\xff\xd8 jpeg",
+                            headers={"Content-Type": "image/jpeg"})
+        self.assertEqual((video.status_code, image.status_code), (429, 429))
+        self.assertEqual(set(uploads.iterdir()), before)  # nothing stored
+        self.assertFalse(self.svc.citizen_video_lock.locked())  # and the video slot is free again
+
     def test_material_limit_and_llm_limit(self):
         self.svc._complaints = ComplaintDesk(Path(self.tmp.name) / "api" / "c2", llm_daily=1)
         for _ in range(3):

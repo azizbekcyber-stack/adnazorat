@@ -91,6 +91,8 @@ MAX_TEXT = 20_000
 IMAGE_TYPES = {"image/jpeg": ".jpg", "image/jpg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 VIDEO_TYPES = {"video/mp4": ".mp4", "video/quicktime": ".mov", "video/webm": ".webm"}
 MAX_VIDEO = 100 * 1024 * 1024
+MAX_VIDEO_JOBS = 3  # background video jobs waiting or running; the next one is refused (429), not queued
+MAX_PIXELS = 40_000_000  # Pillow's decompression-bomb limit: a bigger picture is refused (413), docs/17 X4
 _ID_RE = re.compile(r"^[0-9a-f]{12}$")
 BROWSERS = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -109,6 +111,44 @@ def _now() -> str:
 
 def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+async def read_body(request: Request, max_size: int, what: str) -> bytes:
+    """The upload, read only up to max_size (docs/17, X3): the declared Content-Length first, then the stream
+    itself, so a huge or endless body never sits whole in memory. 413 too big, 422 empty."""
+    too_big = f"{what} {max_size // (1024 * 1024)} MB dan katta"
+    declared = request.headers.get("content-length")
+    if declared is not None:
+        if not declared.strip().isdigit():
+            raise HTTPException(400, "Content-Length noto'g'ri")
+        if int(declared) > max_size:
+            raise HTTPException(413, too_big)
+    buf = bytearray()
+    async for chunk in request.stream():
+        buf += chunk
+        if len(buf) > max_size:
+            raise HTTPException(413, too_big)
+    if not buf:
+        raise HTTPException(422, f"{what} bo'sh")
+    return bytes(buf)
+
+
+def check_pixels(path: Path) -> None:
+    """Only the image header is read (no decoding): more than MAX_PIXELS -> 413 before OCR (docs/17, X4)."""
+    import warnings
+
+    from PIL import Image
+
+    Image.MAX_IMAGE_PIXELS = MAX_PIXELS
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)  # 1x..2x the limit is a warning
+            with Image.open(path):
+                pass
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise HTTPException(413, f"Rasm juda katta: {MAX_PIXELS // 1_000_000} megapikseldan oshmasin") from None
+    except OSError:
+        pass  # not an image after all: the OCR step reports it as before
 
 
 # ------------------------------------------------------------------------------------------- request models
@@ -498,6 +538,7 @@ class Service:
         from .ocr import analyze_image
 
         path, digest = self.save_upload(data, ext)
+        check_pixels(path)  # a decompression bomb never reaches the OCR
         model = self.model
         with self.ocr_lock:
             a = analyze_image(path, source_type=manba_turi, channel=kanal or havola, caption=izoh_matn or "",
@@ -592,11 +633,19 @@ class Service:
             self._link_checker = LinkChecker(self, self.data_dir / "tekshiruvlar")
         return self._link_checker
 
+    def video_jobs_active(self) -> int:
+        return sum(1 for j in list(self.jobs.values()) if j.get("tur") == "video"
+                   and j.get("holat") in ("kutilmoqda", "ishlamoqda"))
+
     def start_video_job(self, data: bytes, ext: str, **kw) -> dict:
-        """Background video analysis with stages (the same job store as the channel scan): GET /api/vazifa/{id}."""
-        job = {"id": uuid.uuid4().hex[:12], "tur": "video", "holat": "kutilmoqda", "bosqich": "navbatda",
-               "boshlangan": _now(), "tugagan": None, "natija": None, "xato": None, "xato_kodi": None}
-        self.jobs[job["id"]] = job
+        """Background video analysis with stages (the same job store as the channel scan): GET /api/vazifa/{id}.
+        At most MAX_VIDEO_JOBS wait or run (docs/17, X3): the next one is refused with 429, not queued."""
+        with self.store_lock:
+            if self.video_jobs_active() >= MAX_VIDEO_JOBS:
+                raise HTTPException(429, f"Video navbati to'la ({MAX_VIDEO_JOBS} ta). Biroz kutib qayta yuboring.")
+            job = {"id": uuid.uuid4().hex[:12], "tur": "video", "holat": "kutilmoqda", "bosqich": "navbatda",
+                   "boshlangan": _now(), "tugagan": None, "natija": None, "xato": None, "xato_kodi": None}
+            self.jobs[job["id"]] = job
 
         def run() -> None:
             from .video import VideoError
@@ -1144,11 +1193,7 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         ctype = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
         if ctype not in IMAGE_TYPES:
             raise HTTPException(415, "Rasm so'rov tanasida yuboriladi: Content-Type image/jpeg, image/png yoki image/webp")
-        data = await request.body()
-        if not data:
-            raise HTTPException(422, "Rasm bo'sh")
-        if len(data) > MAX_UPLOAD:
-            raise HTTPException(413, "Rasm 15 MB dan katta")
+        data = await read_body(request, MAX_UPLOAD, "Rasm")
         from starlette.concurrency import run_in_threadpool
 
         return await run_in_threadpool(svc.analyze_image, data, IMAGE_TYPES[ctype], izoh_matn=izoh_matn,
@@ -1172,11 +1217,9 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         ctype = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
         if ctype not in VIDEO_TYPES:
             raise HTTPException(415, "Video so'rov tanasida yuboriladi: Content-Type video/mp4, video/quicktime yoki video/webm")
-        data = await request.body()
-        if not data:
-            raise HTTPException(422, "Video bo'sh")
-        if len(data) > MAX_VIDEO:
-            raise HTTPException(413, "Video 100 MB dan katta")
+        if fon and svc.video_jobs_active() >= MAX_VIDEO_JOBS:  # before the body is read
+            raise HTTPException(429, f"Video navbati to'la ({MAX_VIDEO_JOBS} ta). Biroz kutib qayta yuboring.")
+        data = await read_body(request, MAX_VIDEO, "Video")
         kw = dict(izoh_matn=izoh_matn, kanal=kanal, manba_turi=manba_turi, sana=sana, havola=havola,
                   majburiy=majburiy, fayl_nomi=fayl_nomi)
         if fon:
@@ -1739,16 +1782,15 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
     def citizen(telegram_id: int, username: str | None) -> dict:
         return {"telegram_id": telegram_id, "username": (username or "").lstrip("@") or None}
 
-    async def body_of(request: Request, types: dict[str, str], max_size: int, what: str) -> tuple[bytes, str]:
+    def media_ext(request: Request, types: dict[str, str], what: str) -> str:
         ctype = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
         if ctype not in types:
             raise HTTPException(415, f"{what} so'rov tanasida yuboriladi: Content-Type {', '.join(sorted(types))}")
-        data = await request.body()
-        if not data:
-            raise HTTPException(422, f"{what} bo'sh")
-        if len(data) > max_size:
-            raise HTTPException(413, f"{what} {max_size // (1024 * 1024)} MB dan katta")
-        return data, types[ctype]
+        return types[ctype]
+
+    async def body_of(request: Request, types: dict[str, str], max_size: int, what: str) -> tuple[bytes, str]:
+        ext = media_ext(request, types, what)
+        return await read_body(request, max_size, what), ext
 
     @app.post("/api/complaints/submit/text", tags=["shikoyat"])
     def complaint_text(req: ComplaintText, request: Request) -> dict:
@@ -1780,8 +1822,9 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         from starlette.concurrency import run_in_threadpool
 
         admin(request)
-        data, ext = await body_of(request, IMAGE_TYPES, MAX_UPLOAD, "Rasm")
-        gate_call(svc.get_complaints().admit, telegram_id)
+        ext = media_ext(request, IMAGE_TYPES, "Rasm")
+        gate_call(svc.get_complaints().admit, telegram_id)  # limits first: nothing is read or stored before
+        data = await read_body(request, MAX_UPLOAD, "Rasm")
         try:
             report = counted(await run_in_threadpool(svc.analyze_image, data, ext, izoh_matn=izoh_matn,
                                                      majburiy=False, dalil_extra=citizen_mark, llm=citizen_llm()))
@@ -1804,10 +1847,12 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         from .video_ads import probe
 
         admin(request)
-        data, ext = await body_of(request, VIDEO_TYPES, MAX_VIDEO, "Video")
+        ext = media_ext(request, VIDEO_TYPES, "Video")
         if not svc.citizen_video_lock.acquire(blocking=False):
             raise HTTPException(429, "Hozir boshqa video tekshirilmoqda. 2-3 daqiqadan keyin qayta yuboring.")
         try:
+            gate_call(svc.get_complaints().admit, telegram_id)  # before the video is read or stored (docs/17, X5)
+            data = await read_body(request, MAX_VIDEO, "Video")
             path, _ = svc.save_upload(data, ext)
             try:
                 seconds = float((await run_in_threadpool(probe, path))["davomiylik_s"])
@@ -1816,7 +1861,6 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             if seconds > CITIZEN_VIDEO_MAX_S + 0.5:
                 raise HTTPException(422, f"Video {seconds:.0f} soniya: {CITIZEN_VIDEO_MAX_S:.0f} soniyagacha video "
                                          f"yuboring (reklama qismini qirqib oling).")
-            gate_call(svc.get_complaints().admit, telegram_id)
             try:
                 report = counted(await run_in_threadpool(svc.analyze_video, data, ext, izoh_matn=izoh_matn,
                                                          majburiy=False, dalil_extra=citizen_mark,

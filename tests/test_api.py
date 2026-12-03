@@ -465,6 +465,69 @@ class TestTelegramParsing(unittest.TestCase):
         self.assertEqual(p["rasm_urllar"], ["https://cdn/x.jpg"])
 
 
+class TestUploadLimits(unittest.TestCase):
+    """X3 and X4 (docs/17): uploads are read only up to the limit, background videos are capped, a decompression
+    bomb is refused before the OCR."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.app = create_app(data_dir=Path(self.tmp.name) / "api", model_path="", llm_mode="none")
+        self.svc = self.app.state.svc
+        self.c = TestClient(self.app)
+
+    def tearDown(self):
+        self.svc.executor.shutdown(wait=True)
+        self.tmp.cleanup()
+
+    def test_body_is_read_only_up_to_the_limit(self):
+        import asyncio
+
+        from starlette.requests import Request
+
+        with mock.patch.object(api_module, "MAX_UPLOAD", 1024):
+            r = self.c.post("/api/analyze/image", content=b"\xff" * 2048, headers={"Content-Type": "image/jpeg"})
+        self.assertEqual(r.status_code, 413)  # the declared Content-Length is enough
+        chunks = [b"x" * 8, b"x" * 8, b"never read"]
+        seen = []
+
+        async def receive():  # a chunked upload without Content-Length
+            body = chunks.pop(0)
+            seen.append(body)
+            return {"type": "http.request", "body": body, "more_body": bool(chunks)}
+
+        req = Request({"type": "http", "method": "POST", "headers": []}, receive)
+        with self.assertRaises(api_module.HTTPException) as e:
+            asyncio.run(api_module.read_body(req, 10, "Rasm"))
+        self.assertEqual(e.exception.status_code, 413)
+        self.assertEqual(len(seen), 2)  # stopped as soon as the limit was passed
+        bad = self.c.post("/api/analyze/image", content=b"\xff", headers={"Content-Type": "image/jpeg",
+                                                                         "Content-Length": "abc"})
+        self.assertIn(bad.status_code, (400, 422))
+
+    def test_background_video_queue_is_capped(self):
+        for i in range(api_module.MAX_VIDEO_JOBS):
+            self.svc.jobs[f"{i:012d}"] = {"tur": "video", "holat": "ishlamoqda"}
+        r = self.c.post("/api/analyze/video?fon=true", content=b"\x00" * 100, headers={"Content-Type": "video/mp4"})
+        self.assertEqual(r.status_code, 429)
+        with self.assertRaises(api_module.HTTPException):
+            self.svc.start_video_job(b"\x00", ".mp4")
+        self.svc.jobs["0" * 12]["holat"] = "tayyor"  # one finished: there is room again
+        self.assertEqual(self.svc.video_jobs_active(), api_module.MAX_VIDEO_JOBS - 1)
+
+    def test_decompression_bomb_is_refused_before_ocr(self):
+        import io
+
+        from PIL import Image
+
+        buf = io.BytesIO()
+        Image.new("1", (7000, 7000)).save(buf, "PNG")  # 49 megapixels in a few kilobytes
+        self.assertLess(len(buf.getvalue()), 1024 * 1024)
+        r = self.c.post("/api/analyze/image", content=buf.getvalue(), headers={"Content-Type": "image/png"})
+        self.assertEqual(r.status_code, 413)
+        self.assertIn("megapiksel", r.json()["detail"])
+        self.assertIsNone(self.svc._ocr)  # the OCR models were never even loaded
+
+
 class TestAdminGuards(unittest.TestCase):
     """X1 (docs/17): with ADMIN_TOKEN set every changing endpoint needs it; the server does not open to the network
     without it."""
