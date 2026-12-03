@@ -8,6 +8,8 @@ import { relativeTime } from '../lib/format'
 import { linkCheckPdf, type LinkCheck } from '../lib/linkCheck'
 import { PlatformIcon } from './Platform'
 import { Button, Card, SectionTitle } from './ui'
+import { SourceResult } from './SourceResult'
+import { PLATFORM } from '../lib/monitoring'
 
 const COLS: [keyof BulkCounts, string][] = [
   ['tekshirildi', 'Tekshirildi'],
@@ -19,6 +21,7 @@ const COLS: [keyof BulkCounts, string][] = [
   ['bildirishnoma', 'Bildirishnoma'],
   ['xato', 'Xato'],
   ['avval_korilgan', "Avval ko'rilgan"],
+  ['natijasiz', 'Natijasiz'],
 ]
 
 const STATE: Record<string, string> = {
@@ -35,6 +38,9 @@ export function BulkView({ c }: { c: LinkCheck }) {
   const [stopping, setStopping] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const sources = c.manbalar ?? []
+  const [tab, setTab] = useState(0)
+  const listed = sources.filter((s) => s.postlar)
+  const current = listed[Math.min(tab, listed.length - 1)]
 
   async function stop() {
     setStopping(true)
@@ -110,8 +116,8 @@ export function BulkView({ c }: { c: LinkCheck }) {
                     {(s.xato || s.izoh) && <div className={`mt-0.5 text-xs ${s.xato ? 'text-qizil' : 'text-amber-700'}`}>{s.xato ?? s.izoh}</div>}
                     {!!s.sanoqlar.noaniq_sariq_qizil && (
                       <div className="mt-0.5 text-xs text-slate-500">
-                        {s.sanoqlar.noaniq_sariq_qizil} ta noaniq post tahlilda SARIQ/QIZIL: bildirishnoma yaratilmadi (reklama emas deb
-                        tasniflangan), hisobotlari Tarix'da
+                        {s.sanoqlar.noaniq_sariq_qizil} ta noaniq tasnifli post tahlilda SARIQ/QIZIL — inspektor ko'rsin
+                        (bildirishnoma yaratilmaydi)
                       </div>
                     )}
                   </td>
@@ -143,6 +149,45 @@ export function BulkView({ c }: { c: LinkCheck }) {
         </div>
       </Card>
 
+      {listed.length > 1 && (
+        <div role="tablist" aria-label="Manbalar" className="flex flex-wrap gap-2">
+          {listed.map((s, i) => (
+            <button
+              key={s.id}
+              type="button"
+              role="tab"
+              aria-selected={s === current}
+              onClick={() => setTab(i)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium ${
+                s === current ? 'border-brand bg-brand-bg text-brand' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+              }`}
+            >
+              <PlatformIcon platform={s.platforma} className="size-4" />
+              {s.nomi}
+              {!!(s.sanoqlar.QIZIL + s.sanoqlar.SARIQ) && (
+                <span className="rounded bg-slate-900 px-1.5 text-xs text-white tabular-nums">{s.sanoqlar.QIZIL + s.sanoqlar.SARIQ}</span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+      {current && (
+        <SourceResult
+          key={current.id}
+          platform={current.platforma}
+          title={current.nomi}
+          subtitle={
+            <>
+              @{current.manba} · {PLATFORM[current.platforma]} · {current.tayyor}/{current.jami} post
+              {!!current.sanoqlar.bildirishnoma && ` · ${current.sanoqlar.bildirishnoma} ta bildirishnoma`}
+            </>
+          }
+          counts={current.sanoqlar}
+          rows={current.postlar ?? []}
+        />
+      )}
+      {c.qayta_tiklandi && <p className="text-xs text-slate-500">{c.qayta_tiklandi}.</p>}
+
       {!!c.log?.length && (
         <details className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
           <summary className="cursor-pointer font-semibold text-slate-700">Jurnal ({c.log.length})</summary>
@@ -154,8 +199,8 @@ export function BulkView({ c }: { c: LinkCheck }) {
         </details>
       )}
       <p className="text-xs text-slate-500">
-        Topilmalar bildirishnoma navbatida «Ommaviy tekshiruv #{c.id}» belgisi bilan. Avval ko'rilgan postlar qayta tahlil
-        qilinmadi, lekin sanaldi. Sahifa yopilsa ham tekshiruv davom etadi.
+        Topilmalar bildirishnoma navbatida «Ommaviy tekshiruv #{c.id}» belgisi bilan. Avval tahlil qilingan postlar qayta tahlil
+        qilinmadi: saqlangan natijasi ko'rsatiladi va barcha sanoqlarga kiradi. Sahifa yopilsa ham tekshiruv davom etadi.
       </p>
     </>
   )

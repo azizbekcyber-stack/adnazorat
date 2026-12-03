@@ -43,6 +43,13 @@ STATES = ("yangi", "korilmoqda", "tasdiqlangan", "rad_etilgan")
 VIDEO_MAX_S = 600.0
 
 
+def post_classification(t: dict) -> dict:
+    """The classification stored in a report's dalil: type, form, advertiser, reason, and the model's original
+    answer when a rule (brand account) changed it."""
+    return {k: t.get(k) for k in ("turi", "reklama_shakli", "reklama_beruvchi", "sabab", "manba", "llm_asl",
+                                  "brend_qoidasi") if t.get(k) is not None}
+
+
 def _now() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
@@ -118,7 +125,7 @@ class IgNotBusiness(SourceError):
 
 IG_NOT_BUSINESS = "Bu akkaunt Business/Creator emas, API orqali kuzatib bo'lmaydi"
 TASNIF_KEYS = ("turi", "reklama_shakli", "reklama_beruvchi", "belgi_bor", "dalil", "sabab", "ishonch", "belgilar",
-               "manba", "manba_turi", "muammolar", "tijoriy_dalil", "llm_turi")
+               "manba", "manba_turi", "muammolar", "tijoriy_dalil", "llm_turi", "llm_asl", "brend_qoidasi")
 POSTS_FILE = "tasnif_postlar.jsonl"  # oddiy and noaniq posts (no alert), the inspector can change their type
 
 
@@ -1316,6 +1323,8 @@ class Monitor:
         who = (tasnif or {}).get("reklama_beruvchi")
         extra = {"post_sanasi": post.get("sana"), "korishlar": post.get("korishlar"), "manba": "kuzatuv",
                  "platforma": post.get("platforma", "telegram")}
+        if tasnif:  # the post's classification in the report, with the model's original answer if a rule changed it
+            extra["post_tasnifi"] = post_classification(tasnif)
         if post.get("demo"):
             extra["demo"] = True  # demo source: shown as DEMO on the card and in the PDF
         if post.get("video_qolda"):

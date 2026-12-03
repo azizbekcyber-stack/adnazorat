@@ -68,7 +68,15 @@ export interface Classification {
   manba_turi?: SourceKind
   muammolar?: string[]
   inspektor_turi?: 'reklama' | 'oddiy' | null
+  llm_asl?: { turi: PostKind; sabab?: string | null } | null // qoida o'zgartirgan bo'lsa modelning asl javobi
+  brend_qoidasi?: boolean // brendning o'z akkaunti: "noaniq" -> reklama / o'z mahsuloti
 }
+/** Tur yorlig'i. Noaniq tasnif, lekin tahlilda QIZIL/SARIQ: ziddiyatli ko'rinmasin — tushuntiriladi. */
+export function kindLabel(kind: PostKind, level?: Severity | null): string {
+  if (kind === 'noaniq' && (level === 'QIZIL' || level === 'SARIQ')) return `Noaniq tasnif · tahlilda ${level} — inspektor ko'rsin`
+  return POST_KIND[kind]
+}
+
 /** Inspektor tuzatgan bo'lsa uning qarori, aks holda model tasnifi. */
 export const effectiveKind = (t?: Classification | null): PostKind | null => (t ? (t.inspektor_turi ?? t.turi) : null)
 
@@ -85,6 +93,7 @@ export interface PlainPost {
   kirish: { caption: string; ocr: string; transkript: string }
   inspektor_turi: 'reklama' | 'oddiy' | null
   qayta_tahlil?: { hisobot: string; daraja: Severity; bildirishnoma: string | null }
+  hisobot?: { id: string; daraja: Severity } | null // noaniq: tahlil qilingan hisobot
   manba: MonitoringSource
   demo?: boolean
 }

@@ -36,6 +36,9 @@ class FakeIgPaged:
         nxt = str(i + self.page) if i + self.page < len(self.posts) else None
         return [dict(p) for p in chunk], nxt
 
+    def fetch(self, username):  # the link check (Havola tekshiruvi): the newest posts
+        return [dict(p) for p in self.posts]
+
     def load_media(self, post):
         pass
 
@@ -161,8 +164,17 @@ class TestBulk(Base):
             r = self.wait(self.lc.start_bulk(["ig-brand.uz"], self.mode(n=10))["id"])
             self.assertEqual(spy.call_count, 1)  # only the 6th post is new
         s = r["manbalar"][0]["sanoqlar"]
-        self.assertEqual((s["avval_korilgan"], s["tekshirildi"]), (5, 1))
-        self.assertEqual(self.svc.monitor.alerts()["jami"], n_alerts + (1 if s["QIZIL"] + s["SARIQ"] else 0))
+        # the 5 seen posts are listed with their stored result and counted everywhere (not 0)
+        self.assertEqual((s["avval_korilgan"], s["tekshirildi"], s["natijasiz"]), (5, 6, 0))
+        rows = r["manbalar"][0]["postlar"]
+        self.assertEqual(len(rows), 6)
+        self.assertEqual(sum(bool(x.get("avval")) for x in rows), 5)
+        first = r["manbalar"][0]["postlar"]
+        self.assertTrue(all(x["avval"]["tekshiruv_turi"] == "ommaviy" for x in first if x.get("avval")))
+        self.assertEqual(s["reklama"] + s["noaniq"] + s["oddiy"], s["tekshirildi"])
+        new = next(x for x in rows if not x.get("avval"))  # the only analysed post: at most one new alert
+        made = new.get("tur") == "reklama" and new.get("daraja") in ("QIZIL", "SARIQ")
+        self.assertEqual(self.svc.monitor.alerts()["jami"], n_alerts + (1 if made else 0))
 
     def test_date_range_stops_at_older_posts(self):
         self.ig = FakeIgPaged(ig_posts(12))  # days 20 .. 9

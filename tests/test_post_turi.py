@@ -81,7 +81,7 @@ class TestLlmAnswer(unittest.TestCase):
     def test_invented_quote_makes_it_noaniq(self):
         from app.post_turi import classify
 
-        r = classify(FakeBackend(answer(dalil=["20% chegirma", "100% kafolat beramiz"])), "brend", AD)
+        r = classify(FakeBackend(answer(dalil=["20% chegirma", "100% kafolat beramiz"])), "bloger", AD)
         self.assertEqual((r["turi"], r["llm_turi"]), ("noaniq", "reklama"))
         self.assertIn("100% kafolat", r["muammolar"][0])
         self.assertIn("tekshiruvdan o'tmadi", r["sabab"])
@@ -89,7 +89,19 @@ class TestLlmAnswer(unittest.TestCase):
     def test_reklama_without_evidence_is_noaniq(self):
         from app.post_turi import classify
 
-        self.assertEqual(classify(FakeBackend(answer(dalil=[])), "brend", AD)["turi"], "noaniq")
+        self.assertEqual(classify(FakeBackend(answer(dalil=[])), "bloger", AD)["turi"], "noaniq")
+
+    def test_brand_account_noaniq_is_its_own_ad(self):
+        """A brand's own account: a "noaniq" answer -> reklama / oz_mahsuloti; the model's answer is kept."""
+        from app.post_turi import classify
+
+        r = classify(FakeBackend(answer(turi="noaniq", reklama_shakli=None, dalil=[])), "brend", AD)
+        self.assertEqual((r["turi"], r["reklama_shakli"], r["brend_qoidasi"]), ("reklama", "oz_mahsuloti", True))
+        self.assertEqual(r["llm_asl"]["turi"], "noaniq")
+        self.assertIn("Brendning o'z akkaunti", r["sabab"])
+        r = classify(FakeBackend(answer(turi="noaniq", reklama_shakli=None, dalil=[])), "bloger", AD)
+        self.assertEqual(r["turi"], "noaniq")  # a blogger: unchanged
+        self.assertEqual(classify(None, "brend", "Bugun ob-havo yaxshi")["turi"], "oddiy")  # oddiy stays oddiy
 
     def test_broken_json_and_wrong_fields(self):
         from app.post_turi import classify
