@@ -1,5 +1,6 @@
 """Telegram bot (app/bot.py) without network: Telegram and the API are mocked with httpx.MockTransport."""
 import json
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -94,7 +95,7 @@ class TestHelpers(unittest.TestCase):
 
         rep = _report()
         text = format_report(rep)
-        self.assertTrue(text.startswith("🔴 QIZIL"))
+        self.assertTrue(text.startswith("🔴 <b>QIZIL</b>"))
         self.assertIn("16-m.", text)
         self.assertIn("Savol:", text)
         self.assertIn("BHM", text)
@@ -648,10 +649,93 @@ class TestWhatWasChecked(unittest.TestCase):
                          "Tekshirildi: rasm (OCR) va matn, 15 belgi")
         text = format_report({"daraja": "YASHIL", "kirish_turi": "havola", "matn": "x",
                               "dalil": {"video_qolda": "Video tekshirilmadi (katta video)"}})
-        self.assertIn("⚠️ Video tekshirilmadi", text)
+        self.assertIn("⚠️ <i>Video tekshirilmadi", text)
 
     def test_private_channel_link_asks_for_a_forward(self):
         from app.bot import PRIVATE_POST, link_problem
 
         self.assertEqual(link_problem("https://t.me/c/2458025585/7016", True), PRIVATE_POST)
         self.assertEqual(link_problem("https://t.me/c/2458025585/7016", False), PRIVATE_POST)
+
+
+class TestPremiumMessages(unittest.TestCase):
+    def test_html_is_escaped_and_marked_up(self):
+        from app.bot import format_report
+
+        rep = dict(_report(), kategoriya="a<b>", topilmalar=[dict(_report()["topilmalar"][0], nomi="x < y & z")])
+        text = format_report(rep)
+        self.assertIn("x &lt; y &amp; z", text)
+        self.assertIn("a&lt;b&gt;", text)
+        self.assertIn("<blockquote expandable>", text)
+
+    def test_plain_messages_are_escaped_and_sent_as_html(self):
+        world = FakeWorld()
+        _bot(world).send(900, "a < b")
+        sent = json.loads(world.telegram("sendMessage")[0].content)
+        self.assertEqual((sent["text"], sent["parse_mode"]), ("a &lt; b", "HTML"))
+
+    def test_citizen_answer_markup(self):
+        from app.bot import citizen_html
+
+        t = citizen_html({"xabar": "Yuboraymi?", "daraja": "QIZIL", "kategoriya_nomi": "Qimor",
+                          "malumot": "🔎 Reklamada topilgan belgilar:\n• X\n\nBu yuridik xulosa emas: xodim."})
+        self.assertTrue(t.startswith("🔴 <b>Qimor</b>"))
+        self.assertIn("<b>🔎 Reklamada topilgan belgilar:</b>", t)
+        self.assertIn("<i>ℹ️ Bu yuridik xulosa emas: xodim.</i>", t)
+        self.assertTrue(t.endswith("Yuboraymi?"))
+
+
+class TestProgress(unittest.TestCase):
+    def test_slow_check_shows_steps_then_removes_the_message(self):
+        from app import bot as botmod
+
+        world = FakeWorld()
+        b = _bot(world)
+        with mock.patch.object(botmod.Progress, "SHOW_AFTER_S", 0.0), mock.patch.object(botmod.Progress, "TICK_S", 0.05):
+            orig = world.__call__
+
+            def tg(request):
+                if str(request.url).endswith("/sendMessage"):
+                    world.calls.append(request)
+                    return httpx.Response(200, json={"ok": True, "result": {"message_id": 77}})
+                return orig(request)
+
+            b.http = httpx.Client(transport=httpx.MockTransport(tg))
+            with botmod.Progress(b, 900, "Video tekshirilmoqda", "Fayl olinmoqda") as pr:
+                time.sleep(0.2)
+                pr.next("Nutq o'qilmoqda")
+                time.sleep(0.1)
+        first = json.loads(world.telegram("sendMessage")[0].content)["text"]
+        self.assertIn("Video tekshirilmoqda", first)
+        edits = [json.loads(c.content)["text"] for c in world.telegram("editMessageText")]
+        self.assertTrue(any("✅ Fayl olinmoqda" in t and "Nutq o'qilmoqda" in t for t in edits))
+        self.assertEqual(json.loads(world.telegram("deleteMessage")[0].content)["message_id"], 77)
+
+    def test_fast_check_shows_nothing(self):
+        from app.bot import Progress
+
+        world = FakeWorld()
+        with Progress(_bot(world), 900, "Matn", "Tekshirilmoqda"):
+            pass
+        time.sleep(0.05)
+        self.assertEqual(world.telegram("sendMessage"), [])
+
+    def test_inspector_video_follows_the_background_job(self):
+        world = FakeWorld()
+        rep = _report()
+
+        def api(request):
+            if request.url.path == "/api/analyze/video":
+                world.calls.append(request)
+                return httpx.Response(202, json={"id": "j1", "holat": "kutilmoqda", "bosqich": "kutilmoqda"})
+            if request.url.path == "/api/vazifa/j1":
+                world.calls.append(request)
+                return httpx.Response(200, json={"id": "j1", "holat": "tayyor", "natija": rep})
+            return world(request)
+
+        b = _bot(world)
+        b.http = httpx.Client(transport=httpx.MockTransport(api))
+        b.handle(_msg("", video={"file_id": "v", "file_size": 1000, "mime_type": "video/mp4"}))
+        call = [c for c in world.api() if c.url.path == "/api/analyze/video"][0]
+        self.assertEqual(call.url.params["fon"], "true")
+        self.assertIn("QIZIL", world.sent_texts()[-1])

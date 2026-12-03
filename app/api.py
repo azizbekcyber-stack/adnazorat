@@ -917,14 +917,44 @@ def _text_sections(report: dict) -> str:
     return "".join(parts)
 
 
+def _logo_svg() -> str:
+    """The AdNazorat logo (app/assets/logo.svg) inline, for the report header."""
+    try:
+        svg = (Path(__file__).resolve().parent / "assets" / "logo.svg").read_text(encoding="utf-8")
+        return svg.replace('width="640" height="640"', 'width="40" height="40"', 1)
+    except OSError:
+        return ""
+
+
+def _mmss(t: Any) -> str:
+    return "—" if t is None else f"{int(float(t) // 60):02d}:{int(float(t) % 60):02d}"
+
+
+def checked_text(report: dict) -> str:
+    """What the system actually read (the same line as in the bot)."""
+    v = report.get("video") or {}
+    if report.get("kirish_turi") == "video" and v:
+        return (f"video {v.get('davomiylik_s', 0):g} s: nutq va {v.get('olingan_kadrlar', 0)} ta kadrdagi yozuv"
+                f" (OCR)")
+    n = len(" ".join((report.get("matn") or "").split()))
+    if report.get("ocr") is not None or report.get("kirish_turi") == "rasm":
+        return f"rasm (OCR) va matn, {n} belgi"
+    return f"matn, {n} belgi"
+
+
 def render_html(report: dict, image_png: bytes | None = None,
-                frames: list[tuple[int, float, bytes]] | None = None, alert_holat: str | None = None) -> str:
-    """alert_holat: the monitor alert's state for this report. Not "tasdiqlangan" -> the fine is small and grey
+                frames: list[tuple] | None = None, alert_holat: str | None = None) -> str:
+    """The report for an inspector (UI preview and PDF): verdict first, then the findings in short, the suspicious
+    frames, every finding in detail, the material (text, speech, on-screen text, timeline) and an appendix (LLM
+    guesses, notes, decisions, evidence hashes). Nothing of the old report is dropped, only ordered.
+    frames: (index, seconds, png[, caption]) of the suspicious video frames.
+    alert_holat: the monitor alert's state for this report. Not "tasdiqlangan" -> the fine is small and grey
     ("Tasdiqlansa: ~X"); None (a manual check, no alert) -> the fine as before."""
     def e(x: Any) -> str:
         return "" if x is None else _mx(x)
 
     level = report.get("daraja", "YASHIL")
+    found = report.get("topilmalar", [])
     s = report.get("sanksiya")
     sanction = ""
     if s:
@@ -938,25 +968,44 @@ def render_html(report: dict, image_png: bytes | None = None,
                         f" (47-m.):</b> {bhm} BHM ≈ {som} mln so'm"
                         f"{'' if alert_holat == 'tasdiqlangan' else ' (inspektor tasdiqlaydi)'}"
                         + (f"<br><small>{e(s['izoh'])}</small>" if s.get("izoh") else "") + "</p>")
+    counts = {lv: sum(1 for f in found if f.get("daraja") == lv) for lv in ("QIZIL", "SARIQ")}
+    count_txt = (f"{len(found)} ta (QIZIL {counts['QIZIL']} · SARIQ {counts['SARIQ']})" if found
+                 else "topilmadi")
+
+    # ---- findings: one line each, then in detail
+    def arts(f: dict) -> str:
+        return ", ".join(f"{m}-m." for m in f.get("moddalar") or [])
+
+    def when(f: dict) -> str:
+        return _mmss(f["vaqt_s"]) if f.get("vaqt_s") is not None else ""
+
+    short_rows = "".join(
+        f"<tr><td class=\"num\">{e(f.get('id') or i)}</td><td><span class=\"badge {f['daraja'].lower()}\">"
+        f"{e(f['daraja'])}</span></td><td><b>{e(f['nomi'])}</b><br><small>{e(f['qoida_id'])}</small></td>"
+        f"<td>{arts(f)}</td><td class=\"num\">{when(f) or '—'}</td></tr>"
+        for i, f in enumerate(found, 1))
+    short_html = (f"<h2>Topilmalar qisqacha</h2><table class=\"grid\"><tr><th>№</th><th>Daraja</th><th>Nima topildi"
+                  f"</th><th>Modda</th><th>Vaqt</th></tr>{short_rows}</table>") if found else ""
     rows = []
-    for f in report.get("topilmalar", []):
+    for f in found:
         cites = "".join(f"<blockquote><b>{e(c['modda'])}-modda</b> ({e(c.get('modda_nomi', ''))}): {e(c['iqtibos'])}"
                         f"</blockquote>" for c in f.get("iqtiboslar", []))
         parts = " | ".join(f"«{e(p['matn'])}»" for p in f.get("parchalar", [])[:5])
         prec = "".join(f"<li>{e(p.get('holat', ''))}: {e(p.get('natija', ''))} ({e(p.get('manba', ''))})</li>"
                        for p in f.get("oxshash_qarorlar", [])[:2])
-        when = ""
-        if f.get("vaqt_s") is not None:  # video: time of the finding and where it came from
-            when = (f' · <b>{int(f["vaqt_s"] // 60):02d}:{int(f["vaqt_s"] % 60):02d}</b>'
-                    f' ({e(", ".join(f.get("manba") or []))})')
+        src = f' ({e(", ".join(f.get("manba") or []))})' if f.get("vaqt_s") is not None and f.get("manba") else ""
         rows.append(
-            f'<div class="finding"><h3><span class="badge {f["daraja"].lower()}">{e(f["daraja"])}</span> '
-            f'{e(f.get("id", ""))}{when} · {e(f["qoida_id"])}: {e(f["nomi"])} '
-            f'({", ".join(str(m) + "-m." for m in f["moddalar"])})</h3>'
-            f'<p>{e(f["izoh"])}</p>' + (f"<p><b>Parcha:</b> {parts}</p>" if parts else "") + cites
-            + (f'<p><b>Inspektor uchun savol:</b> {e(f["savol"])}</p>' if f.get("savol") else "")
-            + (f'<p><b>Tavsiya:</b> {e(f["tavsiya"])}</p>' if f.get("tavsiya") else "")
-            + (f"<p><b>O'xshash qo'mita qarorlari:</b></p><ul>{prec}</ul>" if prec else "") + "</div>")
+            f'<div class="finding {f["daraja"].lower()}"><div class="fhead"><span class="badge {f["daraja"].lower()}">'
+            f'{e(f["daraja"])}</span> <b>{e(f.get("id", ""))} · {e(f["nomi"])}</b>'
+            f'<span class="fmeta">{e(f["qoida_id"])} · {arts(f)}'
+            + (f" · <b>{when(f)}</b>{src}" if when(f) else "") + "</span></div>"
+            f'<div class="lbl">Nima topildi</div><p>{e(f["izoh"])}</p>'
+            + (f'<div class="lbl">Reklamadan dalil</div><p class="parcha">{parts}</p>' if parts else "")
+            + (f'<div class="lbl">Qonun matni</div>{cites}' if cites else "")
+            + (f'<div class="lbl">Inspektor uchun savol</div><p>{e(f["savol"])}</p>'
+               if f.get("savol") else "")
+            + (f'<div class="lbl">Tavsiya</div><p>{e(f["tavsiya"])}</p>' if f.get("tavsiya") else "")
+            + (f"<div class=\"lbl\">O'xshash qo'mita qarorlari</div><ul>{prec}</ul>" if prec else "") + "</div>")
     guesses = "".join(
         f"<li><b>{e(t.get('qoida_id'))}</b>{(': ' + e(t['nomi'])) if t.get('nomi') else ''}"
         f"{(' · LLM: ' + e(t['modda']) + '-m.') if t.get('modda') else ''}"
@@ -965,9 +1014,10 @@ def render_html(report: dict, image_png: bytes | None = None,
         f"{('<br>' + e(t['izoh'])) if t.get('izoh') else ''}"
         f"<br><small>Nega tasdiqlanmadi: {e('; '.join(t.get('muammolar') or []))}</small></li>"
         for t in report.get("taxminlar") or [])
-    guesses_html = (f"<h2>Tekshirilmagan taxminlar (xavf bahosiga ta'sir qilmaydi)</h2><p class=\"meta\">LLM taklif qildi, "
-                    f"lekin qoida, modda yoki iqtibos qonun matnida tasdiqlanmadi. Daraja, topilmalar va jarimaga "
-                    f"kirmaydi; inspektor xohlasa tekshiradi.</p><ul class=\"guess\">{guesses}</ul>") if guesses else ""
+    guesses_html = (f"<h3>Tekshirilmagan taxminlar (xavf bahosiga ta'sir qilmaydi)</h3><p class=\"meta\">LLM taklif "
+                    f"qildi, lekin qoida, modda yoki iqtibos qonun matnida tasdiqlanmadi. Daraja, topilmalar va "
+                    f"jarimaga kirmaydi; inspektor xohlasa tekshiradi.</p><ul class=\"guess\">{guesses}</ul>"
+                    ) if guesses else ""
     notes = "".join(f"<li><b>{e(n['nomi'])}:</b> {e(n['matn'])}</li>" for n in report.get("eslatmalar", []))
     reviews = "".join(f"<li>{e(r['topilma'])}: {e(r['qaror'])} {e(r.get('izoh') or '')} ({e(r['vaqt'])})</li>"
                       for r in report.get("korib_chiqish", []))
@@ -977,82 +1027,137 @@ def render_html(report: dict, image_png: bytes | None = None,
                                          f"olingan {d.get('olingan_vaqt')}" if d.get("olingan_vaqt") else None,
                                          f"post sanasi {d.get('post_sanasi')}" if d.get("post_sanasi") else None)
                           if x)
+    warn = "".join(f'<p class="warn">⚠️ {e(d[k])}</p>' for k in ("video_qolda", "video_xato", "yuklash_xatosi")
+                   if d.get(k))
+
+    # ---- the material: the photo, the suspicious frames, the timeline
     img = ""
     if image_png:
         img = f'<img class="ad" src="data:image/png;base64,{base64.b64encode(image_png).decode()}" alt="reklama">'
+    figs = []
+    for fr in frames or []:
+        idx, t, png = fr[0], fr[1], fr[2]
+        cap = fr[3] if len(fr) > 3 else ""
+        figs.append(f'<figure><img src="data:image/png;base64,{base64.b64encode(png).decode()}" alt="kadr {idx}">'
+                    f'<figcaption><span class="tbadge">{_mmss(t)}</span> Kadr {idx}, {t:.1f} s'
+                    + (f"<br>{e(cap)}" if cap else "") + "</figcaption></figure>")
+    frames_html = (f"<h2>Shubhali kadrlar ({len(figs)})</h2><p class=\"meta\">Topilmalar, kadrdagi da'volar va dalil "
+                   f"yozuvlari ko'rsatgan kadrlar; ramka bilan belgilangan joy topilmaning o'zi.</p>"
+                   f"<div class=\"frames\">{''.join(figs)}</div>") if figs else ""
     timeline = ""
     v = report.get("video") or {}
     if v.get("reklama_qismlari") is not None:  # video: advertising segments on a timeline
-        def mm(t: Any) -> str:
-            return "—" if t is None else f"{int(t // 60):02d}:{int(t % 60):02d}"
-
-        ids = [f.get("id", "") for f in report.get("topilmalar", [])]
+        ids = [f.get("id", "") for f in found]
         trs = []
         for q in v["reklama_qismlari"]:
             mark = q.get("reklama_belgisi") or {}
             mark_txt = ("bor: «" + e(mark.get("iqtibos") or "") + "»") if mark.get("bor") else (
                 "yo'q" if mark.get("bor") is False else "—")
-            claims = "".join(f"<li>{mm(c.get('vaqt_s'))} ({e(c.get('manba'))}, {e(c.get('turi'))}): «{e(c['iqtibos'])}»"
+            claims = "".join(f"<li>{_mmss(c.get('vaqt_s'))} ({e(c.get('manba'))}, {e(c.get('turi'))}): "
+                             f"«{e(c['iqtibos'])}»"
                              + ("" if c.get("tasdiqlandi") else " <small>(matnda tasdiqlanmadi)</small>") + "</li>"
                              for c in q.get("davolar", []))
-            trs.append(f"<tr><td>{mm(q['boshlanish_s'])}–{mm(q['tugash_s'])}</td>"
-                       f"<td><span class=\"badge {str(q.get('daraja', 'YASHIL')).lower()}\">{e(q.get('daraja'))}</span></td>"
-                       f"<td>{e(q.get('reklama_beruvchi') or '—')}</td><td>{mark_txt}</td>"
+            trs.append(f"<tr><td class=\"num\">{_mmss(q['boshlanish_s'])}–{_mmss(q['tugash_s'])}</td>"
+                       f"<td><span class=\"badge {str(q.get('daraja', 'YASHIL')).lower()}\">{e(q.get('daraja'))}</span>"
+                       f"</td><td>{e(q.get('reklama_beruvchi') or '—')}</td><td>{mark_txt}</td>"
                        f"<td>{e(', '.join(ids[i] for i in q.get('topilmalar', []) if i < len(ids)) or '—')}</td>"
                        f"<td>{e(q.get('izoh'))}{'<ul>' + claims + '</ul>' if claims else ''}</td></tr>")
         src = {"claude": "Claude (kadrlar + nutq), kodda tekshirilgan", "butun_video": "butun video bitta qism"}
         speech = v.get("nutq") or {}
-        timeline = (f"<h2>Reklama qismlari (vaqt chizig'i)</h2><p class=\"meta\">Video {mm(v.get('davomiylik_s'))} · "
-                    f"qismlar: {e(src.get(v.get('qismlar_manbasi'), v.get('qismlar_manbasi')))} · nutq: "
+        timeline = (f"<h3>Reklama qismlari (vaqt chizig'i)</h3><p class=\"meta\">Video {_mmss(v.get('davomiylik_s'))}"
+                    f" · qismlar: {e(src.get(v.get('qismlar_manbasi'), v.get('qismlar_manbasi')))} · nutq: "
                     f"{e(v.get('nutq_holati'))}{' (' + e(speech.get('til')) + ')' if speech.get('til') else ''}</p>"
-                    "<table class=\"tl\"><tr><th>Vaqt</th><th>Daraja</th><th>Reklama beruvchi</th>"
+                    "<table class=\"grid tl\"><tr><th>Vaqt</th><th>Daraja</th><th>Reklama beruvchi</th>"
                     "<th>Reklama belgisi</th><th>Topilmalar</th><th>Izoh va da'volar</th></tr>"
                     + ("".join(trs) or "<tr><td colspan=6>Reklama qismi topilmadi</td></tr>") + "</table>")
-    for idx, t, png in frames or []:  # video: the frames the findings point to
-        img += (f'<figure><img class="ad" src="data:image/png;base64,{base64.b64encode(png).decode()}" '
-                f'alt="kadr {idx}"><figcaption>Kadr {idx}, {t:.1f} s</figcaption></figure>')
+
+    kv = [("Hisobot ID", e(report.get("id", ""))), ("Tekshirilgan vaqt", html.escape(report.get("yaratilgan") or "")),
+          ("Kirish turi", e(report.get("kirish_turi", ""))),
+          ("Manba", f"{e(report.get('kanal') or '—')} ({e(report.get('kanal_turi') or 'turi nomalum')})"),
+          ("Havola", e(d.get("havola") or "—")),
+          ("Sana", f"{e(report.get('sana') or '')} ({e(report.get('sana_manbasi') or '')})"),
+          ("Til", e(report.get("til", ""))), ("Kategoriya", e((report.get("kategoriya") or "").replace("_", " "))),
+          ("Reklama ehtimoli", e(report.get("reklama_ehtimoli") or "—"))]
+    kv_html = "".join(f"<tr><th>{k}</th><td>{val}</td></tr>" for k, val in kv)
+    color = _LEVEL_COLOR.get(level, "#555")
     return f"""<!doctype html>
 <html lang="uz"><head><meta charset="utf-8"><title>Reklama tekshiruvi {e(report.get('id', ''))}</title>
 <style>
- body {{ font-family: "Segoe UI", Arial, sans-serif; margin: 24px; color: #1a1a1a; font-size: 13px; }}
- h1 {{ font-size: 20px; margin: 0 0 4px; }} h3 {{ font-size: 14px; margin: 6px 0; }}
- .level {{ padding: 8px 12px; color: #fff; font-weight: bold; border-radius: 4px; display: inline-block;
-           background: {_LEVEL_COLOR.get(level, '#555')}; }}
- .badge {{ padding: 1px 6px; border-radius: 3px; color: #fff; font-size: 11px; }}
- .badge.qizil, mark.qizil {{ background: #c62828; color: #fff; }} .badge.sariq, mark.sariq {{ background: #f9a825; color: #000; }}
- .badge.yashil {{ background: #2e7d32; }}
- .ad {{ border: 1px solid #ccc; padding: 10px; background: #fafafa; white-space: normal; }}
- img.ad {{ max-width: 100%; max-height: 520px; display: block; margin: 8px 0; }}
- .finding {{ border-left: 4px solid #999; padding: 4px 10px; margin: 10px 0; page-break-inside: avoid; }}
- blockquote {{ margin: 6px 0; padding: 6px 10px; background: #f1f3f8; border-left: 3px solid #4a5d8c; }}
- small, .meta {{ color: #555; }} .disclaimer {{ margin-top: 18px; font-size: 11px; color: #555; }}
- ul.guess {{ color: #555; }} ul.guess li {{ margin: 6px 0; }}
- .demo {{ background: #6a1b9a; color: #fff; font-weight: bold; padding: 6px 10px; border-radius: 4px; margin-bottom: 10px;
-          letter-spacing: 0.5px; }}
- table.tl {{ border-collapse: collapse; width: 100%; font-size: 12px; }}
- table.tl td, table.tl th {{ border: 1px solid #ccc; padding: 4px 6px; vertical-align: top; text-align: left; }}
+ @page {{ size: A4; margin: 14mm 12mm 16mm; }}
+ * {{ box-sizing: border-box; }}
+ body {{ font-family: "Segoe UI", Arial, sans-serif; margin: 0; color: #1f2937; font-size: 12.5px; line-height: 1.45; }}
+ h1 {{ font-size: 19px; margin: 0; }} h2 {{ font-size: 15px; margin: 22px 0 8px; padding-bottom: 4px;
+      border-bottom: 2px solid #1d4ed8; color: #1e3a8a; }} h3 {{ font-size: 13px; margin: 14px 0 6px; color: #1e3a8a; }}
+ .top {{ display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid #e5e7eb; }}
+ .top .brand {{ flex: 1; }} .top .brand small {{ color: #6b7280; }} .top .rid {{ text-align: right; color: #6b7280;
+      font-size: 11px; }}
+ .verdict {{ margin: 14px 0; border: 1px solid #e5e7eb; border-left: 8px solid {color}; border-radius: 8px;
+      padding: 12px 14px; background: #f9fafb; page-break-inside: avoid; }}
+ .level {{ display: inline-block; padding: 5px 12px; color: #fff; font-weight: 700; border-radius: 6px;
+      background: {color}; font-size: 14px; }}
+ .verdict ul {{ margin: 8px 0 0; padding-left: 18px; }} .verdict li {{ margin: 2px 0; }}
+ .badge {{ padding: 1px 7px; border-radius: 4px; color: #fff; font-size: 10.5px; font-weight: 700; }}
+ .badge.qizil, mark.qizil {{ background: #c62828; color: #fff; }}
+ .badge.sariq, mark.sariq {{ background: #f9a825; color: #000; }} .badge.yashil {{ background: #2e7d32; }}
+ table.grid, table.kv {{ border-collapse: collapse; width: 100%; font-size: 11.5px; }}
+ table.grid th, table.grid td, table.kv th, table.kv td {{ border: 1px solid #e5e7eb; padding: 5px 7px;
+      vertical-align: top; text-align: left; }}
+ table.grid th, table.kv th {{ background: #eff6ff; color: #1e3a8a; font-weight: 600; }}
+ table.kv th {{ width: 28%; }} td.num {{ white-space: nowrap; font-family: Consolas, monospace; }}
+ .ad {{ border: 1px solid #e5e7eb; border-radius: 6px; padding: 10px; background: #fafafa; white-space: normal; }}
+ img.ad {{ max-width: 100%; max-height: 480px; display: block; margin: 8px auto; padding: 0; }}
+ .frames {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }}
+ figure {{ margin: 0; border: 1px solid #e5e7eb; border-radius: 6px; overflow: hidden; page-break-inside: avoid;
+      background: #fff; }}
+ figure img {{ width: 100%; max-height: 300px; object-fit: contain; background: #111; display: block; }}
+ figcaption {{ padding: 6px 8px; font-size: 11px; color: #374151; }}
+ .tbadge {{ background: #1d4ed8; color: #fff; border-radius: 4px; padding: 1px 6px; font-family: Consolas, monospace;
+      font-weight: 700; }}
+ .finding {{ border: 1px solid #e5e7eb; border-left: 5px solid #9ca3af; border-radius: 6px; padding: 8px 12px;
+      margin: 10px 0; page-break-inside: avoid; }}
+ .finding.qizil {{ border-left-color: #c62828; }} .finding.sariq {{ border-left-color: #f9a825; }}
+ .fhead {{ font-size: 13px; }} .fmeta {{ display: block; color: #6b7280; font-size: 11px; margin-top: 2px; }}
+ .lbl {{ margin-top: 7px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .4px; color: #6b7280;
+      font-weight: 700; }}
+ .finding p {{ margin: 2px 0; }}
+ p.parcha {{ background: #fff7d6; border-radius: 4px; padding: 3px 6px; }}
+ blockquote {{ margin: 4px 0; padding: 6px 10px; background: #f1f5f9; border-left: 3px solid #1d4ed8;
+      font-size: 11.5px; }}
+ small, .meta {{ color: #6b7280; }} .disclaimer {{ margin-top: 18px; font-size: 10.5px; color: #6b7280;
+      border-top: 1px solid #e5e7eb; padding-top: 8px; }}
+ .warn {{ background: #fff7ed; border: 1px solid #fdba74; border-radius: 6px; padding: 6px 10px; }}
+ ul.guess {{ color: #4b5563; }} ul.guess li {{ margin: 6px 0; }}
+ .demo {{ background: #6a1b9a; color: #fff; font-weight: bold; padding: 6px 10px; border-radius: 6px; margin: 8px 0;
+      letter-spacing: 0.5px; }}
  mark.dalil {{ background: #fde59a; color: #000; }}
- .jarima-kichik {{ color: #777; font-size: 11px; }} .jarima {{ font-size: 15px; }}
- h3.bolim {{ font-size: 13px; margin: 12px 0 4px; color: #333; }}
- p.para {{ margin: 3px 0; }} p.para b {{ color: #555; font-family: monospace; }}
- ul.ocr {{ font-size: 11px; color: #444; margin: 4px 0; padding-left: 18px; }}
+ .jarima-kichik {{ color: #777; font-size: 11px; }} .jarima {{ font-size: 14px; margin: 8px 0 0; }}
+ h3.bolim {{ font-size: 12.5px; margin: 12px 0 4px; color: #374151; }}
+ p.para {{ margin: 3px 0; }} p.para b {{ color: #1d4ed8; font-family: Consolas, monospace; }}
+ ul.ocr {{ font-size: 11px; color: #374151; margin: 4px 0; padding-left: 18px; }}
+ .appendix {{ font-size: 11.5px; }}
 </style></head><body>
-{'<div class="demo">DEMO: namunaviy manbadan olingan material (to&#39;qima brendlar), haqiqiy qoidabuzarlik emas</div>' if (report.get('dalil') or {}).get('demo') else ''}
-<h1>Reklama tekshiruvi hisoboti</h1>
-<p class="meta">ID {e(report.get('id', ''))} · {e(report.get('yaratilgan', ''))} · kirish: {e(report.get('kirish_turi', ''))}
- · til: {e(report.get('til', ''))} · kategoriya: {e(report.get('kategoriya', ''))}
- · kanal: {e(report.get('kanal') or '—')} ({e(report.get('kanal_turi') or "turi noma'lum")})
- · sana: {e(report.get('sana') or '')} ({e(report.get('sana_manbasi') or '')})
- · tahlil rejimi: <b>{e(_mode_label(report))}</b></p>
-<p><span class="level">{e(_LEVEL_TEXT.get(level, level))}</span></p>
-{sanction}
-<h2>Reklama</h2>{img}{_text_sections(report)}
+<div class="top">{_logo_svg()}<div class="brand"><h1>Reklama tekshiruvi hisoboti</h1>
+<small>AdNazorat · "Reklama to'g'risida"gi Qonun (O'RQ-776) bo'yicha</small></div>
+<div class="rid">ID {e(report.get('id', ''))}<br>{html.escape((report.get('yaratilgan') or '')[:16].replace('T', ' '))} UTC</div></div>
+{'<div class="demo">DEMO: namunaviy manbadan olingan material (to&#39;qima brendlar), haqiqiy qoidabuzarlik emas</div>' if d.get('demo') else ''}
+<div class="verdict"><span class="level">{e(_LEVEL_TEXT.get(level, level))}</span>
+<ul><li><b>Topilmalar:</b> {count_txt}</li>
+<li><b>Kategoriya:</b> {e((report.get('kategoriya') or 'boshqa').replace('_', ' '))}</li>
+<li><b>Tekshirildi:</b> {e(checked_text(report))}</li>
+<li class="meta">tahlil rejimi: <b>{e(_mode_label(report))}</b></li></ul>
+{sanction}</div>
+{warn}
+{short_html}
+{f'<h2>Reklama</h2>{img}' if img else ''}
+{frames_html}
+<h2>Topilmalar batafsil ({len(found)})</h2>{''.join(rows) or "<p>Topilma yo'q.</p>"}
+<h2>Reklama materiali</h2>{_text_sections(report)}
 {timeline}
-<h2>Topilmalar ({len(report.get('topilmalar', []))})</h2>{''.join(rows) or "<p>Topilma yo'q.</p>"}
-{guesses_html}
-{f'<h2>Eslatmalar</h2><ul>{notes}</ul>' if notes else ''}
-{f'<h2>Inspektor qarorlari</h2><ul>{reviews}</ul>' if reviews else ''}
-<p class="meta">Dalil: {evidence}</p>
+<h2>Asosiy ma'lumotlar</h2><table class="kv">{kv_html}</table>
+<div class="appendix">{guesses_html}
+{f'<h3>Eslatmalar</h3><ul>{notes}</ul>' if notes else ''}
+{f'<h3>Inspektor qarorlari</h3><ul>{reviews}</ul>' if reviews else ''}
+<h3>Dalil izlari</h3><p class="meta">Dalil: {evidence}</p></div>
 <p class="disclaimer">{e(report.get('ogohlantirish', ''))} Qonun iqtiboslari "Reklama to'g'risida"gi Qonun
  (O'RQ-776) rasmiy matnidan so'zma-so'z olingan.</p>
 </body></html>"""
@@ -1724,17 +1829,50 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         img.save(buf, format="PNG")
         return Response(buf.getvalue(), media_type="image/png")
 
-    def _video_frames(report: dict, limit: int = 4) -> list[tuple[int, float, bytes]]:
+    def _video_frames(report: dict, limit: int = 6) -> list[tuple[int, float, bytes, str]]:
+        """The suspicious frames for the report: the frames the findings point to, the frames of on-screen claims
+        in the ad segments ("MAKSUS AKSIYA!") and the frames where a finding's excerpt was read on screen. Each with
+        why it was picked; the frames with most reasons first, at most `limit`, shown in time order."""
         if report.get("kirish_turi") != "video":
             return []
-        seen: dict[int, float] = {}
-        for f in report.get("topilmalar", []):
-            for k in f.get("kadrlar", [])[:1]:  # the first frame of each finding
-                seen.setdefault(int(k["indeks"]), float(k["vaqt_s"]))
+        v = report.get("video") or {}
+        taken = sorted(v.get("kadrlar") or [], key=lambda k: float(k.get("vaqt_s") or 0))
+
+        def nearest(t: Any) -> dict | None:  # the last frame taken at (or just before) t
+            best = None
+            for k in taken:
+                if float(k.get("vaqt_s") or 0) <= float(t or 0) + 0.6:
+                    best = k
+            return best or (taken[0] if taken else None)
+
+        picks: dict[int, dict] = {}
+
+        def add(idx: Any, t: Any, why: str) -> None:
+            item = picks.setdefault(int(idx), {"t": float(t or 0), "why": []})
+            if why and why not in item["why"]:
+                item["why"].append(why)
+
+        found = report.get("topilmalar", [])
+        for f in found:
+            for k in f.get("kadrlar", []):
+                add(k["indeks"], k.get("vaqt_s"), f"{f.get('id', '')}: {f.get('nomi', '')}")
+        for q in v.get("reklama_qismlari") or []:
+            for c in q.get("davolar", []):
+                if c.get("manba") == "kadr" and c.get("vaqt_s") is not None and (k := nearest(c["vaqt_s"])):
+                    add(k["indeks"], k.get("vaqt_s"), f"kadrdagi da'vo: «{c.get('iqtibos', '')}»")
+        quotes = [p["matn"].lower() for f in found for p in f.get("parchalar", []) if len(p.get("matn") or "") >= 3]
+        for ln in v.get("satrlar") or []:
+            t = (ln.get("matn") or "").strip().lower()
+            if len(t) >= 3 and any(q in t or t in q for q in quotes) and (k := nearest(ln.get("birinchi_vaqt_s"))):
+                add(k["indeks"], k.get("vaqt_s"), f"ekrandagi yozuv: «{ln.get('matn')}»")
+        chosen = sorted(sorted(picks, key=lambda i: (-len(picks[i]["why"]), i))[:limit])
         out = []
-        for idx in sorted(seen)[:limit]:
-            r = report_frame(report["id"], idx, belgilangan=True)
-            out.append((idx, seen[idx], r.body))
+        for idx in chosen:
+            try:
+                r = report_frame(report["id"], idx, belgilangan=True)
+            except HTTPException:  # the frame file is gone (old report): skip it
+                continue
+            out.append((idx, picks[idx]["t"], r.body, " · ".join(picks[idx]["why"])[:400]))
         return out
 
     def _alert_holat(rid: str) -> str | None:

@@ -30,6 +30,7 @@ again (strangers only learn their id). The start is logged as "OCHIQ REJIM" or "
 """
 from __future__ import annotations
 
+import html
 import logging
 import os
 import re
@@ -49,8 +50,6 @@ MAX_BOT_FILE = 20 * 1024 * 1024  # Bot API: getFile downloads files up to 20 MB
 MAX_MESSAGE = 4000  # Telegram: 4096 characters per message
 QUOTE_LEN = 150
 SCAN_WAIT_S = 120.0
-LEVELS = {"QIZIL": "🔴 QIZIL: qonunbuzarlik", "SARIQ": "🟡 SARIQ: tekshirish kerak",
-          "YASHIL": "🟢 YASHIL: qonunbuzarlik topilmadi"}
 POST_LINK = re.compile(r"https?://(?:www\.)?t\.me/(?:s/)?([A-Za-z][A-Za-z0-9_]{3,})/(\d+)")
 REPORT_ID = re.compile(r"^[0-9a-f]{12}$")
 ONLY_LINK = re.compile(r"^\s*(https?://\S+|(?:www\.)?[\w-]+\.[a-z]{2,}/\S*)\s*$", re.IGNORECASE)
@@ -69,23 +68,35 @@ LINK_CANNOT_OPEN = ("Bu havolani bot ocha olmaydi: TikTok va boshqa saytlardan m
                     "Reklamaning skrinshotini yoki ekran yozuvini (video) shu yerga yuboring, tekshiraman.")
 VIDEO_TYPES = {"video/mp4", "video/quicktime", "video/webm"}
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
-HELP = ("Reklamani \"Reklama to'g'risida\"gi Qonun (O'RQ-776) bo'yicha tekshiraman.\n\n"
-        "Yuboring:\n"
-        "• reklama matnini;\n"
-        "• rasm yoki skrinshotni (izohi bilan bo'lsa, izoh ham tekshiriladi);\n"
-        "• videoni (20 MB gacha);\n"
-        "• Telegram post havolasini (https://t.me/kanal/123) yoki kanaldan forward qiling;\n"
-        "• /kanal <nom>: kanalning oxirgi postlarini tekshirish.\n\n"
-        "Natija yuridik xulosa emas: topilmalarni inspektor tasdiqlaydi.")
+SEP = "━━━━━━━━━━━━━━━━"
+# Messages are Telegram HTML (parse_mode): every value from outside goes through esc().
+HELP = ("🛡 <b>AdNazorat · inspektor rejimi</b>\n"
+        f"{SEP}\n"
+        "Reklamani <b>\"Reklama to'g'risida\"gi Qonun</b> (O'RQ-776) bo'yicha tekshiraman.\n\n"
+        "<b>Nimani yuborish mumkin</b>\n"
+        "📝 reklama matni\n"
+        "🖼 rasm yoki skrinshot (izohi ham tekshiriladi)\n"
+        "🎬 video, 20 MB gacha (nutq va kadrlar)\n"
+        "🔗 Telegram post havolasi yoki forward\n"
+        "📲 Instagram post yoki reel havolasi\n"
+        "📡 <code>/kanal nom</code> · kanalning oxirgi postlari\n\n"
+        "<i>ℹ️ Natija yuridik xulosa emas: topilmalarni inspektor tasdiqlaydi.</i>")
 DISCLAIMER = "Bu yuridik xulosa emas, topilmalarni inspektor tasdiqlaydi."
 ERROR = "Tekshirib bo'lmadi. Birozdan keyin qayta urinib ko'ring."
 CITIZEN_HELLO = "Assalomu alaykum! AdNazorat: reklamani qonun bo'yicha tekshiruvchi bot.\n\n"
-CITIZEN_HELP = ("Reklama haqida shikoyat qilish uchun yuboring:\n"
-                "• reklama rasmini yoki skrinshotini;\n"
-                "• videoni (20 MB gacha);\n"
-                "• reklama matnini yoki Telegram post havolasini (https://t.me/kanal/123), yoki postni forward qiling.\n\n"
-                "Tizim avval tekshiradi. Qoidabuzarlik belgisi bor reklama sizning roziligingiz bilan qo'mita xodimiga "
-                "yuboriladi. Telefon raqamingiz so'ralmaydi.")
+CITIZEN_HELP = ("🛡 <b>Qoidabuzar reklama haqida xabar bering</b>\n"
+                f"{SEP}\n"
+                "<b>Yuboring</b>\n"
+                "🖼 reklama rasmi yoki skrinshoti\n"
+                "🎬 video, 20 MB gacha\n"
+                "📝 reklama matni\n"
+                "🔗 Telegram post havolasi yoki forward\n"
+                "📲 Instagram post yoki reel havolasi\n\n"
+                "<b>Keyin nima bo'ladi</b>\n"
+                "1️⃣ Tizim reklamani qonun bo'yicha tekshiradi\n"
+                "2️⃣ Qoidabuzarlik belgisi bo'lsa, roziligingizni so'raydi\n"
+                "3️⃣ Shikoyat qo'mita xodimiga boradi, qaror haqida xabar olasiz\n\n"
+                "<i>🔒 Telefon raqamingiz so'ralmaydi.</i>")
 EVIDENCE_ASK = "\n\nDalilni shu yerga yuboring (rasm yoki matn). Bekor qilish: /bekor"
 EVIDENCE_WAIT_S = 1800.0  # a SARIQ draft waits this long for the citizen's evidence
 OUTBOX_EVERY_S = 10  # getUpdates long-poll timeout: the outbox is read between polls
@@ -188,59 +199,103 @@ def checked_line(rep: dict) -> str:
     return f"Tekshirildi: matn, {n} belgi"
 
 
-def format_report(rep: dict) -> str:
-    """A report of the API (models/namuna_natija.json format) as a short Uzbek message."""
-    lines = [LEVELS.get(rep.get("daraja", ""), rep.get("daraja", "")),
-             f"Kategoriya: {(rep.get('kategoriya') or 'boshqa').replace('_', ' ')}"]
-    lines.append(checked_line(rep))
+LEVEL_HEAD = {"QIZIL": ("🔴", "QIZIL", "qonunbuzarlik"), "SARIQ": ("🟡", "SARIQ", "tekshirish kerak"),
+              "YASHIL": ("🟢", "YASHIL", "qonunbuzarlik topilmadi")}
+
+
+def esc(text: Any) -> str:
+    """Plain text -> Telegram HTML (only &, < and > are special there)."""
+    return html.escape("" if text is None else str(text), quote=False)
+
+
+def _mmss(t: Any) -> str:
+    t = float(t or 0)
+    return f"{int(t // 60):02d}:{int(t % 60):02d}"
+
+
+def format_report(rep: dict, quotes: bool = True) -> str:
+    """A report of the API (models/namuna_natija.json format) as a Telegram HTML message: the verdict, what was
+    read, up to 3 findings (article, time, the law's words folded in a quote, the question for the inspector),
+    the sanction and the disclaimer."""
+    level = rep.get("daraja", "")
+    icon, name, sub = LEVEL_HEAD.get(level, ("⚪", level, ""))
+    lines = [f"{icon} <b>{esc(name)}</b> · {esc(sub)}", SEP,
+             f"📂 Kategoriya: <b>{esc((rep.get('kategoriya') or 'boshqa').replace('_', ' '))}</b>",
+             f"🔍 {esc(checked_line(rep))}"]
     note = (rep.get("dalil") or {}).get("video_qolda")
     if note:
-        lines.append(f"⚠️ {note}")
+        lines.append(f"⚠️ <i>{esc(note)}</i>")
     found = rep.get("topilmalar") or []
+    if found:
+        lines += ["", f"📋 <b>Topilmalar · {len(found)}</b>"]
     for i, f in enumerate(found[:3], 1):
+        badge = {"QIZIL": "🔴", "SARIQ": "🟡"}.get(f.get("daraja"), "⚪")
         arts = ", ".join(f"{a}-m." for a in f.get("moddalar") or [])
-        lines.append("")
-        lines.append(f"{i}. {f.get('nomi') or f.get('qoida_id')}" + (f" ({arts})" if arts else ""))
-        quotes = f.get("iqtiboslar") or []
-        if quotes and quotes[0].get("iqtibos"):
-            lines.append(f"   «{_short(quotes[0]['iqtibos'])}»")
-        if f.get("savol"):
-            lines.append(f"   Savol: {f['savol']}")
+        meta = [f"📜 {arts}"] if arts else []
         if f.get("kadrlar"):
-            lines.append(f"   Kadr: {f['kadrlar'][0].get('vaqt_s', 0):g} s")
+            meta.append(f"⏱ {_mmss(f['kadrlar'][0].get('vaqt_s'))}")
+        lines += ["", f"{badge} <b>{i}. {esc(f.get('nomi') or f.get('qoida_id'))}</b>"]
+        if meta:
+            lines.append("   " + " · ".join(meta))
+        cites = f.get("iqtiboslar") or []
+        if quotes and cites and cites[0].get("iqtibos"):
+            lines.append(f"<blockquote expandable>«{esc(_short(cites[0]['iqtibos'], 300))}»</blockquote>")
+        if f.get("savol"):
+            lines.append(f"❓ <i>Savol: {esc(f['savol'])}</i>")
     if len(found) > 3:
-        lines.append(f"\n… yana {len(found) - 3} ta topilma PDF hisobotda")
-    if not found and rep.get("daraja") == "YASHIL":
+        lines += ["", f"<i>… yana {len(found) - 3} ta topilma PDF hisobotda</i>"]
+    if not found and level == "YASHIL":
         notes = rep.get("eslatmalar") or []
         if notes:
-            lines.append("")
-            lines.append(_short(str(notes[0].get("matn") if isinstance(notes[0], dict) else notes[0]), 300))
+            lines += ["", "💬 " + esc(_short(str(notes[0].get("matn") if isinstance(notes[0], dict) else notes[0]),
+                                            300))]
     sanction = format_sanction(rep.get("sanksiya"))
     if sanction:
-        lines.append("")
-        lines.append(sanction)
-    lines.append("")
-    lines.append("⚠️ " + (rep.get("ogohlantirish") or DISCLAIMER))
+        lines += ["", f"💰 <b>{esc(sanction)}</b>"]
+    lines += ["", f"<i>ℹ️ {esc(rep.get('ogohlantirish') or DISCLAIMER)}</i>"]
     text = "\n".join(lines)
-    return text if len(text) <= MAX_MESSAGE else text[: MAX_MESSAGE - 1] + "…"
+    if len(text) > MAX_MESSAGE and quotes:
+        return format_report(rep, quotes=False)  # the law's words are in the PDF
+    return text if len(text) <= MAX_MESSAGE else esc(text[: MAX_MESSAGE - 1]) + "…"
+
+
+CITIZEN_HEADINGS = ("🔎 Reklamada topilgan belgilar:", "⚠️ Ehtiyot bo'ling:", "🛡 Huquqlaringiz:")
+CITIZEN_SIGNS = {"QIZIL": "🔴", "SARIQ": "🟡"}
+
+
+def citizen_html(d: dict) -> str:
+    """The gate's answer for a citizen (app/complaints.py citizen_view) as Telegram HTML: what was found, the risk
+    and the rights with bold headings, the gate's message (the question to send) last."""
+    text = esc(d.get("xabar") or ERROR)
+    info = d.get("malumot") or ""
+    if not info:
+        return text
+    info = esc(info)
+    for h in CITIZEN_HEADINGS:
+        info = info.replace(esc(h), f"<b>{esc(h)}</b>")
+    info = info.replace("Bu yuridik xulosa emas:", "<i>ℹ️ Bu yuridik xulosa emas:", 1)
+    if "<i>ℹ️" in info:
+        info += "</i>"
+    sign = CITIZEN_SIGNS.get(d.get("daraja") or "")
+    head = (f"{sign} <b>{esc(d.get('kategoriya_nomi') or 'Reklama')}</b>\n{SEP}\n" if sign else "")
+    return f"{head}{info}\n\n{text}"
 
 
 def format_scan(job: dict) -> str:
     n = job.get("natija") or {}
     if job.get("holat") != "tayyor" or not n:
-        return f"Kanal @{job.get('kanal')}: tekshirib bo'lmadi."
+        return f"📡 Kanal @{esc(job.get('kanal'))}: tekshirib bo'lmadi."
     lv = n.get("daraja") or {}
-    lines = [f"Kanal @{job.get('kanal')} ({n.get('manba')}): {n.get('postlar', 0)} ta post, "
-             f"{n.get('reklama_postlar', 0)} tasi reklama",
-             f"🔴 {lv.get('QIZIL', 0)}  🟡 {lv.get('SARIQ', 0)}  🟢 {lv.get('YASHIL', 0)}",
-             f"Qoidabuzarlik ulushi: {round(100 * float(n.get('qoidabuzarlik_ulushi') or 0))}%"]
+    lines = [f"📡 <b>Kanal @{esc(job.get('kanal'))}</b>", SEP,
+             f"📰 {n.get('postlar', 0)} ta post, {n.get('reklama_postlar', 0)} tasi reklama ({esc(n.get('manba'))})",
+             f"🔴 {lv.get('QIZIL', 0)}   🟡 {lv.get('SARIQ', 0)}   🟢 {lv.get('YASHIL', 0)}",
+             f"📊 Qoidabuzarlik ulushi: <b>{round(100 * float(n.get('qoidabuzarlik_ulushi') or 0))}%</b>"]
     top = sorted((n.get("qoidalar") or {}).items(), key=lambda kv: -kv[1])[:3]
     if top:
-        lines.append("Ko'p uchragan: " + ", ".join(f"{k} ({v})" for k, v in top))
+        lines.append("🔁 Ko'p uchragan: " + ", ".join(f"{esc(k)} ({v})" for k, v in top))
     for r in (n.get("takroriy_shoshirish") or [])[:2]:
-        lines.append(f"Takroriy shoshirish: \"{r.get('ibora')}\" {r.get('kunlar_soni')} kunda")
-    lines.append("")
-    lines.append("⚠️ " + DISCLAIMER)
+        lines.append(f"⏰ Takroriy shoshirish: \"{esc(r.get('ibora'))}\" {r.get('kunlar_soni')} kunda")
+    lines += ["", f"<i>ℹ️ {esc(DISCLAIMER)}</i>"]
     return "\n".join(lines)
 
 
@@ -250,6 +305,89 @@ def parse_switch(value: str | None, default: bool = True) -> bool:
     if not v:
         return default
     return v not in ("0", "false", "no", "off", "yo'q", "yoq")
+
+
+VIDEO_STAGES = {  # the API's video job stages (app/video_ads.py progress) as the bot shows them
+    "kutilmoqda": "Navbatda", "video o'qilmoqda": "Video o'qilmoqda", "kadrlar ajratilmoqda": "Kalit kadrlar ajratilmoqda",
+    "nutq o'qilmoqda": "Nutq matnga aylantirilmoqda", "kadrlardagi matn o'qilmoqda": "Kadrlardagi yozuv o'qilmoqda (OCR)",
+    "reklama qismlari qidirilmoqda": "Reklama qismlari qidirilmoqda", "tahlil": "Qonun qoidalari bilan solishtirilmoqda",
+    "keshdan olindi": "Avval tekshirilgan: natija keshdan olindi"}
+JOB_WAIT_S = 600.0
+
+
+class Progress:
+    """One status message edited while a material is checked: the steps done (✅), the current step and the time.
+    It appears only if the check takes longer than SHOW_AFTER_S (a text answers at once) and is removed at the end,
+    so the chat keeps only the result. Telegram errors here never stop the check."""
+    SHOW_AFTER_S = 1.2
+    TICK_S = 4.0
+
+    def __init__(self, bot: "Bot", chat: int, title: str, step: str):
+        self.bot, self.chat, self.title, self.step = bot, chat, title, step
+        self.done: list[str] = []
+        self.t0 = time.monotonic()
+        self.msg_id: int | None = None
+        self.stop = threading.Event()
+        self.lock = threading.Lock()
+        threading.Thread(target=self._run, name="progress", daemon=True).start()
+
+    def __enter__(self) -> "Progress":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    def text(self) -> str:
+        el = int(time.monotonic() - self.t0)
+        lines = [f"⏳ <b>{esc(self.title)}</b> · {el // 60}:{el % 60:02d}", ""]
+        lines += [f"✅ {esc(s)}" for s in self.done]
+        if self.step:
+            lines.append(f"🔄 <b>{esc(self.step)}…</b>")
+        return "\n".join(lines)
+
+    def _run(self) -> None:
+        if self.stop.wait(self.SHOW_AFTER_S):
+            return
+        with self.lock:
+            if self.stop.is_set():
+                return
+            try:
+                self.bot.tg("sendChatAction", chat_id=self.chat, action="typing")
+                m = self.bot.tg("sendMessage", chat_id=self.chat, text=self.text(), parse_mode="HTML")
+                self.msg_id = m.get("message_id") if isinstance(m, dict) else None
+            except BotError:
+                return
+        while not self.stop.wait(self.TICK_S):
+            self._edit()
+
+    def _edit(self) -> None:
+        with self.lock:
+            if self.msg_id is None or self.stop.is_set():
+                return
+            try:
+                self.bot.tg("editMessageText", chat_id=self.chat, message_id=self.msg_id, text=self.text(),
+                            parse_mode="HTML")
+            except BotError:  # "message is not modified" and the like
+                pass
+
+    def next(self, step: str) -> None:
+        """The current step is done; a new one starts."""
+        if step == self.step:
+            return
+        if self.step:
+            self.done.append(self.step)
+        self.step = step
+        self._edit()
+
+    def close(self) -> None:
+        self.stop.set()
+        with self.lock:
+            if self.msg_id is not None:
+                try:
+                    self.bot.tg("deleteMessage", chat_id=self.chat, message_id=self.msg_id)
+                except BotError:
+                    pass
+                self.msg_id = None
 
 
 class Bot:
@@ -293,8 +431,11 @@ class Bot:
         return data.get("result")
 
     def send(self, chat_id: int, text: str, report_id: str | None = None,
-             buttons: list[list[dict]] | None = None) -> None:
-        params: dict[str, Any] = {"chat_id": chat_id, "text": text[:4096], "disable_web_page_preview": True}
+             buttons: list[list[dict]] | None = None, html: bool = False) -> None:
+        """Every message goes as Telegram HTML; html=False: the text is plain and is escaped here."""
+        text = text if html else esc(text)
+        params: dict[str, Any] = {"chat_id": chat_id, "text": text[:4096], "disable_web_page_preview": True,
+                                  "parse_mode": "HTML"}
         if report_id:
             buttons = (buttons or []) + [[{"text": "📄 PDF hisobot", "callback_data": f"pdf:{report_id}"}]]
         if buttons:
@@ -388,10 +529,10 @@ class Bot:
             self.send(chat, f"Sizga ruxsat yo'q. ID: {user}\nUni liderga yuboring, ro'yxatga qo'shadi.")
             return
         if text.startswith("/start"):
-            self.send(chat, f"Assalomu alaykum! AdNazorat, inspektor rejimi. ID: {user}\n\n{HELP}")
+            self.send(chat, f"👋 <b>Assalomu alaykum!</b> Sizning ID: <code>{user}</code>\n\n{HELP}", html=True)
             return
         if text.startswith(("/yordam", "/help")):
-            self.send(chat, HELP)
+            self.send(chat, HELP, html=True)
             return
         if text.startswith("/kanal"):
             self.scan(chat, text.split(maxsplit=1)[1] if len(text.split(maxsplit=1)) > 1 else "")
@@ -406,7 +547,9 @@ class Bot:
         if problem:
             self.send(chat, problem)
         elif link:
-            self.answer(chat, self.call_api("POST", "/api/analyze/url", json={"havola": link}))
+            with Progress(self, chat, "Post tekshirilmoqda", "Post Telegram'dan olinmoqda va tekshirilmoqda"):
+                r = self.call_api("POST", "/api/analyze/url", json={"havola": link}, timeout=600.0)
+            self.answer(chat, r)
         elif msg.get("photo"):
             best = max(msg["photo"], key=lambda p: p.get("file_size") or p.get("width", 0) * p.get("height", 0))
             self.media(chat, best["file_id"], best.get("file_size"), "image/jpeg", "/api/analyze/image", caption)
@@ -418,27 +561,56 @@ class Bot:
             if vmime not in VIDEO_TYPES:
                 self.send(chat, "Video formati qo'llanmaydi: mp4, mov yoki webm yuboring.")
                 return
-            self.send(chat, "Video tekshirilmoqda, bu bir necha soniya oladi…")
             self.media(chat, v["file_id"], v.get("file_size"), vmime, "/api/analyze/video", caption)
         elif doc:
             self.send(chat, "Bu fayl turi qo'llanmaydi: rasm (jpg, png, webp) yoki video (mp4, mov, webm) yuboring.")
         elif text.strip():
-            self.answer(chat, self.call_api("POST", "/api/analyze/text", json={"matn": text}))
+            with Progress(self, chat, "Matn tekshirilmoqda", "Qonun qoidalari bilan solishtirilmoqda"):
+                r = self.call_api("POST", "/api/analyze/text", json={"matn": text})
+            self.answer(chat, r)
         else:
-            self.send(chat, HELP)
+            self.send(chat, HELP, html=True)
 
     def media(self, chat: int, file_id: str, size: int | None, mime: str, path: str, caption: str) -> None:
-        data = self.download(file_id, size)
+        video = path.endswith("/video")
         params = {"izoh_matn": caption} if caption else {}
-        self.answer(chat, self.call_api("POST", path, content=data, headers={"Content-Type": mime}, params=params,
-                                        timeout=300.0))
+        with Progress(self, chat, "Video tekshirilmoqda" if video else "Rasm tekshirilmoqda",
+                      "Fayl Telegram'dan olinmoqda") as pr:
+            data = self.download(file_id, size)
+            if video:  # a background job: its real stages are shown (speech, frames, rules)
+                pr.next("Video serverga yuborildi")
+                r = self.call_api("POST", path, content=data, headers={"Content-Type": mime},
+                                  params={**params, "fon": "true"}, timeout=300.0)
+                r = self.wait_job(r, pr)
+            else:
+                pr.next("Rasmdagi yozuv o'qilmoqda (OCR) va qonun bilan solishtirilmoqda")
+                r = self.call_api("POST", path, content=data, headers={"Content-Type": mime}, params=params,
+                                  timeout=300.0)
+        self.answer(chat, r)
+
+    def wait_job(self, r: httpx.Response, pr: Progress) -> httpx.Response:
+        """202 + job id -> poll GET /api/vazifa/{id}, showing its stage; the result as a normal response."""
+        if r.status_code != 202:
+            return r
+        job = r.json()
+        deadline = time.monotonic() + JOB_WAIT_S
+        while job.get("holat") not in ("tayyor", "xato") and time.monotonic() < deadline:
+            if job.get("bosqich"):
+                pr.next(VIDEO_STAGES.get(job["bosqich"], str(job["bosqich"]).capitalize()))
+            time.sleep(1.5)
+            job = self.call_api("GET", f"/api/vazifa/{job['id']}").json()
+        if job.get("holat") == "tayyor" and job.get("natija"):
+            pr.next("Natija tayyorlanmoqda")
+            return httpx.Response(200, json=job["natija"])
+        return httpx.Response(int(job.get("xato_kodi") or 504),
+                              json={"detail": job.get("xato") or "Video tahlili vaqti tugadi"})
 
     def answer(self, chat: int, r: httpx.Response) -> None:
         rep, err = self.report_or_error(r, SHORT_DETAIL)  # e.g. 502 "Post olinmadi"
         if err:
             self.send(chat, err)
             return
-        self.send(chat, format_report(rep), rep.get("id"))
+        self.send(chat, format_report(rep), rep.get("id"), html=True)
 
     def scan(self, chat: int, name: str) -> None:
         name = name.strip()
@@ -456,7 +628,7 @@ class Bot:
         while job.get("holat") not in ("tayyor", "xato") and time.monotonic() < deadline:
             time.sleep(2.0)
             job = self.call_api("GET", f"/api/channels/{job['id']}").json()
-        self.send(chat, format_scan(job))
+        self.send(chat, format_scan(job), html=True)
 
     # ------------------------------------------------------------------ citizens (open bot, docs/11)
     # ------------------------------------------------------------------ Instagram (the API's Graph API token)
@@ -490,13 +662,17 @@ class Bot:
     def instagram(self, chat: int, user: int, url: str, account: str, citizen: dict | None) -> None:
         if citizen is not None and not self.citizen_rate_ok(chat, user):
             return
-        self.send(chat, f"Instagram post @{account} akkauntidan olinmoqda va tekshirilmoqda, bu 1-3 daqiqa oladi…")
         body = {"havola": url, "akkaunt": account}
+        with Progress(self, chat, "Instagram post tekshirilmoqda",
+                      f"@{account} posti Instagram API orqali olinmoqda va tekshirilmoqda (1-3 daqiqa)"):
+            if citizen is None:
+                r = self.call_api("POST", "/api/analyze/url", json=body, timeout=600.0)
+            else:
+                r = self.call_api("POST", "/api/complaints/submit/text", json={**citizen, **body}, timeout=600.0)
         if citizen is None:
-            self.answer(chat, self.call_api("POST", "/api/analyze/url", json=body, timeout=600.0))
+            self.answer(chat, r)
         else:
-            self.citizen_answer(chat, user, self.call_api("POST", "/api/complaints/submit/text",
-                                                          json={**citizen, **body}, timeout=600.0))
+            self.citizen_answer(chat, user, r)
 
     def citizen_rate_ok(self, chat: int, user: int) -> bool:
         """The API's per-citizen limits, checked here too before anything is downloaded from Telegram."""
@@ -526,13 +702,13 @@ class Bot:
         caption = msg.get("caption") or ""
         if text.startswith(("/start", "/yordam", "/help")):
             self.waiting.pop(user, None)
-            self.send(chat, (CITIZEN_HELLO if text.startswith("/start") else "") + CITIZEN_HELP)
+            self.send(chat, (esc(CITIZEN_HELLO) if text.startswith("/start") else "") + CITIZEN_HELP, html=True)
             return
         if text.startswith("/bekor"):
-            self.send(chat, "Bekor qilindi." if self.waiting.pop(user, None) else CITIZEN_HELP)
+            self.send(chat, "✅ Bekor qilindi." if self.waiting.pop(user, None) else CITIZEN_HELP, html=True)
             return
         if text.startswith("/"):
-            self.send(chat, CITIZEN_HELP)  # inspector commands (/kanal ...) are not for citizens
+            self.send(chat, CITIZEN_HELP, html=True)  # inspector commands (/kanal ...) are not for citizens
             return
         username = (msg.get("from") or {}).get("username")
         if self.instagram_step(chat, user, msg, {"telegram_id": user, **({"username": username} if username else {})}):
@@ -582,18 +758,23 @@ class Bot:
         # a forwarded post's caption is the ad's own text; under the citizen's own photo it is the citizen's word
         params = dict(who, **({("izoh_matn" if forwarded else "dalil_matn"): caption} if caption else {}))
         if link:
-            r = self.call_api("POST", "/api/complaints/submit/text", json={**who, "havola": link})
+            with Progress(self, chat, "Reklama tekshirilmoqda", "Post olinmoqda va qonun bo'yicha tekshirilmoqda"):
+                r = self.call_api("POST", "/api/complaints/submit/text", json={**who, "havola": link}, timeout=600.0)
         elif image:
-            data = self.download(image["file_id"], image.get("file_size"))
-            r = self.call_api("POST", "/api/complaints/submit/image", content=data, params=params, timeout=300.0,
-                              headers={"Content-Type": "image/jpeg" if msg.get("photo") else mime})
+            with Progress(self, chat, "Reklama tekshirilmoqda", "Rasm qabul qilinmoqda") as pr:
+                data = self.download(image["file_id"], image.get("file_size"))
+                pr.next("Rasmdagi yozuv o'qilmoqda va qonun bo'yicha tekshirilmoqda")
+                r = self.call_api("POST", "/api/complaints/submit/image", content=data, params=params, timeout=300.0,
+                                  headers={"Content-Type": "image/jpeg" if msg.get("photo") else mime})
         elif video:
-            self.send(chat, "Video tekshirilmoqda, bu bir-ikki daqiqa oladi…")
-            data = self.download(video["file_id"], video.get("file_size"))
-            r = self.call_api("POST", "/api/complaints/submit/video", content=data, params=params, timeout=600.0,
-                              headers={"Content-Type": (video.get("mime_type") or "video/mp4").lower()})
+            with Progress(self, chat, "Video tekshirilmoqda", "Video qabul qilinmoqda") as pr:
+                data = self.download(video["file_id"], video.get("file_size"))
+                pr.next("Nutq va kadrlar o'qilib, qonun bo'yicha tekshirilmoqda (1-2 daqiqa)")
+                r = self.call_api("POST", "/api/complaints/submit/video", content=data, params=params, timeout=600.0,
+                                  headers={"Content-Type": (video.get("mime_type") or "video/mp4").lower()})
         else:
-            r = self.call_api("POST", "/api/complaints/submit/text", json={**who, "matn": text})
+            with Progress(self, chat, "Reklama tekshirilmoqda", "Matn qonun bo'yicha tekshirilmoqda"):
+                r = self.call_api("POST", "/api/complaints/submit/text", json={**who, "matn": text})
         self.citizen_answer(chat, user, r)
 
     def evidence(self, chat: int, user: int, draft_id: str, image: dict | None, msg: dict, text: str) -> None:
@@ -614,9 +795,7 @@ class Bot:
         if err:
             self.send(chat, err)
             return
-        text = d.get("xabar") or ERROR
-        if d.get("malumot"):  # what was found, risks, rights (app/complaints.py citizen_info); the question last
-            text = f"{d['malumot']}\n\n{text}"
+        text = citizen_html(d)
         buttons = None
         draft = d.get("qoralama") or ""
         if d.get("holat") == "rozilik_kutilmoqda" and REPORT_ID.match(draft):
@@ -624,8 +803,8 @@ class Bot:
                         {"text": "❌ Yo'q", "callback_data": f"roz:{draft}:0"}]]
         elif d.get("dalil_kerak") and REPORT_ID.match(draft):
             self.waiting[user] = (draft, time.monotonic() + EVIDENCE_WAIT_S)
-            text += EVIDENCE_ASK
-        self.send(chat, text, buttons=buttons)
+            text += esc(EVIDENCE_ASK)
+        self.send(chat, text, buttons=buttons, html=True)
 
     def consent(self, chat: int, user: int, data: str, message: dict) -> None:
         _, draft, answer = (data.split(":") + ["", ""])[:3]
