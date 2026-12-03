@@ -32,6 +32,29 @@ NATIVE = "yashirin_reklama_ehtimoli"
 DATA = ROOT / "data/train/raw/api"
 
 
+def post_types(data: Path = DATA) -> dict[str, str]:
+    """post id -> the system's current classification (an alert's first, then the monitor's lists and link checks)."""
+    out: dict[str, str] = {}
+    log = data / "monitoring/postlar.jsonl"
+    for line in log.open(encoding="utf-8") if log.exists() else []:
+        r = json.loads(line)
+        if (r.get("tasnif") or {}).get("turi"):
+            out[str(r.get("id"))] = r["tasnif"]["turi"]
+    for f in (data / "tekshiruvlar").glob("*.json"):
+        for p in json.loads(f.read_text(encoding="utf-8")).get("postlar") or []:
+            if p.get("tur"):
+                out.setdefault(str(p.get("post_id")), p["tur"])
+    plain = data / "monitoring/tasnif_postlar.jsonl"
+    for line in plain.open(encoding="utf-8") if plain.exists() else []:
+        r = json.loads(line)
+        out[str(r.get("post_id"))] = r.get("inspektor_turi") or (r.get("tasnif") or {}).get("turi") or out.get(str(r.get("post_id")))
+    for f in (data / "monitoring/alerts").glob("*.json"):
+        a = json.loads(f.read_text(encoding="utf-8"))
+        if (a.get("tasnif") or {}).get("turi"):
+            out[str(a.get("post_id"))] = a["tasnif"].get("inspektor_turi") or a["tasnif"]["turi"]
+    return out
+
+
 def post_reports(data: Path = DATA) -> dict[str, str]:
     """post id -> its current report id: an alert's current version first, then the monitor's log and the link checks
     (the newest report wins)."""
@@ -59,7 +82,7 @@ def native_eval(labels: dict[str, str], backend=None, data: Path = DATA) -> dict
     report; unlabelled rows are listed with the prediction (for the team to label)."""
     from app.native_ad import native_check
 
-    reps = post_reports(data)
+    reps, kinds = post_reports(data), post_types(data)
     rows = []
     for pid, true in labels.items():
         rid = reps.get(pid)
@@ -71,8 +94,11 @@ def native_eval(labels: dict[str, str], backend=None, data: Path = DATA) -> dict
             continue
         n = r.get("yashirin_reklama") if backend is None and r.get("yashirin_reklama") else \
             native_check(r, owner=[r.get("kanal") or ""], backend=backend)
+        kind = kinds.get(pid)
+        # a post the system already classified as an ad is an explicit ad (its own alert), not this category
+        model = "reklama (aniq)" if kind == "reklama" else NATIVE if n.get("xulosa") else "boshqa"
         rows.append({"post_id": pid, "akkaunt": r.get("kanal"), "hisobot": rid, "haqiqiy": true or None,
-                     "model": NATIVE if n.get("xulosa") else "boshqa", "belgilar": "".join(
+                     "tasnif": kind, "model": model, "belgilar": "".join(
                          s["kod"] for s in n["belgilar"] if s["bor"]), "brend": n.get("brend")})
     lab = [x for x in rows if x["haqiqiy"]]
     tp = sum(1 for x in lab if x["haqiqiy"] == NATIVE and x["model"] == NATIVE)

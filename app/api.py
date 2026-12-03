@@ -649,15 +649,18 @@ class Service:
         d = report.get("dalil") or {}
         hint = (d.get("post_tasnifi") or {}).get("reklama_beruvchi")
         history = history_texts(self.data_dir, kanal, {report["id"], d.get("havola") or ""}) if kanal else None
+        fdir = self.frames_dir(d["sha256"]) if d.get("sha256") else None
+        frames = [(k["vaqt_s"], str(fdir / f"{k['indeks']}.jpg")) for k in (report.get("video") or {}).get("kadrlar") or []
+                  ] if fdir else []
         n = native_check(report, owner=list(egasi or []) + ([kanal] if kanal else []), hint=hint, history=history,
-                         backend=backend)
-        stats = n.get("llm") or {}
-        if stats.get("narx_usd") is not None:
-            llm = report.setdefault("llm", {})
-            llm["chaqiruvlar"] = llm.get("chaqiruvlar", 0) + 1
-            llm["narx_usd"] = round(llm.get("narx_usd", 0.0) + stats["narx_usd"], 5)
-            for k in ("kirish_tokenlar", "chiqish_tokenlar"):
-                llm[k] = llm.get(k, 0) + stats.get(k, 0)
+                         backend=backend, frames=frames)
+        for stats in (n.get("llm") or {}, n.get("vision") or {}):
+            if stats.get("narx_usd") is not None:
+                llm = report.setdefault("llm", {})
+                llm["chaqiruvlar"] = llm.get("chaqiruvlar", 0) + 1
+                llm["narx_usd"] = round(llm.get("narx_usd", 0.0) + stats["narx_usd"], 5)
+                for k in ("kirish_tokenlar", "chiqish_tokenlar"):
+                    llm[k] = llm.get(k, 0) + stats.get(k, 0)
         return apply_to_report(report, n)
 
     def get_monitor(self):

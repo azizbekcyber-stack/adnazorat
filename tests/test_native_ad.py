@@ -242,5 +242,141 @@ class TestCategoryAlert(unittest.TestCase):
         self.assertTrue(any(x["amal"] == "qayta_tahlil" and x["manba"] == "post/ig-asalshodieva/77" for x in audit))
 
 
+NIZAMOFF_SUBTITLES = [{"matn": "Mikrofonni yoqasiz va", "vaqtlar": [8.0]}, {"matn": "ozingiznt", "vaqtlar": [8.0]},
+                      {"matn": "Telegram sizni", "vaqtlar": [8.0]}, {"matn": "gapiraverasiz ularga yozgan", "vaqtlar": [16.0]}]
+NIZAMOFF_SPEECH_30 = ("endi telegramda tekstlarni qo'lda yozishingiz umuman shart emas. shundoq mikrofonni yoqasiz va "
+                      "gapiraverasiz ularga yozgan audioingiz tekst bo'lib boradi. endi o'zingizni")
+
+
+class TestCheapCheck(unittest.TestCase):
+    """The "oddiy" gate without the LLM: >= 2 of a, b, d, e -> the full analysis."""
+
+    def test_modaily_goes_to_analysis(self):
+        from app.native_ad import cheap_signals
+
+        c = cheap_signals(MODAILY_CAPTION, [{"matn": "MODAILY", "vaqtlar": [25.2], "teskari": True}],
+                          " ".join(t for _, t in MODAILY_SPEECH[:2]), ["asalshodieva"])
+        self.assertEqual({k for k, v in c["belgilar"].items() if v["bor"]}, {"a", "b", "d"})
+        self.assertEqual((c["brend"], c["toifa"]), ("MODAILY", ["kosmetika"]))
+
+    def test_nizamoff_subtitles_are_not_a_brand(self):
+        from app.native_ad import cheap_signals, has_subtitles
+
+        self.assertTrue(has_subtitles(NIZAMOFF_SUBTITLES, NIZAMOFF_SPEECH_30))
+        c = cheap_signals("", NIZAMOFF_SUBTITLES, NIZAMOFF_SPEECH_30, ["n1zamoff"])
+        self.assertEqual(c["soni"], 0, c)
+
+    def test_kun_uz_and_a_topic_hashtag(self):
+        from app.native_ad import cheap_signals
+
+        c = cheap_signals("Toshkentda ertaga kuchli yomg'ir kutilmoqda.", [{"matn": "KUN.UZ", "vaqtlar": [1.0]}],
+                          "kun uz yangiliklari. gidrometeorologiya xizmati ogohlantirdi", ["kun_uz", "Kun.uz"])
+        self.assertEqual(c["soni"], 0)
+        c = cheap_signals("No bullets. Just pixels #videography #filmmaking", [], "", ["n1zamoff"])
+        self.assertEqual(c["soni"], 0)  # a topic hashtag is neither a brand tag (e) nor a named brand (b)
+
+
+class FakeVision(FakeLlm):
+    vision = True
+
+    def __init__(self, data, frames):
+        super().__init__(data)
+        self.frames, self.images = frames, 0
+
+    def complete(self, system, user, schema):
+        if "kadrlar" in schema["properties"]:
+            self.images = sum(1 for b in user if b.get("type") == "image")
+            return SimpleNamespace(data={"kadrlar": self.frames}, usage={"input_tokens": 2000, "output_tokens": 300},
+                                   model="fake", cost_usd=0.001, ms=3000.0)
+        return super().complete(system, user, schema)
+
+
+class TestVision(unittest.TestCase):
+    def setUp(self):
+        from PIL import Image
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.frames = []
+        for i, t in enumerate((0.0, 25.2, 35.03, 59.2)):
+            path = Path(self.tmp.name) / f"{i}.jpg"
+            Image.new("RGB", (64, 112), (200, 30, 30)).save(path)
+            self.frames.append((t, str(path)))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def llm(self):
+        return {"brend": "Modaily", "mahsulot": "teri parvarishi", "samara_davolari": [],
+                "sotiladigan_tovar": {"bor": True, "sabab": "kosmetika", "iqtibos": None, "manba": None}}
+
+    def test_vision_adds_frames_to_a_and_ignores_invented_times(self):
+        from app.native_ad import native_check
+
+        v = FakeVision(self.llm(), [{"vaqt_s": 25.2, "mahsulot_korinadi": True, "mahsulot": "qizil sumka", "yaqin_plan": True},
+                                    {"vaqt_s": 35.0, "mahsulot_korinadi": True, "mahsulot": "flakon", "yaqin_plan": False},
+                                    {"vaqt_s": 77.0, "mahsulot_korinadi": True, "mahsulot": "uydirma", "yaqin_plan": True},
+                                    {"vaqt_s": 0.0, "mahsulot_korinadi": False, "mahsulot": None, "yaqin_plan": False}])
+        n = native_check(modaily(), owner=["asalshodieva"], backend=v, frames=self.frames)
+        a = n["belgilar"][0]
+        vis = [(d["vaqt_s"], d["iqtibos"]) for d in a["dalil"] if d["manba"] == "vision"]
+        self.assertEqual(vis, [(25.2, "qizil sumka (yaqin plan)"), (35.03, "flakon")])  # 77 s was never sent
+        self.assertEqual((v.images, n["vision"]["narx_usd"]), (4, 0.001))
+
+    def test_product_without_text_still_gives_a(self):
+        """No brand name on screen at all: the product seen in 2 frames (vision) + the brand said -> a."""
+        from app.native_ad import native_check
+
+        r = modaily()
+        r["video"]["satrlar"] = []
+        v = FakeVision(self.llm(), [{"vaqt_s": 25.2, "mahsulot_korinadi": True, "mahsulot": "sumka", "yaqin_plan": False},
+                                    {"vaqt_s": 59.2, "mahsulot_korinadi": True, "mahsulot": "flakon", "yaqin_plan": False}])
+        n = native_check(r, owner=["asalshodieva"], backend=v, frames=self.frames)
+        self.assertTrue(n["belgilar"][0]["bor"])
+        self.assertEqual({d["manba"] for d in n["belgilar"][0]["dalil"]}, {"vision"})
+        self.assertIn("a", "".join(s["kod"] for s in n["belgilar"] if s["bor"]))
+
+
+class TestMonitorPath(unittest.TestCase):
+    """An "oddiy" post through the monitor: the cheap check sends MODAILY to the analysis (-> the category); Nizamoff
+    stays "oddiy" and is not analysed."""
+
+    setUp = TestCategoryAlert.setUp
+    tearDown = TestCategoryAlert.tearDown
+
+    def run_post(self, post, lines, rep=None):
+        from unittest import mock
+
+        tasnif = {"turi": "oddiy", "reklama_shakli": None, "sabab": "shaxsiy kontent", "manba_turi": "bloger"}
+        feed = SimpleNamespace(source=SimpleNamespace(load_media=lambda p: None), key=lambda ch: f"ig:{ch}")
+        post = {**post, "_feed": feed, "video": b"x", "video_bor": True}
+        with mock.patch("app.post_turi.classify", return_value=dict(tasnif)), \
+                mock.patch.object(self.m, "_cover_ocr", return_value=""), \
+                mock.patch.object(self.m, "_first_seconds_transcript", return_value=post.pop("_speech")), \
+                mock.patch.object(self.m, "_screen_lines", return_value=lines), \
+                mock.patch.object(self.m, "_analyze", return_value=rep) as analyze:
+            counts = {k: 0 for k in ("yangi_postlar", "saralashdan_otdi", "tahlil", "bildirishnoma", "xato")}
+            return self.m._handle_post(post, {}, counts), analyze.call_count
+
+    def test_modaily_oddiy_becomes_the_category(self):
+        from app.native_ad import apply_to_report, native_check
+
+        rep = self.svc.analyze_text("Ertalabki ritual", kirish_turi="havola", kanal="asalshodieva",
+                                    dalil_extra={"manba": "kuzatuv", "platforma": "instagram"})
+        apply_to_report(rep, native_check(modaily(), owner=["asalshodieva"]))
+        row, analysed = self.run_post({"platforma": "instagram", "kanal": "asalshodieva", "id": "5", "matn": MODAILY_CAPTION,
+                                       "_speech": " ".join(t for _, t in MODAILY_SPEECH[:2])},
+                                      [{"matn": "MODAILY", "vaqtlar": [25.2], "teskari": True}], rep)
+        self.assertEqual((row["tasnif"]["turi"], analysed), ("yashirin_reklama_ehtimoli", 1))
+        self.assertEqual(row["tasnif"]["arzon_tekshiruv"]["soni"], 3)
+        self.assertTrue(row["bildirishnoma"])
+
+    def test_nizamoff_stays_oddiy_not_analysed(self):
+        row, analysed = self.run_post({"platforma": "instagram", "kanal": "n1zamoff", "id": "6", "matn": "",
+                                       "_speech": NIZAMOFF_SPEECH_30}, NIZAMOFF_SUBTITLES)
+        self.assertEqual((row["tasnif"]["turi"], analysed, row["bildirishnoma"] if "bildirishnoma" in row else None),
+                         ("oddiy", 0, None))
+        self.assertEqual(row["tasnif"]["arzon_tekshiruv"]["soni"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

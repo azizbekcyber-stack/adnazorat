@@ -105,7 +105,7 @@ export interface NativeSignal {
   kod: 'a' | 'b' | 'c' | 'd' | 'e' | 'f'
   nomi: string
   bor: boolean
-  dalil: { iqtibos: string; manba: 'kadr' | 'nutq' | 'izoh' | 'post'; vaqt_s: number | null }[]
+  dalil: { iqtibos: string; manba: 'kadr' | 'nutq' | 'izoh' | 'post' | 'vision'; vaqt_s: number | null }[]
   izoh: string
 }
 

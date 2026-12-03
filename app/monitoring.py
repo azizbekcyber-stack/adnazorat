@@ -126,7 +126,7 @@ class IgNotBusiness(SourceError):
 IG_NOT_BUSINESS = "Bu akkaunt Business/Creator emas, API orqali kuzatib bo'lmaydi"
 TASNIF_KEYS = ("turi", "reklama_shakli", "reklama_beruvchi", "belgi_bor", "dalil", "sabab", "ishonch", "belgilar",
                "manba", "manba_turi", "muammolar", "tijoriy_dalil", "llm_turi", "llm_asl", "brend_qoidasi",
-               "oldingi_turi")
+               "oldingi_turi", "arzon_tekshiruv")
 NATIVE = "yashirin_reklama_ehtimoli"  # app/native_ad.CATEGORY: a likely hidden ad, the payment fact is not established
 
 
@@ -1173,7 +1173,71 @@ class Monitor:
         tasnif = classify(self._llm_backend(), self._source_type(post), caption, ocr_text, transcript,
                           own=self._owner(post))
         tasnif["manba_turi"] = self._source_type(post)
-        return tasnif, {"caption": caption, "ocr": ocr_text, "transkript": transcript}
+        kirish = {"caption": caption, "ocr": ocr_text, "transkript": transcript}
+        if tasnif["turi"] == "oddiy" and (post.get("video") or post.get("rasm")):
+            self._cheap_check(post, tasnif, kirish)
+        return tasnif, kirish
+
+    def _cheap_check(self, post: dict, tasnif: dict, kirish: dict) -> None:
+        """An "oddiy" post with media: a cheap check without the LLM (app/native_ad.cheap_signals: a brand on screen
+        incl. mirrored text, the brand in the caption or speech, a product category word, an @mention / #brand).
+        >= 2 signals -> "noaniq": the full analysis and the native-integration check run after all."""
+        from .native_ad import CHEAP_THRESHOLD, cheap_signals
+
+        t0 = time.perf_counter()
+        try:
+            lines = self._screen_lines(post)
+        except Exception as e:  # noqa: BLE001 - without frames: caption and speech only
+            self._error(f"arzon tekshiruv OCR: {type(e).__name__}: {str(e)[:120]}")
+            lines = []
+        cheap = cheap_signals(kirish["caption"], lines, kirish["transkript"], self._owner(post))
+        cheap["vaqt_ms"] = round((time.perf_counter() - t0) * 1000)
+        tasnif["arzon_tekshiruv"] = cheap
+        kirish["kadr_satrlari"] = [ln["matn"] for ln in lines][:40]
+        if cheap["soni"] >= CHEAP_THRESHOLD:
+            codes = ", ".join(k for k, v in cheap["belgilar"].items() if v["bor"])
+            tasnif.update({"turi": "noaniq", "oldingi_turi": "oddiy",
+                           "llm_asl": tasnif.get("llm_asl") or {"turi": "oddiy", "sabab": tasnif.get("sabab")},
+                           "sabab": f"Arzon belgi tekshiruvi: {cheap['soni']} ta belgi ({codes})"
+                                    + (f", brend {cheap['brend']}" if cheap.get("brend") else "")
+                                    + ": to'liq tahlil va native integratsiya tekshiruvi."})
+
+    CHEAP_FRAMES = 4
+
+    def _screen_lines(self, post: dict) -> list[dict]:
+        """Text on screen for the cheap check: CHEAP_FRAMES frames spread over the video (or the image), read as they
+        are and mirrored (app/video_ads.ocr_frames). -> [{matn, vaqtlar, teskari}]."""
+        import tempfile
+
+        from .video_ads import _bin, _run, ocr_frames, probe
+
+        lock = getattr(self.svc, "ocr_lock", None)
+        if lock is None:
+            return []
+
+        def ocr(img):
+            with lock:
+                return self.svc.ocr(img)
+
+        with tempfile.TemporaryDirectory() as d:
+            frames = []
+            if post.get("video"):
+                vp = Path(d) / f"v{post.get('video_ext') or '.mp4'}"
+                vp.write_bytes(post["video"])
+                length = float(probe(vp).get("davomiylik_s") or 0.0)
+                times = [round(length * (i + 0.5) / self.CHEAP_FRAMES, 2) for i in range(self.CHEAP_FRAMES)] if length \
+                    else [1.0]
+                for i, t in enumerate(times):
+                    _run([_bin("ffmpeg"), "-y", "-v", "error", "-ss", str(t), "-i", str(vp), "-frames:v", "1",
+                          "-vf", "scale='min(1280,iw)':-2", str(Path(d) / f"{i}.jpg")], 60)
+                    if (Path(d) / f"{i}.jpg").exists():
+                        frames.append({"indeks": i, "vaqt_s": t})
+            else:
+                (Path(d) / "0.jpg").write_bytes(post["rasm"])
+                frames.append({"indeks": 0, "vaqt_s": 0.0})
+            lines, _ = ocr_frames(frames, Path(d), ocr)
+        return [{"matn": ln.text, "vaqtlar": sorted({round(o[1], 2) for o in ln.occurrences}), "teskari": ln.mirrored}
+                for ln in lines]
 
     def _cover_ocr(self, post: dict) -> str:
         import tempfile

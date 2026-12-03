@@ -38,12 +38,12 @@ PLATFORMS = ("telegram", "instagram", "youtube", "tiktok", "whatsapp", "facebook
 STOP_WORDS = ("reklama", "obuna", "like", "subscribe", "salom", "assalomu", "alaykum", "video", "reels", "story",
               "bugun", "hammaga", "uchun", "bilan", "london", "yangilik", "yangiliklar", "xabar", "xabarlar", "news",
               "novosti", "новости", "efir", "live", "jonli", "sport", "ob-havo", "сегодня", "today", "toshkent")
-EFFECT_RE = re.compile(
-    r"yordam ber|tiniq|ajin|namlantir|namla|yaxshila|natija|samara|effekt|foyda|tozala|yoshart|mustahkam|"
+EFFECT_RE = re.compile(  # "yordam beradi" (it helps), not "yordam bergan" (someone helped the project)
+    r"yordam beradi|yordam qiladi|tiniq|ajin|namlantir|namla|yaxshila|natija|samara|effekt|foyda|tozala|yoshart|mustahkam|"
     r"quruq|qurish|silliq|porloq|tez ta'sir|ozdir|helps|result|effect|помога|эффект|результат|увлажн|морщин|"
     r"сияни|чист|омолож", re.I)
 PRODUCT_RE = re.compile(
-    r"\b(krem|serum|syvorotka|sivorotka|toner|tonik|penka|loson|shampun|parfyum|atir|pomada|tush|kosmetika|"
+    r"\b(krem|serum|syvorotka|sivorotka|toner|tonir|tonik|penka|loson|shampun|parfyum|atir|pomada|tush|kosmetika|"
     r"krossovka|kiyim|ko'ylak|sumka|soat|telefon|naushnik|kurs|xizmat|klinika|restoran|kafe|do'kon|magazin|"
     r"ichimlik|vitamin|tabletka|choy|kofe|крем|сыворот|тонер|пенка|шампун|парфюм|помад|кроссов|курс|клиник)\w*",
     re.I)
@@ -146,7 +146,7 @@ def inputs(report: dict) -> dict:
     return {"caption": (report.get("dalil") or {}).get("izoh_matn") or "", "speech": speech, "lines": lines}
 
 
-def brand_candidates(inp: dict, owner: list[str], hint: str | None = None) -> list[dict]:
+def brand_candidates(inp: dict, owner: list[str], hint: str | None = None, min_frames: int = 2) -> list[dict]:
     """Brands read on screen (most frames first), then caption handles / tags, then the classifier's advertiser."""
     out: list[dict] = []
     for ln in inp["lines"]:
@@ -155,10 +155,10 @@ def brand_candidates(inp: dict, owner: list[str], hint: str | None = None) -> li
         # a brand is a name (1-2 words), not a sentence or an app's interface text
         if len(letters) < 4 or len(name.split()) > 2 or _stop(name) or _owned(name, owner):
             continue
-        if len(set(ln["vaqtlar"])) < 2:  # a word read once on screen is not evidence of a brand ("Toza")
+        if len(set(ln["vaqtlar"])) < min_frames:  # a word read once on screen is not evidence of a brand ("Toza")
             continue
         out.append({"nomi": name, "kadrlar": len(ln["vaqtlar"]), "vaqtlar": ln["vaqtlar"], "manba": "kadr",
-                    "teskari": ln["teskari"]})
+                    "teskari": bool(ln.get("teskari"))})
     out.sort(key=lambda c: -c["kadrlar"])
     for m in re.finditer(r"[@#]?([A-Za-z][A-Za-z0-9_.]{3,})", inp["caption"]):
         raw = m.group(0).rstrip(".")  # a sentence's full stop is not part of a handle (domain-like names keep theirs)
@@ -171,11 +171,23 @@ def brand_candidates(inp: dict, owner: list[str], hint: str | None = None) -> li
     return out
 
 
+def has_subtitles(lines: list[dict], speech: str) -> bool:
+    """Burned-in subtitles: screen lines of several words that are also in the speech. Then a word on screen that is
+    also spoken is the subtitle, not a brand ("ozingiznt" ~ "o'zingizni")."""
+    if not speech:
+        return False
+    hits = [ln for ln in lines if len(ln["matn"].split()) >= 2 and quote_found(ln["matn"], speech)]
+    return any(len(ln["matn"].split()) >= 3 for ln in hits) or len(hits) >= 2
+
+
 def pick_brand(cands: list[dict], inp: dict) -> dict | None:
-    """The brand: a screen brand also found in the caption or speech wins; then the most frames; then the rest."""
+    """The brand: a screen brand also found in the caption or speech wins (only the caption when the video has
+    burned-in subtitles); then the most frames; then the rest."""
     speech = " ".join(t for _, t in inp["speech"])
+    subs = has_subtitles(inp["lines"], speech)
     for c in cands:
-        if c["manba"] == "kadr" and (find_spoken(c["nomi"], inp["caption"]) or find_spoken(c["nomi"], speech)):
+        if c["manba"] == "kadr" and (find_spoken(c["nomi"], inp["caption"])
+                                     or (not subs and find_spoken(c["nomi"], speech))):
             return c
     return cands[0] if cands else None
 
@@ -263,6 +275,76 @@ def _llm(backend, inp: dict, brand: str | None) -> tuple[dict | None, dict]:
 
 
 # ---------------------------------------------------------------------------------------------------------------
+# vision part (a, also without text on the product)
+# ---------------------------------------------------------------------------------------------------------------
+
+MAX_VISION_FRAMES = 8
+VISION_SIDE = 512  # frames are downscaled: cost and time
+VISION_SYSTEM = """You look at frames of one social media video; each frame is preceded by its time in seconds.
+For EVERY frame say whether a product of the brand named in <brend> is visible (packaging, bottle, jar, bag, box,
+logo on the product) - if no brand is given, the main product the video features. Text on the product may be
+mirrored (a selfie camera); do not rely on reading it. Report only what is visible, do not guess.
+Fields per frame: vaqt_s (copy the given time), mahsulot_korinadi (bool), mahsulot (short Uzbek description or
+null), yaqin_plan (true if the product fills a large part of the frame: a close-up)."""
+VISION_SCHEMA = {
+    "type": "object",
+    "properties": {"kadrlar": {"type": "array", "items": {
+        "type": "object",
+        "properties": {"vaqt_s": {"type": "number"}, "mahsulot_korinadi": {"type": "boolean"},
+                       "mahsulot": {"anyOf": [{"type": "string"}, {"type": "null"}]}, "yaqin_plan": {"type": "boolean"}},
+        "required": ["vaqt_s", "mahsulot_korinadi", "mahsulot", "yaqin_plan"], "additionalProperties": False}}},
+    "required": ["kadrlar"],
+    "additionalProperties": False,
+}
+
+
+def pick_frames(frames: list[tuple[float, str]], n: int = MAX_VISION_FRAMES) -> list[tuple[float, str]]:
+    """Up to n frames spread over the video (the first and the last included)."""
+    frames = [f for f in frames if Path(f[1]).exists()]
+    if len(frames) <= n:
+        return frames
+    step = (len(frames) - 1) / (n - 1)
+    return [frames[round(i * step)] for i in range(n)]
+
+
+def _jpeg(path: str) -> str:
+    import base64
+    import io
+
+    from PIL import Image
+
+    img = Image.open(path).convert("RGB")
+    img.thumbnail((VISION_SIDE, VISION_SIDE))
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=80)
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def _vision(backend, frames: list[tuple[float, str]], brand: str | None) -> tuple[list[dict], dict]:
+    """-> (frames with the product: [{vaqt_s, mahsulot, yaqin_plan}], stats). Only times that were sent count."""
+    user: list[dict] = [{"type": "text", "text": f"<brend>{brand or ''}</brend>"}]
+    for t, path in frames:
+        user.append({"type": "text", "text": f"Kadr: {t:.1f} s"})
+        user.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": _jpeg(path)}})
+    stats: dict[str, Any] = {"kadrlar": len(frames)}
+    try:
+        reply = backend.complete(VISION_SYSTEM, user, VISION_SCHEMA)
+    except Exception as e:  # noqa: BLE001 - OCR alone decides a
+        stats["xato"] = str(e)[:200]
+        return [], stats
+    u = reply.usage or {}
+    stats.update({"model": reply.model, "narx_usd": round(reply.cost_usd, 5), "kirish_tokenlar": u.get("input_tokens", 0),
+                  "chiqish_tokenlar": u.get("output_tokens", 0), "ms": round(reply.ms, 1)})
+    sent = [t for t, _ in frames]
+    seen = []
+    for k in (reply.data or {}).get("kadrlar") or []:
+        t = next((x for x in sent if abs(x - float(k.get("vaqt_s") or -99)) <= 0.6), None)
+        if t is not None and k.get("mahsulot_korinadi") and all(abs(t - x["vaqt_s"]) > 0.01 for x in seen):
+            seen.append({"vaqt_s": t, "mahsulot": k.get("mahsulot") or "mahsulot", "yaqin_plan": bool(k.get("yaqin_plan"))})
+    return sorted(seen, key=lambda x: x["vaqt_s"]), stats
+
+
+# ---------------------------------------------------------------------------------------------------------------
 # the check
 # ---------------------------------------------------------------------------------------------------------------
 
@@ -291,7 +373,7 @@ def _signal(code: str, ok: bool, evidence: list[dict], note: str = "") -> dict:
 
 
 def native_check(report: dict, *, owner: list[str] | None = None, hint: str | None = None,
-                 history: list[dict] | None = None, backend=None) -> dict:
+                 history: list[dict] | None = None, backend=None, frames: list[tuple[float, str]] | None = None) -> dict:
     """-> {"belgilar": [a..f], "soni": verified count, "brend", "mahsulot", "xulosa": CATEGORY | None, "manba",
     "llm"?, "nima_qilish": ...}. Pure apart from the optional LLM call."""
     owner = [o for o in (owner or []) if o]
@@ -309,29 +391,41 @@ def native_check(report: dict, *, owner: list[str] | None = None, hint: str | No
         elif brand is None or brand["manba"] != "kadr" or not (find_spoken(name, inp["caption"])
                                                                 or find_spoken(name, speech)):
             name, brand = said, {"nomi": said, "manba": "llm"}
-    # a brand read on screen counts only if something else says it is the brand: the caption, the speech, a tag or
-    # the LLM (a chat name in a screen recording repeats on frames too, it is not a brand)
-    confirmed = bool(name) and bool(find_spoken(name, inp["caption"]) or find_spoken(name, speech)
+    # a brand read on screen counts only if something else says it is the brand: the caption, the speech (not when
+    # the screen text is a subtitle of it), a tag or the LLM (a chat name in a screen recording is not a brand)
+    subs = has_subtitles(inp["lines"], speech) and (brand or {}).get("manba") == "kadr"
+    confirmed = bool(name) and bool(find_spoken(name, inp["caption"]) or (not subs and find_spoken(name, speech))
                                     or (said and sounds_like(said, name)) or re.search(r"[@#]\w", inp["caption"]) and
                                     any(sounds_like(re.split(r"[_.]", m)[0], name)
                                         for m in re.findall(r"[@#]([\w.]+)", inp["caption"])))
     signals: list[dict] = []
 
-    # a: the same brand on screen in >= 2 frames
+    # a: the same brand on screen in >= 2 frames: its name read by OCR, or its product seen (vision, also without text)
     screen = next((c for c in cands if c["manba"] == "kadr" and name and phon(c["nomi"]) == phon(name)), None) \
         or next((c for c in cands if c["manba"] == "kadr" and name and sounds_like(c["nomi"], name)), None)
     times = sorted(set(screen["vaqtlar"])) if screen else []
-    signals.append(_signal("a", len(times) >= 2 and confirmed and not _is_platform(name),
-                           [{"iqtibos": screen["nomi"], "manba": "kadr", "vaqt_s": t} for t in times] if screen else [],
-                           ("matn teskari yozilgan (oyna yoki selfi) — teskari OCR bilan o'qildi; "
-                            if screen and screen.get("teskari") else "")
-                           + "mahsulot tasviri emas, kadrdagi yozuv bo'yicha (OCR)"
-                           + ("" if confirmed or not times else "; yozuv brend ekani boshqa manbada tasdiqlanmadi")))
+    seen, vstats = ([], {})
+    if confirmed and frames and backend is not None and getattr(backend, "vision", False) and not _is_platform(name):
+        seen, vstats = _vision(backend, pick_frames(frames), name)
+    ev_a = [{"iqtibos": screen["nomi"], "manba": "kadr", "vaqt_s": t} for t in times] if screen else []
+    ev_a += [{"iqtibos": v["mahsulot"] + (" (yaqin plan)" if v["yaqin_plan"] else ""), "manba": "vision",
+              "vaqt_s": v["vaqt_s"]} for v in seen]
+    by_vision = len(seen) >= 2 or any(v["yaqin_plan"] for v in seen)
+    note_a = ("matn teskari yozilgan (oyna yoki selfi) — teskari OCR bilan o'qildi; " if screen and screen.get("teskari")
+              else "")
+    note_a += (f"vision: {len(seen)} ta kadrda mahsulot ko'rindi ({vstats.get('kadrlar')} ta kadr yuborildi)"
+               if vstats and not vstats.get("xato") else
+               f"vision ishlamadi ({vstats['xato'][:80]}); faqat kadrdagi yozuv (OCR)" if vstats.get("xato") else
+               "kadrdagi yozuv bo'yicha (OCR)")
+    if times and not confirmed:
+        note_a += "; yozuv brend ekani boshqa manbada tasdiqlanmadi"
+    signals.append(_signal("a", (len(times) >= 2 or by_vision) and confirmed and not _is_platform(name), ev_a, note_a))
 
     # b: the brand / product name in the speech or the caption (ASR-tolerant)
     ev_b = []
     if name:
-        w = find_spoken(name, inp["caption"])
+        # a brand found only as a caption tag is not "named in the caption" again (that is e): then the speech decides
+        w = find_spoken(name, inp["caption"]) if (brand or {}).get("manba") != "izoh" else None
         if w:
             ev_b.append({"iqtibos": w, "manba": "izoh", "vaqt_s": None})
         for t, s in inp["speech"]:
@@ -354,11 +448,15 @@ def native_check(report: dict, *, owner: list[str] | None = None, hint: str | No
                 ev_c.append({"iqtibos": q["iqtibos"], "manba": where[0], "vaqt_s": where[1]})
             else:
                 rejected.append(str(q.get("iqtibos") or "")[:80])
-    else:
+    else:  # without the LLM: an effect word next to a product word or the brand (same speech segment / caption)
+        def about_product(text: str) -> bool:
+            return bool(PRODUCT_RE.search(text) or any(rx.search(text) for rx in CATEGORY_RE.values())
+                        or (name and find_spoken(name, text)))
+
         for t, s in inp["speech"]:
-            if EFFECT_RE.search(s):
+            if EFFECT_RE.search(s) and about_product(s):
                 ev_c.append({"iqtibos": s.strip()[:160], "manba": "nutq", "vaqt_s": t})
-        if EFFECT_RE.search(inp["caption"]):
+        if EFFECT_RE.search(inp["caption"]) and about_product(inp["caption"]):
             ev_c.append({"iqtibos": inp["caption"].strip()[:160], "manba": "izoh", "vaqt_s": None})
     signals.append(_signal("c", confirmed, ev_c[:4],
                            (f"tasdiqlanmagan iqtiboslar tashlandi: {'; '.join(rejected)}" if rejected else "")
@@ -381,7 +479,8 @@ def native_check(report: dict, *, owner: list[str] | None = None, hint: str | No
                 ev_d.append({"iqtibos": name, "manba": "kadr", "vaqt_s": times[0]})
     else:  # without the LLM: a product word in the same caption / speech segment as the brand
         for src, text, t in [("izoh", inp["caption"], None)] + [("nutq", s, t) for t, s in inp["speech"]]:
-            m = PRODUCT_RE.search(text)
+            m = PRODUCT_RE.search(text) or next((m2 for rx in CATEGORY_RE.values() for m2 in [rx.search(text)] if m2),
+                                                None)
             if m and name and find_spoken(name, text):
                 ev_d.append({"iqtibos": m.group(0), "manba": src, "vaqt_s": t})
                 note_d = "tovar nomi (so'zlar ro'yxati bo'yicha)"
@@ -415,6 +514,8 @@ def native_check(report: dict, *, owner: list[str] | None = None, hint: str | No
            "manba": source, "nima_qilish": TODO if n >= THRESHOLD else None}
     if stats:
         out["llm"] = stats
+    if vstats:
+        out["vision"] = vstats
     return out
 
 
@@ -429,3 +530,55 @@ def apply_to_report(report: dict, native: dict) -> dict:
                                         and ("belgilari bor, tijoriy belgi yo'q" in (e.get("matn") or "")
                                              or e.get("id") == "N-REKLAMA-EMAS-EHTIMOLI"))]
     return report
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# cheap check of an "oddiy" post (no LLM): should it get the full analysis after all?
+# ---------------------------------------------------------------------------------------------------------------
+
+CHEAP_THRESHOLD = 2
+CATEGORIES = {  # product categories (Latin and Cyrillic stems); generic words ("xizmat", "narsa") are left out
+    "kosmetika": r"krem|serum|syvorotka|sivorotka|toner|tonir|tonik|penka|loson|pomada|parfyum|atir|shampun|"
+                 r"kosmetika|skincare|крем|сыворотк|тонер|пенк|помад|парфюм|шампун|косметик",
+    "oziq-ovqat": r"pechen|pechenye|shirinlik|tort|shokolad|ichimlik|sharbat|kofe|restoran|kafe|burger|lavash|pitsa|"
+                  r"печень|шоколад|напит|кофе|ресторан|кафе",
+    "kiyim": r"kiyim|ko'ylak|kurtka|krossovka|poyabzal|futbolka|libos|sumka|одежд|плать|кроссов|сумк",
+    "moliya": r"kredit|nasiya|muddatli to'lov|ipoteka|mikroqarz|investitsiya|кредит|рассрочк|ипотек|займ",
+    "qimor": r"stavka|bukmeker|kazino|slot|1xbet|ставк|букмекер|казино",
+    "texnika": r"smartfon|noutbuk|naushnik|televizor|konditsioner|смартфон|ноутбук|наушник",
+    "ta'lim va tibbiyot": r"o'quv markaz|kurslar|klinika|stomatolog|kursga yoziling|клиник|стоматолог|курс",
+}
+CATEGORY_RE = {k: re.compile(r"\b(" + v + r")\w*", re.I) for k, v in CATEGORIES.items()}
+
+
+def cheap_signals(caption: str, lines: list[dict], speech: str, owner: list[str] | None = None) -> dict:
+    """a: a brand on screen (OCR, also mirrored) that the caption or speech names too; b: a brand (screen or caption
+    tag) named in the caption or speech; d: a product category word; e: @mention / #brand of another account.
+    -> {"belgilar": {a, b, d, e: {bor, dalil}}, "soni", "brend", "toifa"}; >= CHEAP_THRESHOLD: analyse in full."""
+    owner = [o for o in (owner or []) if o]
+    inp = {"caption": caption or "", "speech": [(0.0, speech)] if speech else [], "lines": lines}
+    cands = brand_candidates(inp, owner, min_frames=1)
+    subs = has_subtitles(lines, speech or "")
+    spoken = lambda n: find_spoken(n, inp["caption"]) or find_spoken(n, speech or "")  # noqa: E731
+    on_screen_named = (lambda n: find_spoken(n, inp["caption"])) if subs else spoken  # a subtitle is not a brand
+    screen = next((c for c in cands if c["manba"] == "kadr" and not _is_platform(c["nomi"])
+                   and on_screen_named(c["nomi"])), None)
+    tagged = next((c for c in cands if c["manba"] == "izoh" and not _is_platform(c["nomi"])), None)
+    brand = screen or tagged
+    sig: dict[str, dict] = {}
+    sig["a"] = {"bor": screen is not None,
+                "dalil": [f"{screen['nomi']}" + (" (teskari)" if screen.get("teskari") else "")] if screen else []}
+    # a brand taken from a caption tag is not "named in the caption" a second time (that is e): b needs the speech
+    named = (spoken(brand["nomi"]) if brand is screen else find_spoken(brand["nomi"], speech or "")) if brand else None
+    sig["b"] = {"bor": bool(named), "dalil": [named] if named else []}
+    text = "\n".join([inp["caption"], speech or ""] + [ln["matn"] for ln in lines])
+    found = [(k, m.group(0)) for k, rx in CATEGORY_RE.items() for m in [rx.search(text)] if m]
+    sig["d"] = {"bor": bool(found), "dalil": [f"{w} ({k})" for k, w in found][:3]}
+    tags = [m.group(0) for m in re.finditer(r"[@#]([\w.]+)", inp["caption"])
+            if not _owned(re.split(r"[_.]", m.group(1))[0], owner) and not _is_platform(m.group(1))
+            and (m.group(0)[0] == "@" or (screen and sounds_like(re.split(r"[_.]", m.group(1))[0], screen["nomi"])))]
+    # (a #hashtag counts only as the brand seen on screen: "#videography" is a topic, "@modaily" is an account)
+    sig["e"] = {"bor": bool(tags), "dalil": tags[:3]}
+    n = sum(v["bor"] for v in sig.values())
+    return {"belgilar": sig, "soni": n, "chegara": CHEAP_THRESHOLD, "brend": brand["nomi"] if brand else None,
+            "toifa": [k for k, _ in found], "subtitr": subs}

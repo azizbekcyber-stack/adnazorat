@@ -4,7 +4,7 @@ import { duration } from '../lib/format'
 import { NATIVE_TITLE } from '../lib/monitoring'
 import type { NativeCheck } from '../lib/types'
 
-const SOURCE: Record<string, string> = { kadr: 'kadr', nutq: 'nutq', izoh: 'izoh', post: 'post' }
+const SOURCE: Record<string, string> = { kadr: 'kadr yozuvi', nutq: 'nutq', izoh: 'izoh', post: 'post', vision: "kadrda ko'rindi" }
 
 export function NativeBadge({ className = '' }: { className?: string }) {
   return (
