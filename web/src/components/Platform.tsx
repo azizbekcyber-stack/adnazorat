@@ -1,8 +1,8 @@
 // Kuzatuv manbasi platformasi: oddiy chiziqli belgilar (brend logotiplari emas) va nomi.
 import type { ReactNode } from 'react'
-import { PLATFORMA, type Platforma } from '../lib/kuzatuv'
+import { PLATFORM, type Platform } from '../lib/monitoring'
 
-const YOL: Record<Platforma, ReactNode> = {
+const PATH: Record<Platform, ReactNode> = {
   tv: (
     <>
       <rect x="3" y="5" width="18" height="12" rx="2" />
@@ -32,7 +32,7 @@ const YOL: Record<Platforma, ReactNode> = {
   ),
 }
 
-export function PlatformaIkonka({ platforma, className = 'size-4' }: { platforma: Platforma; className?: string }) {
+export function PlatformIcon({ platform, className = 'size-4' }: { platform: Platform; className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -42,20 +42,20 @@ export function PlatformaIkonka({ platforma, className = 'size-4' }: { platforma
       strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
-      aria-label={PLATFORMA[platforma]}
+      aria-label={PLATFORM[platform]}
       role="img"
     >
-      {YOL[platforma]}
+      {PATH[platform]}
     </svg>
   )
 }
 
 /** Belgi va nomi, matn rangida. */
-export function PlatformaBelgi({ platforma }: { platforma: Platforma }) {
+export function PlatformBadge({ platform }: { platform: Platform }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <PlatformaIkonka platforma={platforma} />
-      {PLATFORMA[platforma]}
+      <PlatformIcon platform={platform} />
+      {PLATFORM[platform]}
     </span>
   )
 }

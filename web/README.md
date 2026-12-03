@@ -31,18 +31,23 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt scikit-learn
 
 Server ishlamasa ham namunalar ochiladi: `#/natija/namuna-<kalit>`, `#/kanal?skaner=namuna`, benchmark, kuzatuv.
 
-Kuzatuv uchun backend'da endpoint hali yo'q. Taklif qilingan API `src/lib/kuzatuv.ts` boshida yozilgan; u
-ishlamaguncha `src/mock/kuzatuv.json` dagi namunalar va `src/mock/kuzatuv/*.svg` kreativlari (to'qima brendlar) ko'rsatiladi (matnlari haqiqiy dvigateldan o'tgan). Bitta
+Kuzatuv uchun backend'da endpoint hali yo'q. Taklif qilingan API `src/lib/monitoring.ts` boshida yozilgan; u
+ishlamaguncha `src/mock/monitoring.json` dagi namunalar va `src/mock/monitoring/*.svg` kreativlari (to'qima brendlar) ko'rsatiladi (matnlari haqiqiy dvigateldan o'tgan). Bitta
 namuna sahifa ochilgandan 1 daqiqa keyin "keladi": qo'ng'iroqcha va xabar oynasi shunda ko'rinadi.
 
 | Papka | Mazmuni |
 |---|---|
 | `src/lib/api.ts` | Server bilan aloqa, xato matnlari, zaxiralar |
 | `src/lib/types.ts` | Server javobining turlari |
-| `src/lib/belgilash.ts` | Matnni parchalar bo'yicha bo'laklash (emoji uchun `Array.from`) |
-| `src/lib/kuzatuv.ts` | Kuzatuv: turlar, taklif qilingan API, namunaga zaxira |
+| `src/lib/highlight.ts` | Matnni parchalar bo'yicha bo'laklash (emoji uchun `Array.from`) |
+| `src/lib/monitoring.ts` | Kuzatuv: turlar, taklif qilingan API, namunaga zaxira |
 | `src/lib/video.ts` | Video kadrlari va "Claude o'qidi" belgisini o'qish |
+| `src/lib/law.ts` | Qonun matni (lotin/kirill), boblar, lex.uz havolasi |
+| `src/lib/severity.ts` | Daraja ranglari (Tailwind klasslari) |
 | `src/components/` | UI qismlari, daraja belgisi, topilma kartasi, rasm ramkalari, video kadrlari |
-| `src/mock/` | Namunalar va `meta.json` (`/api/meta` nusxasi) |
+| `src/pages/` | Sahifalar: `Check`, `Result`, `History`, `Monitoring`, `Alert`, `Panel`, `Law`, `ChannelHistory`, `Benchmark` |
+
+Kod nomlari (fayllar, komponentlar, o'zgaruvchilar) inglizcha. Server javobidagi maydonlar (`daraja`, `topilmalar`, `holat` ...) backend bilan kelishilgan shaklda qoldi, saytdagi yozuvlar o'zbekcha.
+| `src/mock/` | Namunalar (`sample_result.json` = `models/namuna_natija.json` nusxasi) va `meta.json` (`/api/meta` nusxasi) |
 
 Ranglar `src/index.css` dagi `@theme` blokida.

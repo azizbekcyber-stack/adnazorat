@@ -1,29 +1,29 @@
 // Video kadrlari va "Claude o'qidi" belgisi (docs/14, 5-bo'lim).
-import { isNamuna } from './api'
-import type { Hisobot, Topilma } from './types'
+import { isSample } from './api'
+import type { Report, Finding } from './types'
 
-export interface Kadr {
-  indeks: number
-  vaqt_s: number
-  rasm: string | null // namunada server yo'q: rasm ham yo'q
-  topilmalar: string[]
+export interface Frame {
+  index: number
+  timeS: number
+  image: string | null // namunada server yo'q: rasm ham yo'q
+  findingIds: string[]
 }
 
-export function kadrRasmi(h: Hisobot, indeks: number, belgilangan = true): string | null {
-  if (isNamuna(h.id)) return null
-  return `/api/reports/${encodeURIComponent(h.id)}/kadr/${indeks}${belgilangan ? '?belgilangan=1' : ''}`
+export function frameImage(h: Report, index: number, marked = true): string | null {
+  if (isSample(h.id)) return null
+  return `/api/reports/${encodeURIComponent(h.id)}/kadr/${index}${marked ? '?belgilangan=1' : ''}`
 }
 
-export function videoKadrlari(h: Hisobot): Kadr[] {
+export function videoFrames(h: Report): Frame[] {
   return (h.video?.kadrlar ?? []).map((k) => ({
-    indeks: k.indeks,
-    vaqt_s: k.vaqt_s,
-    rasm: kadrRasmi(h, k.indeks),
-    topilmalar: h.topilmalar.filter((t) => t.kadrlar?.some((x) => x.indeks === k.indeks)).map((t) => t.id),
+    index: k.indeks,
+    timeS: k.vaqt_s,
+    image: frameImage(h, k.indeks),
+    findingIds: h.topilmalar.filter((t) => t.kadrlar?.some((x) => x.indeks === k.indeks)).map((t) => t.id),
   }))
 }
 
 /** Topilma videoning qaysi soniyalarida ko'ringan. */
-export const kadrVaqtlari = (t: Topilma): number[] => (t.kadrlar ?? []).map((k) => k.vaqt_s)
+export const frameTimes = (t: Finding): number[] => (t.kadrlar ?? []).map((k) => k.vaqt_s)
 
-export const claudeOqidi = (h: Hisobot): boolean => h.ocr?.claude_oqidi === true
+export const claudeRead = (h: Report): boolean => h.ocr?.claude_oqidi === true

@@ -1,32 +1,32 @@
 // HashRouter: server web/dist ni o'zi beradi, qo'shimcha sozlamasiz har qanday sahifa to'g'ridan-to'g'ri ochiladi.
 import { useEffect, useRef, useState } from 'react'
 import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router'
-import { Qongiroq } from './components/Qongiroq'
+import { NotificationBell } from './components/NotificationBell'
 import { health } from './lib/api'
-import { LLM_REJIM } from './lib/format'
+import { LLM_MODE } from './lib/format'
 import type { Health } from './lib/types'
 import { Benchmark } from './pages/Benchmark'
-import { Bildirishnoma } from './pages/Bildirishnoma'
-import { KanalTarixi } from './pages/KanalTarixi'
-import { Kuzatuv } from './pages/Kuzatuv'
-import { NatijaSahifa } from './pages/Natija'
+import { AlertPage } from './pages/Alert'
+import { ChannelHistoryPage } from './pages/ChannelHistory'
+import { MonitoringPage } from './pages/Monitoring'
+import { ResultPage } from './pages/Result'
 import { Panel } from './pages/Panel'
-import { Qonun } from './pages/Qonun'
-import { Tarix } from './pages/Tarix'
-import { Tekshirish } from './pages/Tekshirish'
+import { LawPage } from './pages/Law'
+import { HistoryPage } from './pages/History'
+import { CheckPage } from './pages/Check'
 
 // Benchmark va Kanal tarixi menyuda emas: footer'da va Tarix sahifasida havola.
-const BOLIMLAR = [
-  { to: '/', nomi: 'Panel', end: true },
-  { to: '/kuzatuv', nomi: 'Navbat' },
-  { to: '/tekshirish', nomi: 'Tekshirish' },
-  { to: '/manbalar', nomi: 'Manbalar' },
-  { to: '/tarix', nomi: 'Tarix' },
-  { to: '/qonun', nomi: 'Qonun' },
+const SECTIONS = [
+  { to: '/', label: 'Panel', end: true },
+  { to: '/kuzatuv', label: 'Navbat' },
+  { to: '/tekshirish', label: 'Tekshirish' },
+  { to: '/manbalar', label: 'Manbalar' },
+  { to: '/tarix', label: 'Tarix' },
+  { to: '/qonun', label: 'Qonun' },
 ]
 
 /** LLM qayerda ishlaydi: Claude va DeepSeek - bulut (noaniq holatlar chetga chiqadi), Ollama va qoidalar - lokal. */
-const BULUT = new Set(['claude', 'claude_only', 'deepseek'])
+const CLOUD = new Set(['claude', 'claude_only', 'deepseek'])
 
 export default function App() {
   return (
@@ -37,25 +37,25 @@ export default function App() {
             <Logo />
             <span className="md:hidden lg:inline">Reklama nazorati</span>
           </NavLink>
-          <Menyu />
+          <Menu />
           <div className="ml-auto flex shrink-0 items-center gap-3 md:ml-0">
-            <Qongiroq />
-            <ServerHolati />
+            <NotificationBell />
+            <ServerStatus />
           </div>
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
         <Routes>
           <Route path="/" element={<Panel />} />
-          <Route path="/tekshirish" element={<Tekshirish />} />
-          <Route path="/natija/:id" element={<NatijaSahifa />} />
-          <Route path="/kuzatuv" element={<Kuzatuv bolim="bildirishnomalar" />} />
-          <Route path="/manbalar" element={<Kuzatuv bolim="manbalar" />} />
-          <Route path="/kuzatuv/:id" element={<Bildirishnoma />} />
-          <Route path="/tarix" element={<Tarix />} />
-          <Route path="/kanal" element={<KanalTarixi />} />
-          <Route path="/qonun" element={<Qonun />} />
-          <Route path="/qonun/:modda" element={<Qonun />} />
+          <Route path="/tekshirish" element={<CheckPage />} />
+          <Route path="/natija/:id" element={<ResultPage />} />
+          <Route path="/kuzatuv" element={<MonitoringPage section="bildirishnomalar" />} />
+          <Route path="/manbalar" element={<MonitoringPage section="manbalar" />} />
+          <Route path="/kuzatuv/:id" element={<AlertPage />} />
+          <Route path="/tarix" element={<HistoryPage />} />
+          <Route path="/kanal" element={<ChannelHistoryPage />} />
+          <Route path="/qonun" element={<LawPage />} />
+          <Route path="/qonun/:modda" element={<LawPage />} />
           <Route path="/benchmark" element={<Benchmark />} />
           <Route path="*" element={<p className="py-16 text-center text-slate-500">Sahifa topilmadi.</p>} />
         </Routes>
@@ -77,7 +77,7 @@ export default function App() {
 
 /** Bo'limlar menyusi. Telefonda alohida qatorda (to'liq kenglikda), md dan boshlab logotip yonida.
  *  Sig'masa gorizontal aylantiriladi: faol bo'lim doim ko'rinadigan joyga suriladi. */
-function Menyu() {
+function Menu() {
   const ref = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
   useEffect(() => {
@@ -88,7 +88,7 @@ function Menyu() {
       ref={ref}
       className="order-last -mx-4 -mb-px flex w-[calc(100%+2rem)] min-w-0 overflow-x-auto border-t border-slate-100 px-2 text-[13px] sm:text-sm md:order-none md:mx-0 md:w-auto md:flex-1 md:border-t-0 md:px-0 lg:gap-1"
     >
-      {BOLIMLAR.map((b) => (
+      {SECTIONS.map((b) => (
         <NavLink
           key={b.to}
           to={b.to}
@@ -99,7 +99,7 @@ function Menyu() {
             }`
           }
         >
-          {b.nomi}
+          {b.label}
         </NavLink>
       ))}
     </nav>
@@ -116,28 +116,28 @@ function Logo() {
 }
 
 /** Server ulanganmi: har 15 soniyada /api/health. */
-function ServerHolati() {
+function ServerStatus() {
   const [h, setH] = useState<Health | null | undefined>(undefined)
   useEffect(() => {
-    let bekor = false
-    const tekshir = () =>
+    let cancelled = false
+    const check = () =>
       health()
-        .then((x) => !bekor && setH(x))
-        .catch(() => !bekor && setH(null))
-    tekshir()
-    const t = setInterval(tekshir, 15000)
+        .then((x) => !cancelled && setH(x))
+        .catch(() => !cancelled && setH(null))
+    check()
+    const t = setInterval(check, 15000)
     return () => {
-      bekor = true
+      cancelled = true
       clearInterval(t)
     }
   }, [])
 
   if (h === undefined) return null
   const ok = h !== null
-  const joy = ok ? (BULUT.has(h.rejim.llm) ? 'bulut' : 'lokal') : ''
+  const spot = ok ? (CLOUD.has(h.rejim.llm) ? 'bulut' : 'lokal') : ''
   const title = ok
-    ? `Server ${h.versiya} · ${h.qoidalar} qoida · ${h.rejim.provayder ?? LLM_REJIM[h.rejim.llm] ?? h.rejim.llm} (${
-        joy === 'bulut' ? "bulut: noaniq holatlar chetga yuboriladi" : "lokal: ma'lumot chetga chiqmaydi"
+    ? `Server ${h.versiya} · ${h.qoidalar} qoida · ${h.rejim.provayder ?? LLM_MODE[h.rejim.llm] ?? h.rejim.llm} (${
+        spot === 'bulut' ? "bulut: noaniq holatlar chetga yuboriladi" : "lokal: ma'lumot chetga chiqmaydi"
       })${h.pdf ? '' : " · PDF yo'q"}`
     : "Server ishlamayapti: faqat namunalar ochiladi"
   return (
@@ -148,7 +148,7 @@ function ServerHolati() {
       }`}
     >
       <span className={`size-2 rounded-full ${ok ? 'bg-yashil' : 'bg-slate-400'}`} />
-      <span className="hidden xl:inline">{ok ? `Server · ${h.rejim.provayder ?? LLM_REJIM[h.rejim.llm] ?? h.rejim.llm} · ${joy}` : 'Server oflayn'}</span>
+      <span className="hidden xl:inline">{ok ? `Server · ${h.rejim.provayder ?? LLM_MODE[h.rejim.llm] ?? h.rejim.llm} · ${spot}` : 'Server oflayn'}</span>
     </div>
   )
 }

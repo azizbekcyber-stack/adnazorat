@@ -1,66 +1,66 @@
 // Kuzatuv: tizim o'zi kuzatadigan manbalarda topilgan qoidabuzarliklar (bildirishnomalar) va manbalar ro'yxati.
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { DarajaIkonka } from '../components/DarajaBelgi'
-import { Kreativ } from '../components/Kreativ'
-import { ManbalarBoshqaruvi } from '../components/ManbalarBoshqaruvi'
-import { PlatformaIkonka } from '../components/Platforma'
-import { TurBelgisi, TurSababi, TurTugmalari } from '../components/PostTuri'
-import { BoshHolat, Card, INPUT, Tugma, XatoBlok, Yuklanmoqda } from '../components/ui'
-import { metaOl } from '../lib/api'
-import { DARAJA_KLASS } from '../lib/daraja'
-import { davomiylik, nisbiyVaqt, qisqaSon, son } from '../lib/format'
+import { SeverityIcon } from '../components/SeverityBadge'
+import { Creative } from '../components/Creative'
+import { SourceManager } from '../components/SourceManager'
+import { PlatformIcon } from '../components/Platform'
+import { KindBadge, KindReason, KindButtons } from '../components/PostKind'
+import { EmptyState, Card, INPUT, Button, ErrorBlock, Loading } from '../components/ui'
+import { getMeta } from '../lib/api'
+import { SEVERITY_CLASS } from '../lib/severity'
+import { duration, relativeTime, shortNumber, num } from '../lib/format'
 import {
-  B_HOLAT,
-  B_HOLAT_KLASS,
-  bildirishnomalarOl,
-  filtrla,
-  hammasiniOqilganQil,
-  manbalarOl,
+  ALERT_STATUS,
+  ALERT_STATUS_CLASS,
+  getAlerts,
+  filterAlerts,
+  markAllRead,
+  getSources,
   MATERIAL,
-  oddiyPostlarOl,
-  PLATFORMA,
-  saralash,
-  yangilanishniKuzat,
-  type BFiltr,
-  type BildirishnomaQator,
-  type KuzatuvManbasi,
-  type OddiyPost,
-  type Platforma,
-  type Saralash,
-} from '../lib/kuzatuv'
+  getPlainPosts,
+  PLATFORM,
+  sortAlerts,
+  onAlertsUpdated,
+  type AlertFilter,
+  type AlertRow,
+  type MonitoringSource,
+  type PlainPost,
+  type Platform,
+  type SortOrder,
+} from '../lib/monitoring'
 import type { Meta } from '../lib/mock'
-import type { Daraja } from '../lib/types'
+import type { Severity } from '../lib/types'
 
-/** bolim berilsa (menyudagi Navbat yoki Manbalar), faqat shu bo'lim ko'rinadi, ichki tablar yashiriladi. */
-export function Kuzatuv({ bolim }: { bolim?: 'bildirishnomalar' | 'manbalar' } = {}) {
+/** section berilsa (menyudagi Navbat yoki Manbalar), faqat shu bo'lim ko'rinadi, ichki tablar yashiriladi. */
+export function MonitoringPage({ section }: { section?: 'bildirishnomalar' | 'manbalar' } = {}) {
   const [sp, setSp] = useSearchParams()
-  const tab = bolim ?? (sp.get('tab') === 'manbalar' ? 'manbalar' : 'bildirishnomalar')
-  const [qatorlar, setQatorlar] = useState<BildirishnomaQator[] | null>(null)
-  const [manbalar, setManbalar] = useState<KuzatuvManbasi[] | null>(null)
-  const [namuna, setNamuna] = useState(false)
-  const [xato, setXato] = useState<string | null>(null)
+  const tab = section ?? (sp.get('tab') === 'manbalar' ? 'manbalar' : 'bildirishnomalar')
+  const [rows, setRows] = useState<AlertRow[] | null>(null)
+  const [sources, setSources] = useState<MonitoringSource[] | null>(null)
+  const [sample, setSample] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    let bekor = false
-    const yukla = () => {
-      bildirishnomalarOl()
+    let cancelled = false
+    const load = () => {
+      getAlerts()
         .then((r) => {
-          if (bekor) return
-          setQatorlar(r.bildirishnomalar)
-          setNamuna(r.namuna)
-          setXato(null)
+          if (cancelled) return
+          setRows(r.bildirishnomalar)
+          setSample(r.namuna)
+          setError(null)
         })
-        .catch((e) => !bekor && setXato(e instanceof Error ? e.message : String(e)))
-      manbalarOl()
-        .then((r) => !bekor && setManbalar(r.data))
+        .catch((e) => !cancelled && setError(e instanceof Error ? e.message : String(e)))
+      getSources()
+        .then((r) => !cancelled && setSources(r.data))
         .catch(() => {})
     }
-    yukla()
-    const t = setInterval(yukla, 20_000) // yangi bildirishnomalar o'zi paydo bo'ladi
-    const off = yangilanishniKuzat(yukla)
+    load()
+    const t = setInterval(load, 20_000) // yangi bildirishnomalar o'zi paydo bo'ladi
+    const off = onAlertsUpdated(load)
     return () => {
-      bekor = true
+      cancelled = true
       clearInterval(t)
       off()
     }
@@ -74,51 +74,51 @@ export function Kuzatuv({ bolim }: { bolim?: 'bildirishnomalar' | 'manbalar' } =
     setSp(n, { replace: true })
   }
 
-  const oqilmagan = qatorlar?.filter((q) => !q.oqilgan).length ?? 0
+  const unread = rows?.filter((q) => !q.oqilgan).length ?? 0
 
   return (
     <div className="space-y-5">
       {/* Bo'limlar (menyudan bitta bo'lim ochilganda yashirin) */}
-      <div className={`flex gap-1 border-b border-slate-200 ${bolim ? 'hidden' : ''}`}>
-        <TabTugma faol={tab === 'bildirishnomalar'} onClick={() => setSp({}, { replace: true })}>
+      <div className={`flex gap-1 border-b border-slate-200 ${section ? 'hidden' : ''}`}>
+        <TabButton active={tab === 'bildirishnomalar'} onClick={() => setSp({}, { replace: true })}>
           Bildirishnomalar
-          {oqilmagan > 0 && (
-            <span className="rounded-full bg-qizil px-1.5 py-0.5 text-xs leading-none font-bold text-white">{oqilmagan}</span>
+          {unread > 0 && (
+            <span className="rounded-full bg-qizil px-1.5 py-0.5 text-xs leading-none font-bold text-white">{unread}</span>
           )}
-        </TabTugma>
-        <TabTugma faol={tab === 'manbalar'} onClick={() => setSp({ tab: 'manbalar' }, { replace: true })}>
+        </TabButton>
+        <TabButton active={tab === 'manbalar'} onClick={() => setSp({ tab: 'manbalar' }, { replace: true })}>
           Kuzatuvdagi manbalar
-          {manbalar && <span className="text-slate-400">{manbalar.length}</span>}
-        </TabTugma>
+          {sources && <span className="text-slate-400">{sources.length}</span>}
+        </TabButton>
       </div>
 
-      {xato && <XatoBlok>{xato}</XatoBlok>}
+      {error && <ErrorBlock>{error}</ErrorBlock>}
 
       {tab === 'bildirishnomalar' ? (
-        qatorlar === null ? (
-          !xato && <Yuklanmoqda />
+        rows === null ? (
+          !error && <Loading />
         ) : (
-          <Royxat qatorlar={qatorlar} manbalar={manbalar ?? []} namuna={namuna} sp={sp} set={set} />
+          <AlertGrid rows={rows} sources={sources ?? []} sample={sample} sp={sp} set={set} />
         )
-      ) : manbalar === null ? (
-        <Yuklanmoqda />
+      ) : sources === null ? (
+        <Loading />
       ) : (
         <div className="space-y-5">
-          <ManbalarBoshqaruvi manbalar={manbalar} namuna={namuna} />
-          <Manbalar manbalar={manbalar} />
+          <SourceManager sources={sources} sample={sample} />
+          <SourceList sources={sources} />
         </div>
       )}
     </div>
   )
 }
 
-function TabTugma({ faol, onClick, children }: { faol: boolean; onClick: () => void; children: ReactNode }) {
+function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
       onClick={onClick}
       className={`-mb-px flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-semibold transition ${
-        faol ? 'border-brand text-brand' : 'border-transparent text-slate-600 hover:text-slate-900'
+        active ? 'border-brand text-brand' : 'border-transparent text-slate-600 hover:text-slate-900'
       }`}
     >
       {children}
@@ -128,62 +128,62 @@ function TabTugma({ faol, onClick, children }: { faol: boolean; onClick: () => v
 
 // ------------------------------------------------------------------ bildirishnomalar
 
-const HOLATLAR: { k: string; nomi: string }[] = [
-  { k: 'faol', nomi: "Ko'rib chiqilmagan" },
-  { k: 'yangi', nomi: 'Faqat yangilari' },
-  { k: 'korilmoqda', nomi: "Ko'rib chiqilmoqda" },
-  { k: 'tasdiqlangan', nomi: 'Tasdiqlangan' },
-  { k: 'rad_etilgan', nomi: 'Asossiz deb topilgan' },
-  { k: 'hammasi', nomi: 'Hammasi' },
+const STATUSES: { k: string; label: string }[] = [
+  { k: 'faol', label: "Ko'rib chiqilmagan" },
+  { k: 'yangi', label: 'Faqat yangilari' },
+  { k: 'korilmoqda', label: "Ko'rib chiqilmoqda" },
+  { k: 'tasdiqlangan', label: 'Tasdiqlangan' },
+  { k: 'rad_etilgan', label: 'Asossiz deb topilgan' },
+  { k: 'hammasi', label: 'Hammasi' },
 ]
 
-const SARALASH: Record<Saralash, string> = {
+const SORT_OPTIONS: Record<SortOrder, string> = {
   yangi: 'Eng yangisi',
   ogir: "Eng og'iri",
   auditoriya: "Ko'p ko'rilgani",
 }
 
-function Royxat({
-  qatorlar,
-  manbalar,
-  namuna,
+function AlertGrid({
+  rows,
+  sources,
+  sample,
   sp,
   set,
 }: {
-  qatorlar: BildirishnomaQator[]
-  manbalar: KuzatuvManbasi[]
-  namuna: boolean
+  rows: AlertRow[]
+  sources: MonitoringSource[]
+  sample: boolean
   sp: URLSearchParams
   set: (k: string, v: string) => void
 }) {
-  const [belgilanmoqda, setBelgilanmoqda] = useState(false)
-  const holatP = sp.get('holat') ?? 'faol'
-  const tartib = (sp.get('tartib') as Saralash) || 'ogir' // QIZIL birinchi (inspektor navbati)
-  const f: BFiltr = {
-    holat: holatP === 'hammasi' ? undefined : (holatP as BFiltr['holat']),
-    platforma: (sp.get('platforma') as Platforma) || undefined,
-    daraja: (sp.get('daraja') as Daraja) || undefined,
+  const [marking, setMarking] = useState(false)
+  const statusParam = sp.get('holat') ?? 'faol'
+  const order = (sp.get('tartib') as SortOrder) || 'ogir' // QIZIL birinchi (inspektor navbati)
+  const f: AlertFilter = {
+    holat: statusParam === 'hammasi' ? undefined : (statusParam as AlertFilter['holat']),
+    platforma: (sp.get('platforma') as Platform) || undefined,
+    daraja: (sp.get('daraja') as Severity) || undefined,
     q: sp.get('q') || undefined,
-    tur: sp.get('tur') === 'reklama' || sp.get('tur') === 'noaniq' ? (sp.get('tur') as BFiltr['tur']) : undefined,
+    tur: sp.get('tur') === 'reklama' || sp.get('tur') === 'noaniq' ? (sp.get('tur') as AlertFilter['tur']) : undefined,
   }
-  const oddiyRejim = sp.get('tur') === 'oddiy'
-  const manbaId = sp.get('manba')
-  const manba = manbaId ? manbalar.find((m) => m.id === manbaId) : undefined
-  const asosiy = manbaId ? qatorlar.filter((q) => q.manba.id === manbaId) : qatorlar
-  const korinadi = saralash(filtrla(asosiy, f), tartib)
-  const oqilmagan = qatorlar.filter((q) => !q.oqilgan)
+  const plainMode = sp.get('tur') === 'oddiy'
+  const sourceId = sp.get('manba')
+  const source = sourceId ? sources.find((m) => m.id === sourceId) : undefined
+  const primary = sourceId ? rows.filter((q) => q.manba.id === sourceId) : rows
+  const visible = sortAlerts(filterAlerts(primary, f), order)
+  const unread = rows.filter((q) => !q.oqilgan)
   // Sonlar: boshqa filtrlar saqlangan holda shu tanlov qancha beradi.
-  const holatSoni = (k: string) => filtrla(asosiy, { ...f, holat: k === 'hammasi' ? undefined : (k as BFiltr['holat']) }).length
-  const platformaSoni = (p?: Platforma) => filtrla(asosiy, { ...f, platforma: p }).length
-  const platformalar = (Object.keys(PLATFORMA) as Platforma[]).filter((p) => asosiy.some((q) => q.manba.platforma === p))
-  const filtrBor = holatP !== 'faol' || f.platforma || f.daraja || f.q || f.tur || oddiyRejim || manbaId || tartib !== 'ogir'
+  const statusCounts = (k: string) => filterAlerts(primary, { ...f, holat: k === 'hammasi' ? undefined : (k as AlertFilter['holat']) }).length
+  const platformCounts = (p?: Platform) => filterAlerts(primary, { ...f, platforma: p }).length
+  const platforms = (Object.keys(PLATFORM) as Platform[]).filter((p) => primary.some((q) => q.manba.platforma === p))
+  const hasFilter = statusParam !== 'faol' || f.platforma || f.daraja || f.q || f.tur || plainMode || sourceId || order !== 'ogir'
 
-  async function hammasi() {
-    setBelgilanmoqda(true)
+  async function all() {
+    setMarking(true)
     try {
-      await hammasiniOqilganQil(qatorlar, namuna)
+      await markAllRead(rows, sample)
     } finally {
-      setBelgilanmoqda(false)
+      setMarking(false)
     }
   }
 
@@ -192,13 +192,13 @@ function Royxat({
       {/* Platformalar: asosiy filtr, ochiq turadi */}
       <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <div className="flex gap-2" role="group" aria-label="Platforma">
-          <Chip faol={!f.platforma} onClick={() => set('platforma', '')} soni={platformaSoni(undefined)}>
+          <Chip active={!f.platforma} onClick={() => set('platforma', '')} count={platformCounts(undefined)}>
             Hammasi
           </Chip>
-          {platformalar.map((p) => (
-            <Chip key={p} faol={f.platforma === p} onClick={() => set('platforma', p)} soni={platformaSoni(p)}>
-              <PlatformaIkonka platforma={p} />
-              {PLATFORMA[p]}
+          {platforms.map((p) => (
+            <Chip key={p} active={f.platforma === p} onClick={() => set('platforma', p)} count={platformCounts(p)}>
+              <PlatformIcon platform={p} />
+              {PLATFORM[p]}
             </Chip>
           ))}
         </div>
@@ -219,71 +219,71 @@ function Royxat({
             className={`${INPUT} pl-9`}
           />
         </div>
-        <Tanlov label="Holat" value={holatP} onChange={(v) => set('holat', v === 'faol' ? '' : v)}>
-          {HOLATLAR.map((h) => (
+        <Select label="Holat" value={statusParam} onChange={(v) => set('holat', v === 'faol' ? '' : v)}>
+          {STATUSES.map((h) => (
             <option key={h.k} value={h.k}>
-              {h.nomi} ({holatSoni(h.k)})
+              {h.label} ({statusCounts(h.k)})
             </option>
           ))}
-        </Tanlov>
-        <Tanlov label="Post turi" value={sp.get('tur') ?? ''} onChange={(v) => set('tur', v)}>
+        </Select>
+        <Select label="Post turi" value={sp.get('tur') ?? ''} onChange={(v) => set('tur', v)}>
           <option value="">Reklama va noaniq</option>
           <option value="reklama">Faqat reklama</option>
           <option value="noaniq">Faqat noaniq</option>
           <option value="oddiy">Oddiy postlar (tahlil qilinmagan)</option>
-        </Tanlov>
-        <Tanlov label="Daraja" value={f.daraja ?? ''} onChange={(v) => set('daraja', v)}>
+        </Select>
+        <Select label="Daraja" value={f.daraja ?? ''} onChange={(v) => set('daraja', v)}>
           <option value="">Barcha darajalar</option>
           <option value="QIZIL">Faqat QIZIL</option>
           <option value="SARIQ">Faqat SARIQ</option>
-        </Tanlov>
-        <Tanlov label="Tartib" value={tartib} onChange={(v) => set('tartib', v === 'ogir' ? '' : v)}>
-          {Object.entries(SARALASH).map(([k, v]) => (
+        </Select>
+        <Select label="Tartib" value={order} onChange={(v) => set('tartib', v === 'ogir' ? '' : v)}>
+          {Object.entries(SORT_OPTIONS).map(([k, v]) => (
             <option key={k} value={k}>
               {v}
             </option>
           ))}
-        </Tanlov>
-        {oqilmagan.length > 0 && (
-          <Tugma tur="oddiy" className="ml-auto" yuklanmoqda={belgilanmoqda} onClick={hammasi}>
+        </Select>
+        {unread.length > 0 && (
+          <Button variant="oddiy" className="ml-auto" loading={marking} onClick={all}>
             Hammasini o'qilgan qilish
-          </Tugma>
+          </Button>
         )}
       </div>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500">
         <span>
-          {oddiyRejim ? (
+          {plainMode ? (
             "Oddiy postlar: tasnif bo'yicha reklama emas, tahlil qilinmagan"
           ) : (
             <>
-              <span className="font-semibold text-slate-800">{korinadi.length}</span> ta bildirishnoma
+              <span className="font-semibold text-slate-800">{visible.length}</span> ta bildirishnoma
             </>
           )}
-          {manba && (
+          {source && (
             <>
               {' '}
-              · faqat <span className="font-semibold text-slate-800">{manba.nomi}</span>
+              · faqat <span className="font-semibold text-slate-800">{source.nomi}</span>
             </>
           )}
         </span>
-        {filtrBor && (
+        {hasFilter && (
           <button type="button" onClick={() => set('*', '')} className="font-medium text-brand hover:underline">
             Filtrlarni tozalash
           </button>
         )}
       </div>
 
-      {oddiyRejim ? (
-        <OddiyRoyxat platforma={f.platforma} q={f.q} namuna={namuna} />
-      ) : korinadi.length === 0 ? (
-        <BoshHolat title={holatP === 'faol' && !filtrBor ? "Ko'rib chiqilmagan bildirishnoma yo'q" : "Bu filtr bo'yicha bildirishnoma yo'q"}>
+      {plainMode ? (
+        <PlainPostList platform={f.platforma} q={f.q} sample={sample} />
+      ) : visible.length === 0 ? (
+        <EmptyState title={statusParam === 'faol' && !hasFilter ? "Ko'rib chiqilmagan bildirishnoma yo'q" : "Bu filtr bo'yicha bildirishnoma yo'q"}>
           Tizim kuzatishda davom etmoqda. Yangi qoidabuzarlik topilsa, shu yerda paydo bo'ladi.
-        </BoshHolat>
+        </EmptyState>
       ) : (
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {korinadi.map((q) => (
-            <Karta key={q.id} q={q} />
+          {visible.map((q) => (
+            <AlertCard key={q.id} q={q} />
           ))}
         </ul>
       )}
@@ -292,53 +292,53 @@ function Royxat({
 }
 
 /** Oddiy postlar: tasnif bo'yicha reklama emas, tahlil qilinmagan. Inspektor "Bu reklama" desa tahlil qilinadi. */
-function OddiyRoyxat({ platforma, q, namuna }: { platforma?: Platforma; q?: string; namuna: boolean }) {
-  const [royxat, setRoyxat] = useState<OddiyPost[] | null>(null)
+function PlainPostList({ platform, q, sample }: { platform?: Platform; q?: string; sample: boolean }) {
+  const [list, setList] = useState<PlainPost[] | null>(null)
   useEffect(() => {
-    let bekor = false
-    const yukla = () =>
-      oddiyPostlarOl()
-        .then((r) => !bekor && setRoyxat(r))
-        .catch(() => !bekor && setRoyxat([]))
-    yukla()
-    const off = yangilanishniKuzat(yukla)
+    let cancelled = false
+    const load = () =>
+      getPlainPosts()
+        .then((r) => !cancelled && setList(r))
+        .catch(() => !cancelled && setList([]))
+    load()
+    const off = onAlertsUpdated(load)
     return () => {
-      bekor = true
+      cancelled = true
       off()
     }
   }, [])
-  if (royxat === null) return <Yuklanmoqda />
-  const qq = (q ?? '').trim().toLowerCase()
-  const korinadi = royxat.filter(
+  if (list === null) return <Loading />
+  const needle = (q ?? '').trim().toLowerCase()
+  const visible = list.filter(
     (r) =>
-      (!platforma || r.platforma === platforma) &&
-      (!qq || [r.manba.nomi, r.kanal, r.kirish.caption, r.tasnif.sabab].join(' ').toLowerCase().includes(qq)),
+      (!platform || r.platforma === platform) &&
+      (!needle || [r.manba.nomi, r.kanal, r.kirish.caption, r.tasnif.sabab].join(' ').toLowerCase().includes(needle)),
   )
-  if (korinadi.length === 0)
+  if (visible.length === 0)
     return (
-      <BoshHolat title="Oddiy post yo'q">
+      <EmptyState title="Oddiy post yo'q">
         Reklama emas deb topilgan postlar shu yerda sababi bilan ko'rinadi. Ular tahlil qilinmaydi.
-      </BoshHolat>
+      </EmptyState>
     )
   return (
     <Card className="overflow-hidden p-0! sm:p-0!">
       <ul className="divide-y divide-slate-100">
-        {korinadi.map((r) => (
+        {visible.map((r) => (
           <li key={r.id} className="flex flex-col gap-2 px-4 py-3.5 sm:px-5">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-              <PlatformaIkonka platforma={r.platforma} className="size-4 text-slate-500" />
+              <PlatformIcon platform={r.platforma} className="size-4 text-slate-500" />
               <span className="font-semibold text-slate-900">{r.manba.nomi}</span>
-              <TurBelgisi tasnif={{ ...r.tasnif, inspektor_turi: r.inspektor_turi }} />
+              <KindBadge classification={{ ...r.tasnif, inspektor_turi: r.inspektor_turi }} />
               {r.demo && <span className="rounded bg-violet-700 px-1.5 py-0.5 text-[10px] font-bold text-white">DEMO</span>}
-              <span className="ml-auto text-xs text-slate-500">{nisbiyVaqt(r.vaqt)}</span>
+              <span className="ml-auto text-xs text-slate-500">{relativeTime(r.vaqt)}</span>
             </div>
             {r.kirish.caption && <p className="line-clamp-2 text-sm text-slate-700">{r.kirish.caption}</p>}
-            <TurSababi tasnif={r.tasnif} />
+            <KindReason classification={r.tasnif} />
             <div className="flex flex-wrap items-center gap-3">
-              <TurTugmalari
-                tasnif={{ ...r.tasnif, inspektor_turi: r.inspektor_turi }}
+              <KindButtons
+                classification={{ ...r.tasnif, inspektor_turi: r.inspektor_turi }}
                 post={{ platforma: r.platforma, kanal: r.kanal, post_id: r.post_id }}
-                namuna={namuna}
+                sample={sample}
               />
               {r.qayta_tahlil && (
                 <Link to={`/natija/${r.qayta_tahlil.hisobot}`} className="text-xs font-semibold text-brand hover:underline">
@@ -358,23 +358,23 @@ function OddiyRoyxat({ platforma, q, namuna }: { platforma?: Platforma; q?: stri
   )
 }
 
-function Chip({ faol, onClick, soni, children }: { faol: boolean; onClick: () => void; soni: number; children: ReactNode }) {
+function Chip({ active, onClick, count, children }: { active: boolean; onClick: () => void; count: number; children: ReactNode }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-pressed={faol}
+      aria-pressed={active}
       className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition ${
-        faol ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50'
+        active ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50'
       }`}
     >
       {children}
-      <span className={`text-xs tabular-nums ${faol ? 'text-white/70' : 'text-slate-400'}`}>{soni}</span>
+      <span className={`text-xs tabular-nums ${active ? 'text-white/70' : 'text-slate-400'}`}>{count}</span>
     </button>
   )
 }
 
-function Tanlov({ label, value, onChange, children }: { label: string; value: string; onChange: (v: string) => void; children: ReactNode }) {
+function Select({ label, value, onChange, children }: { label: string; value: string; onChange: (v: string) => void; children: ReactNode }) {
   return (
     <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={`${INPUT} w-auto!`}>
       {children}
@@ -383,8 +383,8 @@ function Tanlov({ label, value, onChange, children }: { label: string; value: st
 }
 
 /** Bildirishnoma kartasi: kreativ, manba, nima buzilgani, qoidabuzar so'zlar, moddalar. */
-function Karta({ q }: { q: BildirishnomaQator }) {
-  const k = DARAJA_KLASS[q.daraja]
+function AlertCard({ q }: { q: AlertRow }) {
+  const k = SEVERITY_CLASS[q.daraja]
   const m = q.material
   return (
     <li className="min-w-0">
@@ -395,9 +395,9 @@ function Karta({ q }: { q: BildirishnomaQator }) {
         }`}
       >
         <div className="relative">
-          <Kreativ material={m} platforma={q.manba.platforma} matn={q.matn_boshi} className="aspect-[16/10]" />
-          <span className={`absolute top-3 left-3 inline-flex items-center gap-1 rounded-md bg-white/95 px-2 py-1 text-xs font-bold shadow-sm ${k.matn}`}>
-            <DarajaIkonka daraja={q.daraja} className="size-3.5" />
+          <Creative material={m} platform={q.manba.platforma} text={q.matn_boshi} className="aspect-[16/10]" />
+          <span className={`absolute top-3 left-3 inline-flex items-center gap-1 rounded-md bg-white/95 px-2 py-1 text-xs font-bold shadow-sm ${k.text}`}>
+            <SeverityIcon severity={q.daraja} className="size-3.5" />
             {q.daraja}
           </span>
           {!q.oqilgan && (
@@ -405,7 +405,7 @@ function Karta({ q }: { q: BildirishnomaQator }) {
           )}
           <span className="absolute bottom-3 left-3 rounded-md bg-slate-900/75 px-2 py-0.5 text-xs font-medium text-white">
             {MATERIAL[m.tur]}
-            {m.davomiylik_s !== undefined && ` · ${davomiylik(m.davomiylik_s)}`}
+            {m.davomiylik_s !== undefined && ` · ${duration(m.davomiylik_s)}`}
             {m.efir && ` · ${m.efir}`}
           </span>
           {m.video_qolda && (
@@ -418,16 +418,16 @@ function Karta({ q }: { q: BildirishnomaQator }) {
         <div className="flex flex-1 flex-col gap-2.5 p-4">
           <div className="flex items-center gap-2 text-sm">
             <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700">
-              <PlatformaIkonka platforma={q.manba.platforma} />
+              <PlatformIcon platform={q.manba.platforma} />
             </span>
             <span className="min-w-0 truncate">
               <span className="font-semibold text-slate-800">{q.manba.nomi}</span>
-              {q.manba.auditoriya !== null && <span className="text-slate-500"> · {qisqaSon(q.manba.auditoriya)}</span>}
+              {q.manba.auditoriya !== null && <span className="text-slate-500"> · {shortNumber(q.manba.auditoriya)}</span>}
             </span>
             {q.demo && (
               <span className="shrink-0 rounded bg-violet-700 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white">DEMO</span>
             )}
-            <span className="ml-auto shrink-0 text-xs text-slate-500">{nisbiyVaqt(q.yaratilgan)}</span>
+            <span className="ml-auto shrink-0 text-xs text-slate-500">{relativeTime(q.yaratilgan)}</span>
           </div>
 
           <h3 className={`line-clamp-2 leading-snug ${q.oqilgan ? 'font-medium text-slate-800' : 'font-semibold text-slate-900'}`}>
@@ -435,8 +435,8 @@ function Karta({ q }: { q: BildirishnomaQator }) {
           </h3>
           {q.tasnif && (
             <div className="flex items-start gap-2">
-              <TurBelgisi tasnif={q.tasnif} className="shrink-0" />
-              <TurSababi tasnif={q.tasnif} className="line-clamp-2" />
+              <KindBadge classification={q.tasnif} className="shrink-0" />
+              <KindReason classification={q.tasnif} className="line-clamp-2" />
             </div>
           )}
 
@@ -461,7 +461,7 @@ function Karta({ q }: { q: BildirishnomaQator }) {
             <span className="ml-auto flex gap-1.5">
               {q.takroriy > 0 && <span className="rounded bg-sariq-bg px-1.5 py-0.5 font-medium text-sariq">takroriy</span>}
               {q.holat !== 'yangi' && (
-                <span className={`rounded px-1.5 py-0.5 font-medium ${B_HOLAT_KLASS[q.holat]}`}>{B_HOLAT[q.holat]}</span>
+                <span className={`rounded px-1.5 py-0.5 font-medium ${ALERT_STATUS_CLASS[q.holat]}`}>{ALERT_STATUS[q.holat]}</span>
               )}
             </span>
           </div>
@@ -473,38 +473,38 @@ function Karta({ q }: { q: BildirishnomaQator }) {
 
 // ------------------------------------------------------------------ manbalar
 
-function Manbalar({ manbalar }: { manbalar: KuzatuvManbasi[] }) {
+function SourceList({ sources }: { sources: MonitoringSource[] }) {
   const [meta, setMeta] = useState<Meta | null>(null)
   useEffect(() => {
-    metaOl().then(setMeta)
+    getMeta().then(setMeta)
   }, [])
-  const tur = (t: string) => meta?.kanal_turlari[t] ?? t
-  const tartib = [...manbalar].sort((a, b) => b.qoidabuzarlik - a.qoidabuzarlik || a.nomi.localeCompare(b.nomi))
-  const jami = manbalar.reduce((s, m) => s + m.tekshirilgan, 0)
+  const kind = (t: string) => meta?.kanal_turlari[t] ?? t
+  const order = [...sources].sort((a, b) => b.qoidabuzarlik - a.qoidabuzarlik || a.nomi.localeCompare(b.nomi))
+  const total = sources.reduce((s, m) => s + m.tekshirilgan, 0)
 
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-600">
-        30 kunda <span className="font-semibold text-slate-900">{son(jami)}</span> ta material tekshirildi. Qoidabuzarligi
+        30 kunda <span className="font-semibold text-slate-900">{num(total)}</span> ta material tekshirildi. Qoidabuzarligi
         ko'p manbalar yuqorida.
       </p>
       <Card className="overflow-hidden p-0! sm:p-0!">
         <ul className="divide-y divide-slate-100">
-          {tartib.map((m) => (
+          {order.map((m) => (
             <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
-                <PlatformaIkonka platforma={m.platforma} className="size-5" />
+                <PlatformIcon platform={m.platforma} className="size-5" />
               </span>
               <div className="min-w-0 flex-1 basis-52">
                 <div className="font-semibold break-words text-slate-900">{m.nomi}</div>
                 <div className="text-sm break-words text-slate-500">
-                  {PLATFORMA[m.platforma]}
-                  {m.handle && ` · ${m.handle}`} · {tur(m.tur)}
-                  {m.auditoriya !== null && ` · ${qisqaSon(m.auditoriya)} obunachi`}
+                  {PLATFORM[m.platforma]}
+                  {m.handle && ` · ${m.handle}`} · {kind(m.tur)}
+                  {m.auditoriya !== null && ` · ${shortNumber(m.auditoriya)} obunachi`}
                 </div>
               </div>
               <div className="text-sm text-slate-500 tabular-nums">
-                {son(m.tekshirilgan)} material · {nisbiyVaqt(m.oxirgi_tekshiruv)}
+                {num(m.tekshirilgan)} material · {relativeTime(m.oxirgi_tekshiruv)}
               </div>
               <div className="ml-auto sm:w-32 sm:text-right">
                 {m.qoidabuzarlik > 0 ? (

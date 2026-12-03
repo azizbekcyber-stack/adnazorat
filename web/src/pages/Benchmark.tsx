@@ -1,86 +1,86 @@
 // Benchmark: 4 rejim (LLM'siz, + lokal LLM, + Claude, faqat Claude) oltin to'plamda solishtiriladi.
 import { Fragment, useEffect, useState } from 'react'
-import { Card, SahifaSarlavha, Sarlavha, Stat, Strelka, Yuklanmoqda } from '../components/ui'
-import { benchmarkOl } from '../lib/api'
-import { foiz, vaqt } from '../lib/format'
-import type { Benchmark as BenchmarkT, BenchmarkRejim } from '../lib/types'
+import { Card, PageHeader, SectionTitle, Stat, Chevron, Loading } from '../components/ui'
+import { getBenchmark } from '../lib/api'
+import { percent, time } from '../lib/format'
+import type { Benchmark as BenchmarkT, BenchmarkMode } from '../lib/types'
 
-const METRIKALAR = [
-  { k: 'qizil_f1', nomi: 'QIZIL F1', tavsif: "Aniq taqiqlarni qanchalik to'g'ri topadi" },
-  { k: 'modda_f1', nomi: 'Modda F1', tavsif: "Buzilgan moddani to'g'ri ko'rsatadimi" },
-  { k: 'daraja_aniqligi', nomi: 'Daraja aniqligi', tavsif: "QIZIL, SARIQ, YASHIL to'g'ri qo'yilgan ulush" },
+const METRICS = [
+  { k: 'qizil_f1', label: 'QIZIL F1', description: "Aniq taqiqlarni qanchalik to'g'ri topadi" },
+  { k: 'modda_f1', label: 'Modda F1', description: "Buzilgan moddani to'g'ri ko'rsatadimi" },
+  { k: 'daraja_aniqligi', label: 'Daraja aniqligi', description: "QIZIL, SARIQ, YASHIL to'g'ri qo'yilgan ulush" },
 ] as const
 
-type Metrika = (typeof METRIKALAR)[number]['k']
+type Metric = (typeof METRICS)[number]['k']
 
-function asossiz(r: BenchmarkRejim): string {
+function unfounded(r: BenchmarkMode): string {
   const a = r.asossiz_ayblov
   return a ? `${a.soni} / ${a.jami}` : '—'
 }
 
-const sekund = (ms: number | null) => (ms === null ? '—' : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`)
+const secs = (ms: number | null) => (ms === null ? '—' : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`)
 
 export function Benchmark() {
   const [b, setB] = useState<BenchmarkT | null>(null)
-  const [namuna, setNamuna] = useState(false)
-  const [ochiq, setOchiq] = useState<string | null>(null)
+  const [sample, setSample] = useState(false)
+  const [open, setOpen] = useState<string | null>(null)
 
   useEffect(() => {
-    benchmarkOl().then((r) => {
+    getBenchmark().then((r) => {
       setB(r.data)
-      setNamuna(r.namuna)
+      setSample(r.namuna)
     })
   }, [])
 
-  if (!b) return <Yuklanmoqda />
-  const asosiy = b.rejimlar.find((r) => r.rejim === 'none') ?? b.rejimlar[0]
+  if (!b) return <Loading />
+  const primary = b.rejimlar.find((r) => r.rejim === 'none') ?? b.rejimlar[0]
 
   return (
     <div className="space-y-5">
-      <SahifaSarlavha
+      <PageHeader
         title="Benchmark"
-        tavsif={
+        description={
           <>
-            Oltin to'plam: {b.toplam}. Yangilangan: {vaqt(b.yangilangan)}
-            {namuna && <span className="text-slate-500"> · namuna ma'lumot</span>}
+            Oltin to'plam: {b.toplam}. Yangilangan: {time(b.yangilangan)}
+            {sample && <span className="text-slate-500"> · namuna ma'lumot</span>}
           </>
         }
       />
 
       {/* Asosiy rejim raqamlari */}
-      {asosiy && (
+      {primary && (
         <div>
           <h2 className="mb-2 text-sm font-semibold text-slate-600">
-            Asosiy rejim: {asosiy.nomi}
+            Asosiy rejim: {primary.nomi}
             <span className="font-normal text-slate-500"> · qoidalar va o'zimiz o'qitgan model</span>
           </h2>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label="QIZIL F1" qiymat={foiz(asosiy.qizil_f1)} />
-            <Stat label="Daraja aniqligi" qiymat={foiz(asosiy.daraja_aniqligi)} />
+            <Stat label="QIZIL F1" value={percent(primary.qizil_f1)} />
+            <Stat label="Daraja aniqligi" value={percent(primary.daraja_aniqligi)} />
             <Stat
               label="Asossiz ayblovlar"
-              qiymat={asossiz(asosiy)}
-              izoh={
-                asosiy.asossiz_ayblov
-                  ? `${foiz(asosiy.asossiz_ayblov.ulushi, 1)} · QIZIL hukmlar ichida ${foiz(asosiy.asossiz_ayblov.qizil_ichida_ulushi)}`
+              value={unfounded(primary)}
+              note={
+                primary.asossiz_ayblov
+                  ? `${percent(primary.asossiz_ayblov.ulushi, 1)} · QIZIL hukmlar ichida ${percent(primary.asossiz_ayblov.qizil_ichida_ulushi)}`
                   : 'QIZIL dedi, aslida QIZIL emas'
               }
-              urg="border-brand/40 bg-brand-bg"
+              emphasis="border-brand/40 bg-brand-bg"
             />
-            <Stat label="Bitta reklamaga" qiymat={sekund(asosiy.vaqt_ms)} izoh={asosiy.chetga_chiqadi ? 'chetga chiqadi' : "ma'lumot chetga chiqmaydi"} />
+            <Stat label="Bitta reklamaga" value={secs(primary.vaqt_ms)} note={primary.chetga_chiqadi ? 'chetga chiqadi' : "ma'lumot chetga chiqmaydi"} />
           </div>
         </div>
       )}
 
       {/* Har bir metrika: rejimlar bo'yicha alohida kichik grafik */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        {METRIKALAR.map((m) => (
+        {METRICS.map((m) => (
           <Card key={m.k}>
-            <Sarlavha>{m.nomi}</Sarlavha>
-            <p className="mb-4 text-xs text-slate-500">{m.tavsif}</p>
+            <SectionTitle>{m.label}</SectionTitle>
+            <p className="mb-4 text-xs text-slate-500">{m.description}</p>
             <ul className="space-y-3">
               {b.rejimlar.map((r) => (
-                <MetrikaQator key={r.rejim} r={r} k={m.k} eng={r.rejim === 'none'} />
+                <MetricRow key={r.rejim} r={r} k={m.k} top1={r.rejim === 'none'} />
               ))}
             </ul>
           </Card>
@@ -105,34 +105,34 @@ export function Benchmark() {
           </thead>
           <tbody className="divide-y divide-slate-100">
             {b.rejimlar.map((r) => {
-              const kut = r.holat === 'kutilmoqda'
-              const toplamlar = Object.entries(r.toplamlar ?? {})
+              const pending = r.holat === 'kutilmoqda'
+              const collections = Object.entries(r.toplamlar ?? {})
               return (
                 <Fragment key={r.rejim}>
-                  <tr className={kut ? 'text-slate-400' : ''}>
+                  <tr className={pending ? 'text-slate-400' : ''}>
                     <td className="px-4 py-3">
                       <button
                         type="button"
-                        disabled={toplamlar.length === 0}
-                        onClick={() => setOchiq(ochiq === r.rejim ? null : r.rejim)}
+                        disabled={collections.length === 0}
+                        onClick={() => setOpen(open === r.rejim ? null : r.rejim)}
                         className="text-left disabled:cursor-default"
                       >
                         <span className="font-semibold text-slate-900">
-                          {toplamlar.length > 0 && (
-                            <Strelka className={`mr-1 inline size-3.5 align-[-2px] ${ochiq === r.rejim ? '' : '-rotate-90'}`} />
+                          {collections.length > 0 && (
+                            <Chevron className={`mr-1 inline size-3.5 align-[-2px] ${open === r.rejim ? '' : '-rotate-90'}`} />
                           )}
                           {r.nomi}
                         </span>
-                        <span className="block text-xs text-slate-500">{kut ? 'kalit kutilmoqda' : (r.model ?? 'qoidalar + model')}</span>
+                        <span className="block text-xs text-slate-500">{pending ? 'kalit kutilmoqda' : (r.model ?? 'qoidalar + model')}</span>
                       </button>
                     </td>
-                    <Raqam v={foiz(r.qizil_f1)} />
-                    <Raqam v={foiz(r.modda_f1)} />
-                    <Raqam v={foiz(r.daraja_aniqligi)} />
-                    <td className="bg-brand-bg/60 px-3 py-3 text-right font-bold tabular-nums">{asossiz(r)}</td>
-                    <Raqam v={r.toqima_modda ?? '—'} ogoh={(r.toqima_modda ?? 0) > 0} />
-                    <Raqam v={sekund(r.vaqt_ms)} />
-                    <Raqam v={r.narx_1000_usd === null ? '—' : `$${r.narx_1000_usd.toFixed(2)}`} />
+                    <NumCell v={percent(r.qizil_f1)} />
+                    <NumCell v={percent(r.modda_f1)} />
+                    <NumCell v={percent(r.daraja_aniqligi)} />
+                    <td className="bg-brand-bg/60 px-3 py-3 text-right font-bold tabular-nums">{unfounded(r)}</td>
+                    <NumCell v={r.toqima_modda ?? '—'} warn={(r.toqima_modda ?? 0) > 0} />
+                    <NumCell v={secs(r.vaqt_ms)} />
+                    <NumCell v={r.narx_1000_usd === null ? '—' : `$${r.narx_1000_usd.toFixed(2)}`} />
                     <td className="px-4 py-3 text-xs">
                       {r.chetga_chiqadi ? (
                         <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">chet el serveriga</span>
@@ -141,22 +141,22 @@ export function Benchmark() {
                       )}
                     </td>
                   </tr>
-                  {ochiq === r.rejim &&
-                    toplamlar.map(([nom, t]) => {
+                  {open === r.rejim &&
+                    collections.map(([name, t]) => {
                       const x = t as Record<string, number | null>
                       return (
-                        <tr key={nom} className="bg-slate-50 text-xs text-slate-600">
+                        <tr key={name} className="bg-slate-50 text-xs text-slate-600">
                           <td className="px-4 py-2 pl-9">
-                            {nom === 'C' ? 'C: Telegram postlari' : nom === 'B' ? "B: ko'cha bannerlari" : nom} · {x.n} ta
+                            {name === 'C' ? 'C: Telegram postlari' : name === 'B' ? "B: ko'cha bannerlari" : name} · {x.n} ta
                           </td>
-                          <Raqam v={foiz(x.qizil_f1)} />
-                          <Raqam v={foiz(x.modda_f1)} />
-                          <Raqam v={foiz(x.daraja_aniqligi)} />
+                          <NumCell v={percent(x.qizil_f1)} />
+                          <NumCell v={percent(x.modda_f1)} />
+                          <NumCell v={percent(x.daraja_aniqligi)} />
                           <td className="bg-brand-bg/40 px-3 py-2" />
-                          <Raqam v={x.toqima_modda ?? '—'} />
-                          <Raqam v={sekund(x.vaqt_ms ?? null)} />
+                          <NumCell v={x.toqima_modda ?? '—'} />
+                          <NumCell v={secs(x.vaqt_ms ?? null)} />
                           <td colSpan={2} className="px-4 py-2">
-                            {x.belgilandi_f1 !== undefined && `buzilishni ajratish F1: ${foiz(x.belgilandi_f1)}`}
+                            {x.belgilandi_f1 !== undefined && `buzilishni ajratish F1: ${percent(x.belgilandi_f1)}`}
                           </td>
                         </tr>
                       )
@@ -177,21 +177,21 @@ export function Benchmark() {
   )
 }
 
-function MetrikaQator({ r, k, eng }: { r: BenchmarkRejim; k: Metrika; eng: boolean }) {
+function MetricRow({ r, k, top1 }: { r: BenchmarkMode; k: Metric; top1: boolean }) {
   const v = r[k]
   return (
-    <li title={`${r.nomi}: ${v === null ? 'kalit kutilmoqda' : foiz(v, 1)}`}>
+    <li title={`${r.nomi}: ${v === null ? 'kalit kutilmoqda' : percent(v, 1)}`}>
       <div className="mb-1 flex justify-between gap-2 text-sm">
-        <span className={eng ? 'font-semibold' : 'text-slate-700'}>{r.nomi}</span>
-        <span className="font-semibold tabular-nums">{v === null ? <span className="font-normal text-slate-400">kalit kutilmoqda</span> : foiz(v)}</span>
+        <span className={top1 ? 'font-semibold' : 'text-slate-700'}>{r.nomi}</span>
+        <span className="font-semibold tabular-nums">{v === null ? <span className="font-normal text-slate-400">kalit kutilmoqda</span> : percent(v)}</span>
       </div>
       <div className="h-2.5 rounded-full bg-slate-100">
-        {v !== null && <div className="h-2.5 rounded-full bg-brand" style={{ width: `${Math.max(1, v * 100)}%`, opacity: eng ? 1 : 0.55 }} />}
+        {v !== null && <div className="h-2.5 rounded-full bg-brand" style={{ width: `${Math.max(1, v * 100)}%`, opacity: top1 ? 1 : 0.55 }} />}
       </div>
     </li>
   )
 }
 
-function Raqam({ v, ogoh }: { v: string | number; ogoh?: boolean }) {
-  return <td className={`px-3 py-3 text-right tabular-nums ${ogoh ? 'font-semibold text-qizil' : ''}`}>{v}</td>
+function NumCell({ v, warn }: { v: string | number; warn?: boolean }) {
+  return <td className={`px-3 py-3 text-right tabular-nums ${warn ? 'font-semibold text-qizil' : ''}`}>{v}</td>
 }

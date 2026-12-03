@@ -5,52 +5,52 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
   return <section className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 ${className}`}>{children}</section>
 }
 
-export function Sarlavha({ children, className = '' }: { children: ReactNode; className?: string }) {
+export function SectionTitle({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <h2 className={`text-xs font-semibold tracking-wide text-slate-500 uppercase ${className}`}>{children}</h2>
 }
 
-export function SahifaSarlavha({ title, tavsif, children }: { title: string; tavsif?: ReactNode; children?: ReactNode }) {
+export function PageHeader({ title, description, children }: { title: string; description?: ReactNode; children?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-        {tavsif && <p className="mt-1 text-slate-600">{tavsif}</p>}
+        {description && <p className="mt-1 text-slate-600">{description}</p>}
       </div>
       {children}
     </div>
   )
 }
 
-type Tur = 'asosiy' | 'ikkinchi' | 'oddiy'
+type Kind = 'asosiy' | 'ikkinchi' | 'oddiy'
 
-const TUGMA: Record<Tur, string> = {
+const BUTTON_CLASS: Record<Kind, string> = {
   asosiy: 'bg-brand text-white hover:bg-brand-hover disabled:bg-slate-300',
   ikkinchi: 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 disabled:opacity-50',
   oddiy: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50',
 }
 
-export function Tugma({
-  tur = 'asosiy',
-  yuklanmoqda = false,
+export function Button({
+  variant: kind = 'asosiy',
+  loading = false,
   className = '',
   children,
   ...p
-}: ButtonHTMLAttributes<HTMLButtonElement> & { tur?: Tur; yuklanmoqda?: boolean }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Kind; loading?: boolean }) {
   return (
     <button
       type="button"
       {...p}
-      disabled={p.disabled || yuklanmoqda}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed ${TUGMA[tur]} ${className}`}
+      disabled={p.disabled || loading}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed ${BUTTON_CLASS[kind]} ${className}`}
     >
-      {yuklanmoqda && <Spinner className="size-4" />}
+      {loading && <Spinner className="size-4" />}
       {children}
     </button>
   )
 }
 
 /** Ochiladigan bo'limlar uchun strelka (select strelkasi bilan bir xil shakl). ochiq: yuqoriga qaraydi. */
-export function Strelka({ ochiq = false, className = 'size-4' }: { ochiq?: boolean; className?: string }) {
+export function Chevron({ open = false, className = 'size-4' }: { open?: boolean; className?: string }) {
   return (
     <svg
       viewBox="0 0 20 20"
@@ -60,7 +60,7 @@ export function Strelka({ ochiq = false, className = 'size-4' }: { ochiq?: boole
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
-      className={`shrink-0 text-slate-400 transition-transform ${ochiq ? 'rotate-180' : ''} ${className}`}
+      className={`shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''} ${className}`}
     >
       <path d="M6 8l4 4 4-4" />
     </svg>
@@ -76,28 +76,28 @@ export function Spinner({ className = 'size-6' }: { className?: string }) {
   )
 }
 
-export function Yuklanmoqda({ matn = 'Yuklanmoqda…' }: { matn?: string }) {
+export function Loading({ text = 'Yuklanmoqda…' }: { text?: string }) {
   return (
     <div className="flex items-center justify-center gap-3 py-16 text-slate-500" role="status">
       <Spinner />
-      {matn}
+      {text}
     </div>
   )
 }
 
-export function XatoBlok({ children, sarlavha = 'Xatolik' }: { children: ReactNode; sarlavha?: string }) {
+export function ErrorBlock({ children, title = 'Xatolik' }: { children: ReactNode; title?: string }) {
   return (
     <div role="alert" className="rounded-xl border border-qizil/40 bg-qizil-bg px-4 py-3 text-sm text-qizil">
-      <span className="font-semibold">{sarlavha}:</span> {children}
+      <span className="font-semibold">{title}:</span> {children}
     </div>
   )
 }
 
-export function Eslatma({ children }: { children: ReactNode }) {
+export function Notice({ children }: { children: ReactNode }) {
   return <div className="rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-700">{children}</div>
 }
 
-export function BoshHolat({ title, children }: { title: string; children?: ReactNode }) {
+export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="rounded-2xl border border-dashed border-slate-300 px-6 py-12 text-center">
       <p className="font-semibold text-slate-700">{title}</p>
@@ -106,15 +106,15 @@ export function BoshHolat({ title, children }: { title: string; children?: React
   )
 }
 
-export function Maydon({ label, ixtiyoriy, children, yordam }: { label: string; ixtiyoriy?: boolean; children: ReactNode; yordam?: string }) {
+export function Field({ label, optional, children, help }: { label: string; optional?: boolean; children: ReactNode; help?: string }) {
   return (
     <label className="block">
       <span className="mb-1.5 block text-sm font-medium text-slate-700">
         {label}
-        {ixtiyoriy && <span className="font-normal text-slate-400"> (ixtiyoriy)</span>}
+        {optional && <span className="font-normal text-slate-400"> (ixtiyoriy)</span>}
       </span>
       {children}
-      {yordam && <span className="mt-1 block text-xs text-slate-500">{yordam}</span>}
+      {help && <span className="mt-1 block text-xs text-slate-500">{help}</span>}
     </label>
   )
 }
@@ -123,12 +123,12 @@ export function Maydon({ label, ixtiyoriy, children, yordam }: { label: string; 
 export const INPUT =
   'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.25 text-sm placeholder:text-slate-400 focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none'
 
-export function Stat({ label, qiymat, izoh, urg }: { label: string; qiymat: ReactNode; izoh?: ReactNode; urg?: string }) {
+export function Stat({ label, value, note, emphasis }: { label: string; value: ReactNode; note?: ReactNode; emphasis?: string }) {
   return (
-    <div className={`rounded-xl border bg-white px-4 py-3 ${urg ?? 'border-slate-200'}`}>
+    <div className={`rounded-xl border bg-white px-4 py-3 ${emphasis ?? 'border-slate-200'}`}>
       <div className="text-xs font-medium text-slate-500">{label}</div>
-      <div className="mt-0.5 text-2xl font-bold tabular-nums">{qiymat}</div>
-      {izoh && <div className="text-xs text-slate-500">{izoh}</div>}
+      <div className="mt-0.5 text-2xl font-bold tabular-nums">{value}</div>
+      {note && <div className="text-xs text-slate-500">{note}</div>}
     </div>
   )
 }

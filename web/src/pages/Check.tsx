@@ -1,0 +1,344 @@
+// Tekshirish formasi: matn, rasm, video yoki Telegram havola. Natija tayyor bo'lgach Natija ekrani ochiladi.
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { SeverityBadge } from '../components/SeverityBadge'
+import { FilePicker } from '../components/FilePicker'
+import { Card, INPUT, Field, PageHeader, Spinner, Chevron, Button, ErrorBlock } from '../components/ui'
+import { getMeta, analyzeUrl, analyzeText, analyzeImage, analyzeVideo, type Extra } from '../lib/api'
+import { bytes, duration, SOURCE_KIND } from '../lib/format'
+import { SAMPLE_PREFIX, SAMPLES, type SampleKey } from '../lib/mock'
+import type { Report } from '../lib/types'
+
+type Tag = 'matn' | 'rasm' | 'video' | 'havola'
+
+const MAX_TEXT = 20_000
+const MAX_IMAGE = 15 * 1024 * 1024
+const MAX_VIDEO = 100 * 1024 * 1024
+const MAX_VIDEO_S = 180
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm']
+const TG_LINK = /^(https?:\/\/)?(t\.me|telegram\.me)\/(s\/)?[A-Za-z0-9_]{4,}\/\d+\/?(\?.*)?$/
+
+const LOADING_TEXT: Record<Tag, string> = {
+  matn: "Matn qoidalar bo'yicha tekshirilmoqda…",
+  rasm: "Rasmdagi matn o'qilmoqda (OCR), keyin qoidalar tekshiriladi…",
+  video: "Video tahlil qilinmoqda: kadrlar, nutq va reklama qismlari. Bu bir necha daqiqa cho'zilishi mumkin…",
+  havola: 'Telegram post yuklanmoqda va tekshirilmoqda…',
+}
+
+export function CheckPage() {
+  const navigate = useNavigate()
+  const [tag, setTag] = useState<Tag>('matn')
+  const [text, setText] = useState('')
+  const [image, setImage] = useState<File | null>(null)
+  const [video, setVideo] = useState<File | null>(null)
+  const [videoLength, setVideoLength] = useState<number | null>(null)
+  const [noteText, setNoteText] = useState('')
+  const [link, setLink] = useState('')
+  const [q, setQ] = useState<Extra>({})
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [stage, setStage] = useState<string | null>(null)
+
+  const ready =
+    (tag === 'matn' && text.trim().length > 0 && text.length <= MAX_TEXT) ||
+    (tag === 'rasm' && image !== null) ||
+    (tag === 'video' && video !== null) ||
+    (tag === 'havola' && TG_LINK.test(link.trim()))
+
+  async function send(e?: FormEvent) {
+    e?.preventDefault()
+    if (!ready || loading) return
+    setLoading(true)
+    setError(null)
+    setStage(null)
+    try {
+      let h: Report
+      if (tag === 'matn') h = await analyzeText(text, q)
+      else if (tag === 'rasm') h = await analyzeImage(image!, { ...q, izoh_matn: noteText || undefined })
+      else if (tag === 'video') h = await analyzeVideo(video!, { ...q, izoh_matn: noteText || undefined }, setStage)
+      else h = await analyzeUrl(link.trim())
+      navigate(`/natija/${h.id}`, { state: { report: h } })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <PageHeader
+        title="Reklamani tekshirish"
+        description="«Reklama to'g'risida»gi qonun (O'RQ-776) bo'yicha: buzilgan modda, qonundan iqtibos va taxminiy jarima."
+      />
+
+      <Card className="relative p-0! sm:p-0!">
+        <div role="tablist" className="grid grid-cols-4 border-b border-slate-200">
+          {(
+            [
+              ['matn', 'Matn', TextIcon],
+              ['rasm', 'Rasm', ImageIcon],
+              ['video', 'Video', VideoIcon],
+              ['havola', 'Havola', LinkIcon],
+            ] as const
+          ).map(([k, name, TabIcon]) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={tag === k}
+              disabled={loading}
+              onClick={() => (setTag(k), setError(null))}
+              className={`-mb-px flex flex-col items-center gap-1 border-b-2 px-2 py-3 text-sm font-medium transition sm:flex-row sm:justify-center sm:gap-2 ${
+                tag === k ? 'border-brand text-brand' : 'border-transparent text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <TabIcon />
+              {name}
+            </button>
+          ))}
+        </div>
+
+        <form onSubmit={send} className="space-y-5 p-5 sm:p-6">
+          {tag === 'matn' && (
+            <div>
+              <textarea
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => (e.ctrlKey || e.metaKey) && e.key === 'Enter' && send()}
+                rows={8}
+                autoFocus
+                placeholder="Reklama matnini shu yerga qo'ying. Masalan: iPhone 15 Pro atigi 899$! Faqat bugun -50%."
+                className={`${INPUT} resize-y text-base leading-relaxed`}
+              />
+              <div className="mt-1 flex justify-between text-xs text-slate-500">
+                <span>Ctrl + Enter: tekshirish</span>
+                <span className={text.length > MAX_TEXT ? 'font-semibold text-qizil' : ''}>
+                  {text.length.toLocaleString('ru')} / {MAX_TEXT.toLocaleString('ru')}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {tag === 'rasm' && (
+            <>
+              <FilePicker
+                accept={IMAGE_TYPES.join(',')}
+                file={image}
+                setFile={setImage}
+                pasteHint
+                check={(f) =>
+                  !IMAGE_TYPES.includes(f.type)
+                    ? 'Faqat JPG, PNG yoki WEBP rasm.'
+                    : f.size > MAX_IMAGE
+                      ? `Rasm 15 MB dan katta (${bytes(f.size)}).`
+                      : null
+                }
+                icon={<ImageIcon className="size-10" />}
+                text="Rasmni shu yerga tashlang yoki tanlang"
+                note="Banner, skrinshot yoki foto · JPG, PNG, WEBP · 15 MB gacha · Ctrl+V ham ishlaydi"
+                view={(url) => <img src={url} alt="Tanlangan rasm" className="mx-auto max-h-96 object-contain" />}
+              />
+              <Field label="Post matni" optional help="Rasm ostidagi yozuv bo'lsa, u ham tekshiriladi.">
+                <textarea value={noteText} onChange={(e) => setNoteText(e.target.value)} rows={2} className={INPUT} />
+              </Field>
+            </>
+          )}
+
+          {tag === 'video' && (
+            <>
+              <FilePicker
+                accept={VIDEO_TYPES.join(',')}
+                file={video}
+                setFile={(f) => (setVideo(f), setVideoLength(null))}
+                check={(f) =>
+                  !VIDEO_TYPES.includes(f.type)
+                    ? 'Faqat MP4, MOV yoki WEBM video.'
+                    : f.size > MAX_VIDEO
+                      ? `Video 100 MB dan katta (${bytes(f.size)}).`
+                      : null
+                }
+                icon={<VideoIcon className="size-10" />}
+                text="Videoni shu yerga tashlang yoki tanlang"
+                note="MP4, MOV, WEBM · 3 daqiqagacha · 100 MB gacha"
+                view={(url) => (
+                  <video
+                    src={url}
+                    controls
+                    className="mx-auto max-h-96"
+                    onLoadedMetadata={(e) => setVideoLength(e.currentTarget.duration)}
+                  />
+                )}
+              />
+              {videoLength !== null && videoLength > MAX_VIDEO_S && (
+                <ErrorBlock title="Video uzun">
+                  {duration(videoLength)}. Server 3 daqiqagacha videoni qabul qiladi, kerakli qismini qirqib yuboring.
+                </ErrorBlock>
+              )}
+              <Field label="Post matni" optional>
+                <textarea value={noteText} onChange={(e) => setNoteText(e.target.value)} rows={2} className={INPUT} />
+              </Field>
+            </>
+          )}
+
+          {tag === 'havola' && (
+            <Field label="Telegram post havolasi" help="Ochiq kanaldagi post: https://t.me/kanal_nomi/12345">
+              <input
+                value={link}
+                onChange={(e) => setLink(e.target.value)}
+                autoFocus
+                inputMode="url"
+                placeholder="https://t.me/kanal_nomi/12345"
+                className={`${INPUT} text-base`}
+              />
+              {link.trim() !== '' && !TG_LINK.test(link.trim()) && (
+                <span className="mt-1 block text-xs text-qizil">Havola https://t.me/kanal/12345 ko'rinishida bo'lsin.</span>
+              )}
+            </Field>
+          )}
+
+          {tag !== 'havola' && <ExtraFields q={q} setQ={setQ} />}
+
+          {error && <ErrorBlock title="Tekshirib bo'lmadi">{error}</ErrorBlock>}
+
+          <Button type="submit" disabled={!ready} loading={loading} className="w-full py-3 text-base">
+            {loading ? 'Tekshirilmoqda…' : 'Tekshirish'}
+          </Button>
+        </form>
+
+        {loading && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-2xl bg-white/85 px-6 text-center backdrop-blur-[1px]">
+            <Spinner className="size-8 text-brand" />
+            <p className="font-medium text-slate-700">{LOADING_TEXT[tag]}</p>
+            {tag === 'video' && stage && (
+              <p className="text-sm text-slate-500">
+                Bosqich: <span className="font-semibold text-slate-700">{stage}</span>
+              </p>
+            )}
+          </div>
+        )}
+      </Card>
+
+      <Samples />
+    </div>
+  )
+}
+
+function ExtraFields({ q, setQ }: { q: Extra; setQ: (q: Extra) => void }) {
+  const [sourceKinds, setSourceKinds] = useState<string[]>(Object.keys(SOURCE_KIND))
+  useEffect(() => {
+    getMeta().then((m) => m.manba_turlari?.length && setSourceKinds(m.manba_turlari))
+  }, [])
+  const filled = Object.values(q).filter(Boolean).length
+
+  return (
+    <details className="group rounded-xl border border-slate-200">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium text-slate-700">
+        <span>
+          Qo'shimcha ma'lumot
+          <span className="font-normal text-slate-500">
+            {filled ? ` · ${filled} ta to'ldirilgan` : ' · aniqroq natija uchun'}
+          </span>
+        </span>
+        <Chevron className="size-4 group-open:rotate-180" />
+      </summary>
+      <div className="grid grid-cols-1 gap-4 border-t border-slate-200 p-4 sm:grid-cols-2">
+        <Field label="Manba turi" optional>
+          <select
+            value={q.manba_turi ?? ''}
+            onChange={(e) => setQ({ ...q, manba_turi: e.target.value || undefined })}
+            className={INPUT}
+          >
+            <option value="">Tanlanmagan</option>
+            {sourceKinds.map((m) => (
+              <option key={m} value={m}>
+                {SOURCE_KIND[m] ?? m}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Sana" optional help="Post yoki rasm sanasi. Bo'lmasa bugungi sana olinadi.">
+          <input
+            type="date"
+            value={q.sana ?? ''}
+            onChange={(e) => setQ({ ...q, sana: e.target.value || undefined })}
+            className={INPUT}
+          />
+        </Field>
+        <div className="sm:col-span-2">
+          <Field label="Kanal yoki manba havolasi" optional help="Masalan @kanal_nomi. Kanal turi qoidalarga ta'sir qiladi.">
+            <input
+              value={q.kanal ?? ''}
+              onChange={(e) => setQ({ ...q, kanal: e.target.value || undefined })}
+              placeholder="@kanal_nomi yoki https://…"
+              className={INPUT}
+            />
+          </Field>
+        </div>
+      </div>
+    </details>
+  )
+}
+
+function Samples() {
+  const keys = Object.keys(SAMPLES) as SampleKey[]
+  return (
+    <div>
+      <h2 className="mb-3 text-sm font-semibold text-slate-600">Namuna natijalar</h2>
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {keys.map((k) => {
+          const n = SAMPLES[k]
+          return (
+            <li key={k}>
+              <Link
+                to={`/natija/${SAMPLE_PREFIX}${k}`}
+                className="flex h-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm transition hover:border-slate-300 hover:shadow-sm"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium text-slate-800">{n.label}</span>
+                  <span className="block truncate text-slate-500">{n.report.matn}</span>
+                </span>
+                <SeverityBadge severity={n.report.daraja} />
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+// ------------------------------------------------------------------ ikonkalar
+
+function Svg({ className = 'size-5', children }: { className?: string; children: ReactNode }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {children}
+    </svg>
+  )
+}
+
+const TextIcon = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <path d="M4 6h16M4 12h16M4 18h10" />
+  </Svg>
+)
+const ImageIcon = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <circle cx="9" cy="10" r="2" />
+    <path d="M21 16l-5-5-9 9" />
+  </Svg>
+)
+const VideoIcon = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <rect x="3" y="5" width="13" height="14" rx="2" />
+    <path d="M16 10l5-3v10l-5-3z" />
+  </Svg>
+)
+const LinkIcon = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+    <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+  </Svg>
+)

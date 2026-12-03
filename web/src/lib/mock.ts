@@ -1,8 +1,8 @@
-// Server ishlamaganda: models/namuna_natija.json dagi haqiqiy javoblar (nusxasi src/mock/ da).
-import namuna from '../mock/namuna_natija.json'
+// Server ishlamaganda: models/namuna_natija.json dagi haqiqiy javoblar (nusxasi: src/mock/sample_result.json).
+import sample from '../mock/sample_result.json'
 import metaJson from '../mock/meta.json'
-import namunaRasm from '../mock/namuna_rasm.png'
-import type { Benchmark, Hisobot, KanalSkaner } from './types'
+import sampleImage from '../mock/sample_image.png'
+import type { Benchmark, Report, ChannelScan } from './types'
 
 export interface Meta {
   qoidalar: { id: string; nomi: string; moddalar: number[]; daraja: string | null }[]
@@ -14,27 +14,27 @@ export interface Meta {
 }
 
 /** Namunaning id si: `namuna-<kalit>`. Shunda URL'dan namunani serverdagi hisobotdan ajratamiz. */
-export const NAMUNA_PREFIX = 'namuna-'
+export const SAMPLE_PREFIX = 'namuna-'
 
-export const NAMUNALAR = {
-  matn_tahlili: { nomi: 'Matn: QIZIL, 3 topilma', hisobot: namuna.matn_tahlili as unknown as Hisobot },
-  kanal_bilan: { nomi: "E'lonlar kanali, eslatma bilan", hisobot: namuna.kanal_bilan as unknown as Hisobot },
-  aksiya_muddati: { nomi: "Muddati o'tgan aksiya", hisobot: namuna.aksiya_muddati as unknown as Hisobot },
-  rasm_tahlili: { nomi: 'Banner rasmi (OCR)', hisobot: namuna.rasm_tahlili as unknown as Hisobot },
-  video_tahlili: { nomi: 'Video: vape reklamasi', hisobot: namuna.video_tahlili as unknown as Hisobot },
+export const SAMPLES = {
+  matn_tahlili: { label: 'Matn: QIZIL, 3 topilma', report: sample.matn_tahlili as unknown as Report },
+  kanal_bilan: { label: "E'lonlar kanali, eslatma bilan", report: sample.kanal_bilan as unknown as Report },
+  aksiya_muddati: { label: "Muddati o'tgan aksiya", report: sample.aksiya_muddati as unknown as Report },
+  rasm_tahlili: { label: 'Banner rasmi (OCR)', report: sample.rasm_tahlili as unknown as Report },
+  video_tahlili: { label: 'Video: vape reklamasi', report: sample.video_tahlili as unknown as Report },
 } as const
 
-export type NamunaKalit = keyof typeof NAMUNALAR
+export type SampleKey = keyof typeof SAMPLES
 
-export const namunaKanal = namuna.kanal_skaneri as unknown as KanalSkaner
-export const namunaBenchmark = namuna.benchmark as unknown as Benchmark
-export const namunaMeta = metaJson as Meta
-export { namunaRasm }
+export const sampleChannel = sample.kanal_skaneri as unknown as ChannelScan
+export const sampleBenchmark = sample.benchmark as unknown as Benchmark
+export const sampleMeta = metaJson as Meta
+export { sampleImage }
 
-export function namunaHisobot(id: string): Hisobot | null {
-  if (!id.startsWith(NAMUNA_PREFIX)) return null
-  const kalit = id.slice(NAMUNA_PREFIX.length) as NamunaKalit
-  const n = NAMUNALAR[kalit]
+export function sampleReport(id: string): Report | null {
+  if (!id.startsWith(SAMPLE_PREFIX)) return null
+  const key = id.slice(SAMPLE_PREFIX.length) as SampleKey
+  const n = SAMPLES[key]
   // Nusxa: tasdiqlash/rad etish namunani o'zgartirmasin.
-  return n ? structuredClone({ ...n.hisobot, id }) : null
+  return n ? structuredClone({ ...n.report, id }) : null
 }

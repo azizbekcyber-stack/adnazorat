@@ -1,9 +1,9 @@
 // Server bilan aloqa. Faqat nisbiy manzil (/api/...): dev'da Vite proxy, demo'da server web/dist ni o'zi beradi.
-import { kuzatuvHisoboti } from './kuzatuv'
-import { NAMUNA_PREFIX, namunaBenchmark, namunaHisobot, namunaMeta, namunaRasm, type Meta } from './mock'
-import type { Benchmark, Daraja, Health, Hisobot, KanalSkaner, Qaror, QarorHolati, TarixQator, VideoVazifa } from './types'
+import { monitoringReport } from './monitoring'
+import { SAMPLE_PREFIX, sampleBenchmark, sampleReport, sampleMeta, sampleImage, type Meta } from './mock'
+import type { Benchmark, Severity, Health, Report, ChannelScan, Decision, DecisionStatus, HistoryRow, VideoJob } from './types'
 
-export class ApiXato extends Error {
+export class ApiError extends Error {
   status: number
   constructor(message: string, status = 0) {
     super(message)
@@ -11,12 +11,12 @@ export class ApiXato extends Error {
   }
 }
 
-async function so_rov<T>(url: string, init?: RequestInit): Promise<T> {
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
     res = await fetch(url, init)
   } catch {
-    throw new ApiXato("Server bilan aloqa yo'q. Server ishga tushganini tekshiring.")
+    throw new ApiError("Server bilan aloqa yo'q. Server ishga tushganini tekshiring.")
   }
   if (!res.ok) {
     let detail: unknown = null
@@ -26,10 +26,10 @@ async function so_rov<T>(url: string, init?: RequestInit): Promise<T> {
       /* javob JSON emas */
     }
     // detail matn bo'lsa o'zbekcha, shundayligicha; ro'yxat bo'lsa maydon to'ldirilmagan.
-    if (typeof detail === 'string') throw new ApiXato(detail, res.status)
-    if (Array.isArray(detail)) throw new ApiXato("Ma'lumot to'liq emas", res.status)
-    if (res.status === 502 || res.status === 504) throw new ApiXato("Server bilan aloqa yo'q. Server ishga tushganini tekshiring.", res.status)
-    throw new ApiXato(`Server xatosi (${res.status})`, res.status)
+    if (typeof detail === 'string') throw new ApiError(detail, res.status)
+    if (Array.isArray(detail)) throw new ApiError("Ma'lumot to'liq emas", res.status)
+    if (res.status === 502 || res.status === 504) throw new ApiError("Server bilan aloqa yo'q. Server ishga tushganini tekshiring.", res.status)
+    throw new ApiError(`Server xatosi (${res.status})`, res.status)
   }
   return (await res.json()) as T
 }
@@ -49,121 +49,121 @@ function query(p: Record<string, string | number | null | undefined>) {
 
 // ------------------------------------------------------------------ tizim
 
-export const health = () => so_rov<Health>('/api/health')
+export const health = () => request<Health>('/api/health')
 
-let metaKesh: Promise<Meta> | null = null
+let metaCache: Promise<Meta> | null = null
 
 /** Ro'yxatlar va nomlar. Server ishlamasa, knowledge/*.yaml dan olingan nusxa. */
-export function metaOl(): Promise<Meta> {
-  metaKesh ??= so_rov<Meta>('/api/meta').catch(() => {
-    metaKesh = null // keyingi safar yana urinib ko'riladi
-    return namunaMeta
+export function getMeta(): Promise<Meta> {
+  metaCache ??= request<Meta>('/api/meta').catch(() => {
+    metaCache = null // keyingi safar yana urinib ko'riladi
+    return sampleMeta
   })
-  return metaKesh
+  return metaCache
 }
 
 /** Benchmark; server ishlamasa namunadagi o'lchov. */
-export async function benchmarkOl(): Promise<{ data: Benchmark; namuna: boolean }> {
+export async function getBenchmark(): Promise<{ data: Benchmark; namuna: boolean }> {
   try {
-    return { data: await so_rov<Benchmark>('/api/benchmark'), namuna: false }
+    return { data: await request<Benchmark>('/api/benchmark'), namuna: false }
   } catch {
-    return { data: namunaBenchmark, namuna: true }
+    return { data: sampleBenchmark, namuna: true }
   }
 }
 
 // ------------------------------------------------------------------ tahlil
 
-export interface Qoshimcha {
+export interface Extra {
   manba_turi?: string
   kanal?: string
   sana?: string
   havola?: string
 }
 
-export async function tahlilMatn(matn: string, q: Qoshimcha): Promise<Hisobot> {
-  return tarixgaYoz(await so_rov<Hisobot>('/api/analyze/text', json({ matn, ...bosh(q) })))
+export async function analyzeText(text: string, q: Extra): Promise<Report> {
+  return saveToHistory(await request<Report>('/api/analyze/text', json({ matn: text, ...head(q) })))
 }
 
-export async function tahlilRasm(fayl: File, q: Qoshimcha & { izoh_matn?: string }): Promise<Hisobot> {
-  const res = await so_rov<Hisobot>(`/api/analyze/image${query({ ...q })}`, {
+export async function analyzeImage(file: File, q: Extra & { izoh_matn?: string }): Promise<Report> {
+  const res = await request<Report>(`/api/analyze/image${query({ ...q })}`, {
     method: 'POST',
-    headers: { 'Content-Type': fayl.type },
-    body: fayl,
+    headers: { 'Content-Type': file.type },
+    body: file,
   })
-  return tarixgaYoz(res)
+  return saveToHistory(res)
 }
 
 /** Video fon vazifasi sifatida: server bosqichlarni aytib turadi (kadrlar, nutq, reklama qismlari, tahlil). */
-export async function tahlilVideo(
-  fayl: File,
-  q: Qoshimcha & { izoh_matn?: string },
-  bosqich?: (matn: string) => void,
-): Promise<Hisobot> {
-  let job: VideoVazifa
+export async function analyzeVideo(
+  file: File,
+  q: Extra & { izoh_matn?: string },
+  stage?: (text: string) => void,
+): Promise<Report> {
+  let job: VideoJob
   try {
-    job = await so_rov<VideoVazifa>(`/api/analyze/video${query({ ...q, fayl_nomi: fayl.name, fon: 'true' })}`, {
+    job = await request<VideoJob>(`/api/analyze/video${query({ ...q, fayl_nomi: file.name, fon: 'true' })}`, {
       method: 'POST',
-      headers: { 'Content-Type': fayl.type || 'video/mp4' },
-      body: fayl,
+      headers: { 'Content-Type': file.type || 'video/mp4' },
+      body: file,
     })
   } catch (e) {
-    if (e instanceof ApiXato && (e.status === 404 || e.status === 405))
-      throw new ApiXato("Video tahlili serverda hali yoqilmagan. Hozircha videodan skrinshot olib, Rasm orqali tekshiring.", e.status)
+    if (e instanceof ApiError && (e.status === 404 || e.status === 405))
+      throw new ApiError("Video tahlili serverda hali yoqilmagan. Hozircha videodan skrinshot olib, Rasm orqali tekshiring.", e.status)
     throw e
   }
-  const boshlandi = Date.now()
+  const started = Date.now()
   while (job.holat !== 'tayyor' && job.holat !== 'xato') {
-    bosqich?.(job.bosqich)
-    if (Date.now() - boshlandi > 15 * 60 * 1000) throw new ApiXato('Video tahlili juda uzoq davom etdi')
+    stage?.(job.bosqich)
+    if (Date.now() - started > 15 * 60 * 1000) throw new ApiError('Video tahlili juda uzoq davom etdi')
     await new Promise((r) => setTimeout(r, 800))
-    job = await so_rov<VideoVazifa>(`/api/vazifa/${encodeURIComponent(job.id)}`)
+    job = await request<VideoJob>(`/api/vazifa/${encodeURIComponent(job.id)}`)
   }
-  if (job.holat === 'xato' || !job.natija) throw new ApiXato(job.xato ?? 'Video tahlil qilinmadi', job.xato_kodi ?? 0)
-  return tarixgaYoz(job.natija)
+  if (job.holat === 'xato' || !job.natija) throw new ApiError(job.xato ?? 'Video tahlil qilinmadi', job.xato_kodi ?? 0)
+  return saveToHistory(job.natija)
 }
 
-export async function tahlilHavola(havola: string): Promise<Hisobot> {
-  return tarixgaYoz(await so_rov<Hisobot>('/api/analyze/url', json({ havola })))
+export async function analyzeUrl(link: string): Promise<Report> {
+  return saveToHistory(await request<Report>('/api/analyze/url', json({ havola: link })))
 }
 
-function bosh(q: Qoshimcha) {
+function head(q: Extra) {
   return Object.fromEntries(Object.entries(q).filter(([, v]) => v !== undefined && v !== ''))
 }
 
 // ------------------------------------------------------------------ hisobot
 
-export async function hisobotOl(id: string): Promise<Hisobot> {
-  const namuna = namunaHisobot(id) ?? (isNamuna(id) ? await kuzatuvHisoboti(id) : null)
-  if (namuna) return namuna
-  if (isNamuna(id)) throw new ApiXato('Namuna topilmadi', 404)
-  return so_rov<Hisobot>(`/api/reports/${encodeURIComponent(id)}`)
+export async function getReport(id: string): Promise<Report> {
+  const sample = sampleReport(id) ?? (isSample(id) ? await monitoringReport(id) : null)
+  if (sample) return sample
+  if (isSample(id)) throw new ApiError('Namuna topilmadi', 404)
+  return request<Report>(`/api/reports/${encodeURIComponent(id)}`)
 }
 
-export async function qarorYubor(hisobot: Hisobot, topilma: string, qaror: Qaror, izoh?: string): Promise<Hisobot> {
-  if (isNamuna(hisobot.id)) {
+export async function submitDecision(report: Report, finding: string, decision: Decision, note?: string): Promise<Report> {
+  if (isSample(report.id)) {
     // Namuna: server yo'q, qarorni faqat ekranda saqlaymiz.
-    const yozuv = { topilma, qaror, izoh: izoh ?? null, vaqt: new Date().toISOString() }
-    return { ...hisobot, korib_chiqish: [...hisobot.korib_chiqish, yozuv] }
+    const record = { topilma: finding, qaror: decision, izoh: note ?? null, vaqt: new Date().toISOString() }
+    return { ...report, korib_chiqish: [...report.korib_chiqish, record] }
   }
   // Server javobi: {hisobot: id, korib_chiqish: [...]}
-  const javob = await so_rov<{ hisobot: string; korib_chiqish: Hisobot['korib_chiqish'] }>(
-    `/api/reports/${encodeURIComponent(hisobot.id)}/review`,
-    json({ topilma, qaror, izoh: izoh || null }),
+  const response = await request<{ hisobot: string; korib_chiqish: Report['korib_chiqish'] }>(
+    `/api/reports/${encodeURIComponent(report.id)}/review`,
+    json({ topilma: finding, qaror: decision, izoh: note || null }),
   )
-  const yangi = { ...hisobot, korib_chiqish: javob.korib_chiqish }
-  tarixgaYoz(yangi)
-  return yangi
+  const fresh = { ...report, korib_chiqish: response.korib_chiqish }
+  saveToHistory(fresh)
+  return fresh
 }
 
-export const isNamuna = (id: string) => id.startsWith(NAMUNA_PREFIX)
+export const isSample = (id: string) => id.startsWith(SAMPLE_PREFIX)
 
-export const pdfManzil = (id: string) => `/api/reports/${encodeURIComponent(id)}/pdf`
-export const htmlManzil = (id: string) => `/api/reports/${encodeURIComponent(id)}/html`
-export const rasmManzil = (id: string) => (isNamuna(id) ? namunaRasm : `/api/reports/${encodeURIComponent(id)}/rasm`)
+export const pdfUrl = (id: string) => `/api/reports/${encodeURIComponent(id)}/pdf`
+export const htmlUrl = (id: string) => `/api/reports/${encodeURIComponent(id)}/html`
+export const imageUrl = (id: string) => (isSample(id) ? sampleImage : `/api/reports/${encodeURIComponent(id)}/rasm`)
 
 // ------------------------------------------------------------------ tahlillar tarixi
 
-export interface TarixFiltr {
+export interface HistoryFilter {
   daraja?: string
   kirish_turi?: string
   dan?: string
@@ -171,16 +171,16 @@ export interface TarixFiltr {
   qaror?: string // korilmagan | tasdiqlangan | rad_etilgan
 }
 
-const TARIX_KALIT = 'ai17_tarix'
+const HISTORY_KEY = 'ai17_tarix'
 
-export function qarorHolati(k: Hisobot['korib_chiqish']): QarorHolati {
+export function decisionStatus(k: Report['korib_chiqish']): DecisionStatus {
   if (!k.length) return 'korilmagan'
   // Har bir topilma bo'yicha oxirgi qaror.
-  const oxirgi = new Map(k.map((x) => [x.topilma, x.qaror]))
-  return [...oxirgi.values()].some((q) => q === 'tasdiqlash') ? 'tasdiqlangan' : 'rad_etilgan'
+  const last = new Map(k.map((x) => [x.topilma, x.qaror]))
+  return [...last.values()].some((q) => q === 'tasdiqlash') ? 'tasdiqlangan' : 'rad_etilgan'
 }
 
-function qatorga(h: Hisobot): TarixQator {
+function toRow(h: Report): HistoryRow {
   return {
     id: h.id,
     yaratilgan: h.yaratilgan,
@@ -189,25 +189,25 @@ function qatorga(h: Hisobot): TarixQator {
     kategoriya: h.kategoriya,
     matn: h.matn.slice(0, 160),
     topilmalar: h.topilmalar.length,
-    holat: qarorHolati(h.korib_chiqish),
+    holat: decisionStatus(h.korib_chiqish),
     kanal: h.kanal,
   }
 }
 
-function lokalTarix(): TarixQator[] {
+function localHistory(): HistoryRow[] {
   try {
-    return JSON.parse(localStorage.getItem(TARIX_KALIT) ?? '[]') as TarixQator[]
+    return JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]') as HistoryRow[]
   } catch {
     return []
   }
 }
 
 /** Shu brauzerda qilingan tekshiruvlar: server ro'yxati ishlamasa zaxira. */
-function tarixgaYoz(h: Hisobot): Hisobot {
+function saveToHistory(h: Report): Report {
   try {
-    const q = qatorga(h)
-    const royxat = [q, ...lokalTarix().filter((x) => x.id !== h.id)].slice(0, 300)
-    localStorage.setItem(TARIX_KALIT, JSON.stringify(royxat))
+    const q = toRow(h)
+    const list = [q, ...localHistory().filter((x) => x.id !== h.id)].slice(0, 300)
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(list))
   } catch {
     /* localStorage yopiq */
   }
@@ -215,31 +215,31 @@ function tarixgaYoz(h: Hisobot): Hisobot {
 }
 
 /** Server qatorini bir xil shaklga keltirish (maydon nomlari biroz farq qilishi mumkin). */
-function normQator(r: Record<string, unknown>): TarixQator {
-  const k = (r.korib_chiqish as Hisobot['korib_chiqish'] | undefined) ?? null
-  const holatXom = String(r.holat ?? r.qaror_holati ?? r.qaror ?? '')
-  const holat: QarorHolati = /tasdiq/.test(holatXom)
+function normRow(r: Record<string, unknown>): HistoryRow {
+  const k = (r.korib_chiqish as Report['korib_chiqish'] | undefined) ?? null
+  const rawStatus = String(r.holat ?? r.qaror_holati ?? r.qaror ?? '')
+  const status: DecisionStatus = /tasdiq/.test(rawStatus)
     ? 'tasdiqlangan'
-    : /rad/.test(holatXom)
+    : /rad/.test(rawStatus)
       ? 'rad_etilgan'
       : k
-        ? qarorHolati(k)
+        ? decisionStatus(k)
         : 'korilmagan'
   const t = r.topilmalar ?? r.topilmalar_soni
   return {
     id: String(r.id),
     yaratilgan: String(r.yaratilgan ?? ''),
     kirish_turi: String(r.kirish_turi ?? ''),
-    daraja: (r.daraja as Daraja) ?? 'YASHIL',
+    daraja: (r.daraja as Severity) ?? 'YASHIL',
     kategoriya: String(r.kategoriya ?? ''),
     matn: String(r.matn_boshi ?? r.matn ?? ''),
     topilmalar: Array.isArray(t) ? t.length : Number(t ?? 0),
-    holat,
+    holat: status,
     kanal: (r.kanal as string | null) ?? null,
   }
 }
 
-function lokalFiltr(q: TarixQator[], f: TarixFiltr) {
+function localFilter(q: HistoryRow[], f: HistoryFilter) {
   return q.filter(
     (x) =>
       (!f.daraja || x.daraja === f.daraja) &&
@@ -250,30 +250,30 @@ function lokalFiltr(q: TarixQator[], f: TarixFiltr) {
   )
 }
 
-export async function tarixOl(
-  f: TarixFiltr,
+export async function getHistory(
+  f: HistoryFilter,
   limit: number,
   offset: number,
-): Promise<{ qatorlar: TarixQator[]; jami: number | null; manba: 'server' | 'brauzer' }> {
+): Promise<{ qatorlar: HistoryRow[]; jami: number | null; manba: 'server' | 'brauzer' }> {
   try {
-    const javob = await so_rov<unknown>(`/api/reports${query({ ...f, limit, offset })}`)
-    const obj = (Array.isArray(javob) ? { r: javob } : javob) as Record<string, unknown>
-    const royxat = (Array.isArray(javob)
-      ? javob
+    const response = await request<unknown>(`/api/reports${query({ ...f, limit, offset })}`)
+    const obj = (Array.isArray(response) ? { r: response } : response) as Record<string, unknown>
+    const list = (Array.isArray(response)
+      ? response
       : (obj.tahlillar ?? obj.hisobotlar ?? obj.natija ?? obj.qatorlar ?? obj.items ?? [])) as Record<string, unknown>[]
-    const jami = typeof obj.jami === 'number' ? obj.jami : typeof obj.total === 'number' ? obj.total : null
-    return { qatorlar: royxat.map(normQator), jami, manba: 'server' }
+    const total = typeof obj.jami === 'number' ? obj.jami : typeof obj.total === 'number' ? obj.total : null
+    return { qatorlar: list.map(normRow), jami: total, manba: 'server' }
   } catch (e) {
     // Endpoint hali yo'q yoki server o'chiq: shu brauzerdagi tekshiruvlar.
-    if (e instanceof ApiXato && e.status && e.status !== 404 && e.status !== 405 && e.status !== 502) throw e
-    const hammasi = lokalFiltr(lokalTarix(), f)
-    return { qatorlar: hammasi.slice(offset, offset + limit), jami: hammasi.length, manba: 'brauzer' }
+    if (e instanceof ApiError && e.status && e.status !== 404 && e.status !== 405 && e.status !== 502) throw e
+    const all = localFilter(localHistory(), f)
+    return { qatorlar: all.slice(offset, offset + limit), jami: all.length, manba: 'brauzer' }
   }
 }
 
 // ------------------------------------------------------------------ kanal skaneri
 
-export const kanalSkanerBoshla = (kanal: string, limit: number, manba: string) =>
-  so_rov<KanalSkaner>('/api/channels/scan', json({ kanal, limit, manba }))
+export const startChannelScan = (channel: string, limit: number, source: string) =>
+  request<ChannelScan>('/api/channels/scan', json({ kanal: channel, limit, manba: source }))
 
-export const kanalSkanerHolati = (id: string) => so_rov<KanalSkaner>(`/api/channels/${encodeURIComponent(id)}`)
+export const getChannelScan = (id: string) => request<ChannelScan>(`/api/channels/${encodeURIComponent(id)}`)
