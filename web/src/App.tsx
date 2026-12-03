@@ -6,6 +6,7 @@ import { NotificationBell } from './components/NotificationBell'
 import { UserBadge } from './components/UserBadge'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { health } from './lib/api'
+import { MOCK, onReconnect, useConnection } from './lib/connection'
 import { LLM_MODE } from './lib/format'
 import type { Health } from './lib/types'
 import { Benchmark } from './pages/Benchmark'
@@ -43,13 +44,44 @@ const ADVERTISERS: { to: string; label: string; end?: boolean; title?: string } 
 /** LLM qayerda ishlaydi: Claude va DeepSeek - bulut (noaniq holatlar chetga chiqadi), Ollama va qoidalar - lokal. */
 const CLOUD = new Set(['claude', 'claude_only', 'deepseek'])
 
+// O'zi yangilanadigan sahifalar (server qaytganda o'zi qayta yuklaydi, holati saqlanadi). Qolganlari (bildirishnoma,
+// natija, profil...) server qaytganda qayta ochiladi: uzilish paytida xato ko'rsatgan bo'lsa ham yangilanadi.
+const SELF_REFRESH = new Set(['/', '/kuzatuv', '/manbalar', '/tarix', '/beruvchilar'])
+
 /** Har bir sahifa o'z xato chegarasida (yangi manzilda qayta tiklanadi): bitta sahifa yiqilsa, menyu ishlayveradi. */
 function PageBoundary({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
+  const [round, setRound] = useState(0)
+  useEffect(() => onReconnect(() => !SELF_REFRESH.has(pathname) && setRound((r) => r + 1)), [pathname])
   return (
-    <ErrorBoundary key={pathname} scope={pathname}>
+    <ErrorBoundary key={`${pathname}#${round}`} scope={pathname}>
       {children}
     </ErrorBoundary>
+  )
+}
+
+/** Server bilan aloqa uzilganda (3 ta ketma-ket muvaffaqiyatsiz so'rov): oxirgi ma'lumot qoladi, tepada banner. */
+function ConnectionBanner() {
+  const c = useConnection()
+  if (!c.offline) return null
+  return (
+    <div role="status" className="no-print border-b border-amber-300 bg-amber-100 px-4 py-2 text-center text-sm font-medium text-amber-950">
+      Server bilan aloqa uzildi — qayta ulanmoqda
+      {c.lastOk ? ` (oxirgi yangilanish ${new Date(c.lastOk).toLocaleTimeString('uz', { hour: '2-digit', minute: '2-digit' })})` : ''}.
+      Ekrandagi ma'lumot oxirgi haqiqiy holat.
+    </div>
+  )
+}
+
+/** Faqat dev bayrog'i VITE_MOCK=1: har ekranda katta "NAMUNA MA'LUMOT" belgisi (soxta ma'lumot haqiqiy deb o'ylanmasin). */
+function MockBadge() {
+  if (!MOCK) return null
+  return (
+    <div role="alert" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center">
+      <span className="rounded-xl bg-purple-700 px-5 py-2 text-lg font-black tracking-wide text-white shadow-2xl">
+        NAMUNA MA'LUMOT — haqiqiy emas (VITE_MOCK=1)
+      </span>
+    </div>
   )
 }
 
@@ -70,6 +102,8 @@ export default function App() {
           </div>
         </div>
       </header>
+      <ConnectionBanner />
+      <MockBadge />
       <main className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
         <PageBoundary>
           <Routes>
@@ -156,12 +190,13 @@ function Logo() {
 /** Server ulanganmi: har 15 soniyada /api/health. */
 function ServerStatus() {
   const [h, setH] = useState<Health | null | undefined>(undefined)
+  const conn = useConnection()
   useEffect(() => {
     let cancelled = false
     const check = () =>
       health()
         .then((x) => !cancelled && setH(x))
-        .catch(() => !cancelled && setH(null))
+        .catch(() => {}) // bitta muvaffaqiyatsiz so'rov "oflayn" emas: holat lib/connection.ts da (3 ta ketma-ket)
     check()
     const t = setInterval(check, 15000)
     return () => {
@@ -170,14 +205,14 @@ function ServerStatus() {
     }
   }, [])
 
-  if (h === undefined) return null
-  const ok = h !== null
+  if (h === undefined && !conn.offline) return null
+  const ok = !conn.offline && !!h
   const spot = ok ? (CLOUD.has(h.rejim.llm) ? 'bulut' : 'lokal') : ''
   const title = ok
     ? `Server ${h.versiya} · ${h.qoidalar} qoida · ${h.rejim.provayder ?? LLM_MODE[h.rejim.llm] ?? h.rejim.llm} (${
         spot === 'bulut' ? "bulut: noaniq holatlar chetga yuboriladi" : "lokal: ma'lumot chetga chiqmaydi"
       })${h.pdf ? '' : " · PDF yo'q"}`
-    : "Server ishlamayapti: faqat namunalar ochiladi"
+    : "Server bilan aloqa uzildi: oxirgi ma'lumot ko'rsatilmoqda, qayta ulanmoqda"
   return (
     <div
       title={title}

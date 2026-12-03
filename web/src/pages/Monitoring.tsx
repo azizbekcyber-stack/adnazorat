@@ -1,4 +1,5 @@
 // Kuzatuv: tizim o'zi kuzatadigan manbalarda topilgan qoidabuzarliklar (bildirishnomalar) va manbalar ro'yxati.
+import { isUnavailable, onReconnect } from '../lib/connection'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { SeverityIcon } from '../components/SeverityBadge'
@@ -32,7 +33,7 @@ import {
   type Platform,
   type SortOrder,
 } from '../lib/monitoring'
-import type { Meta } from '../lib/mock'
+import type { Meta } from '../lib/metaFallback'
 import type { Severity } from '../lib/types'
 import { maskNumbers } from '../lib/mask'
 import { SourceCases } from '../components/SourceCases'
@@ -57,7 +58,8 @@ export function MonitoringPage({ section }: { section?: 'bildirishnomalar' | 'ma
           setSample(r.namuna)
           setError(null)
         })
-        .catch((e) => !cancelled && setError(e instanceof Error ? e.message : String(e)))
+        // server javob bermasa: ekrandagi ro'yxat qoladi, tepada banner (xato bloki emas)
+        .catch((e) => !cancelled && !isUnavailable(e) && setError(e instanceof Error ? e.message : String(e)))
       getSources()
         .then((r) => !cancelled && setSources(r.data))
         .catch(() => {})
@@ -65,10 +67,12 @@ export function MonitoringPage({ section }: { section?: 'bildirishnomalar' | 'ma
     load()
     const t = setInterval(load, 20_000) // yangi bildirishnomalar o'zi paydo bo'ladi
     const off = onAlertsUpdated(load)
+    const off2 = onReconnect(load)
     return () => {
       cancelled = true
       clearInterval(t)
       off()
+      off2()
     }
   }, [])
 

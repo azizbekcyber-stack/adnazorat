@@ -1397,16 +1397,39 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
     def has_web() -> bool:
         return (web_dir / "index.html").is_file()
 
-    @app.get("/api/health", tags=["tizim"])
-    def health() -> dict:
+    def health_data() -> dict:
         return {"holat": "ok", "versiya": VERSION, "qoidalar": len(svc.engine.rules), "rejim": svc.mode_info(),
                 "ocr": "yuklangan" if svc._ocr is not None else "birinchi rasmda yuklanadi",
-                "pdf": find_browser() is not None, "web": has_web(),
-                # presentation mode (.env TAQDIMOT=1): the UI hides source names, @usernames and avatars
-                "taqdimot": os.environ.get("TAQDIMOT", "0") == "1",
+                "pdf": find_browser() is not None}
+
+    def health_flags() -> dict:  # env reads and one file check: cheap, always current
+        # presentation mode (.env TAQDIMOT=1): the UI hides source names, @usernames and avatars
+        return {"web": has_web(), "taqdimot": os.environ.get("TAQDIMOT", "0") == "1",
                 # feature flags (.env KREATIV=1, TARMOQ=1; default off): the UI shows their pages only when on
                 "imkoniyatlar": {"kreativ": os.environ.get("KREATIV", "0") == "1",
                                  "tarmoq": os.environ.get("TARMOQ", "0") == "1"}}
+
+    health_cache: dict = {"t": 0.0, "data": None, "busy": False}
+
+    def refresh_health() -> None:
+        try:
+            health_cache.update({"data": health_data(), "t": time.monotonic()})
+        finally:
+            health_cache["busy"] = False
+
+    @app.get("/api/health", tags=["tizim"])
+    async def health() -> dict:
+        """On the event loop itself (not the worker threads): it answers at once even when every worker thread is busy
+        with analyses or slow pages. The details are a snapshot refreshed in the background every 15 s."""
+        if health_cache["data"] is None:
+            from starlette.concurrency import run_in_threadpool
+
+            health_cache["busy"] = True
+            await run_in_threadpool(refresh_health)
+        elif time.monotonic() - health_cache["t"] > 15 and not health_cache["busy"]:
+            health_cache["busy"] = True
+            threading.Thread(target=refresh_health, name="health", daemon=True).start()
+        return {**health_cache["data"], **health_flags()}
 
     @app.get("/api/meta", tags=["tizim"])
     def meta() -> dict:

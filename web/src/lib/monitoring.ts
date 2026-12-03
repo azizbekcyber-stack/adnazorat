@@ -6,10 +6,11 @@
 //   GET  /api/monitoring/alerts?holat&platforma&daraja -> { jami, oqilmagan, bildirishnomalar: BildirishnomaQator[] }
 //   GET  /api/monitoring/alerts/{id}          -> Bildirishnoma
 //   POST /api/monitoring/alerts/{id}  { holat?, oqilgan?, izoh? } -> Bildirishnoma
-// Server javob bermasa (yoki endpoint yo'q bo'lsa), src/mock/monitoring.json dagi namunalar ishlatiladi.
-// Namunadagi matnlar haqiqiy dvigateldan o'tgan: moddalar, iqtiboslar va jarimalar haqiqiy.
+// Server javob bermasa sahifa oxirgi haqiqiy ma'lumotni saqlaydi (lib/connection.ts: banner, qayta ulanish).
+// Namuna (src/mock/monitoring.json) faqat dev bayrog'i VITE_MOCK=1 bilan: lib/monitoringMock.ts.
 
 import type { Severity, Report } from './types'
+import { apiFetch, isUnavailable, MOCK } from './connection'
 import { SEVERITY_ORDER } from './format'
 import { norm } from './law'
 
@@ -235,32 +236,6 @@ export function toRow(b: Alert): AlertRow {
   }
 }
 
-// ------------------------------------------------------------------ namuna (server yo'q bo'lsa)
-
-interface SampleFile {
-  manbalar: (Omit<MonitoringSource, 'oxirgi_tekshiruv'> & { oxirgi_daqiqa: number })[]
-  bildirishnomalar: {
-    id: string
-    daqiqa_oldin: number
-    holat: AlertStatus
-    izoh: string | null
-    manba: string
-    material: Material
-    takroriy: number
-    hisobot: Report
-  }[]
-}
-
-type Statuses = Record<string, { holat: AlertStatus; oqilgan: boolean; izoh: string | null }>
-const STORAGE_KEY = 'ai17_kuzatuv'
-// Vaqtlar sahifa ochilgan paytga nisbatan: demo'da "12 daqiqa oldin" doim yangi ko'rinadi.
-const NOW = Date.now()
-const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString()
-
-// Namunaviy kreativlar (to'qima brendlar): src/mock/monitoring/<id>.svg
-const IMAGES = import.meta.glob<string>('../mock/monitoring/*.svg', { eager: true, query: '?url', import: 'default' })
-const sampleImage = (id: string) => IMAGES[`../mock/monitoring/${id}.svg`] ?? null
-
 /** story/reels tik, post kvadrat, efir/video yotiq (16:9), sayt banneri keng. */
 export type ImageShape = 'tik' | 'kvadrat' | 'yotiq' | 'keng'
 
@@ -272,73 +247,25 @@ export function imageShape(m: Material): ImageShape {
   return m.tur === 'post' ? 'kvadrat' : 'yotiq'
 }
 
-let sampleCache: Promise<SampleFile> | null = null
-const loadSample = () => (sampleCache ??= import('../mock/monitoring.json').then((m) => m.default as unknown as SampleFile))
-
-function getStatuses(): Statuses {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Statuses
-  } catch {
-    return {}
-  }
-}
-
-function saveStatuses(h: Statuses) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(h))
-  } catch {
-    /* saqlanmasa ham sahifa ishlaydi */
-  }
-}
-
-async function sampleSources(): Promise<MonitoringSource[]> {
-  const f = await loadSample()
-  return f.manbalar.map(({ oxirgi_daqiqa, ...m }) => ({ ...m, oxirgi_tekshiruv: ago(oxirgi_daqiqa) }))
-}
-
-async function sampleAlerts(): Promise<Alert[]> {
-  const f = await loadSample()
-  const sources = await sampleSources()
-  const statuses = getStatuses()
-  // daqiqa_oldin < 0: sahifa ochilgandan keyin "keladi" (demo'da kuzatuv jonli ishlayotgani ko'rinadi).
-  const now = Date.now()
-  return f.bildirishnomalar.filter((b) => NOW - b.daqiqa_oldin * 60_000 <= now).map((b) => {
-    const s = statuses[b.id]
-    const created = ago(b.daqiqa_oldin)
-    return {
-      id: b.id,
-      yaratilgan: created,
-      holat: s?.holat ?? b.holat,
-      oqilgan: s?.oqilgan ?? b.holat !== 'yangi',
-      izoh: s?.izoh !== undefined ? s.izoh : b.izoh,
-      manba: sources.find((m) => m.id === b.manba)!,
-      material: { ...b.material, rasm: sampleImage(b.id) },
-      takroriy: b.takroriy,
-      hisobot: { ...structuredClone(b.hisobot), yaratilgan: created, dalil: { ...b.hisobot.dalil, olingan_vaqt: created } },
-    }
-  })
-}
-
-/** Natija sahifasi namunadagi hisobotni ochishi uchun (`namuna-kz-001`). */
-export async function monitoringReport(id: string): Promise<Report | null> {
-  const b = (await sampleAlerts()).find((x) => x.hisobot.id === id)
-  return b ? b.hisobot : null
-}
-
 // ------------------------------------------------------------------ server, zaxira bilan
 
-/** Endpoint yo'q yoki server ishlamayapti: namunaga o'tamiz. Boshqa xato (500) ko'rsatiladi. */
+/** Server javobi. Server javob bermasa ServerUnavailable (sahifa oxirgi haqiqiy ma'lumotni saqlaydi, banner
+ *  chiqadi); faqat dev bayrog'i VITE_MOCK=1 bilan null (namunaga o'tiladi). Endpoint yo'q (404/405): null. */
 async function fromServer<T>(url: string, init?: RequestInit): Promise<T | null> {
   let res: Response
   try {
-    res = await fetch(url, init)
-  } catch {
-    return null
+    res = await apiFetch(url, init)
+  } catch (e) {
+    if (MOCK && isUnavailable(e)) return null
+    throw e
   }
-  if ([404, 405, 502, 503, 504].includes(res.status)) return null
+  if ([404, 405].includes(res.status)) return null
   if (!res.ok) throw new Error(`Server xatosi (${res.status})`)
   return (await res.json()) as T
 }
+
+/** Namuna moduli faqat VITE_MOCK=1 da yuklanadi (production build'da bu kod va namuna fayllari yo'q). */
+const mock = () => (import.meta.env.VITE_MOCK === '1' ? import('./monitoringMock') : Promise.reject(new Error('namuna faqat VITE_MOCK=1 da')))
 
 const UPDATED_EVENT = 'kuzatuv:yangilandi'
 const notify = () => window.dispatchEvent(new Event(UPDATED_EVENT))
@@ -385,7 +312,8 @@ export interface AlertList {
 /** Hamma bildirishnomalar (yangisi birinchi). Filtrlash sahifada: sonlar tablarda ham kerak. */
 export async function getAlerts(): Promise<AlertList> {
   const s = await fromServer<{ bildirishnomalar: AlertRow[]; sanoqlar: CaseCounts }>('/api/monitoring/alerts?limit=200')
-  const rows = s ? s.bildirishnomalar : (await sampleAlerts()).map(toRow)
+  if (!s && !MOCK) throw new Error("Bildirishnomalar serverda topilmadi")
+  const rows = s ? s.bildirishnomalar : (await (await mock()).sampleAlerts()).map(toRow)
   rows.sort((a, b) => b.yaratilgan.localeCompare(a.yaratilgan))
   return { bildirishnomalar: rows, sanoqlar: s?.sanoqlar ?? null, namuna: !s }
 }
@@ -393,12 +321,15 @@ export async function getAlerts(): Promise<AlertList> {
 export async function getAlert(id: string): Promise<{ data: Alert | null; namuna: boolean }> {
   const s = await fromServer<Alert>(`/api/monitoring/alerts/${encodeURIComponent(id)}`)
   if (s) return { data: s, namuna: false }
-  return { data: (await sampleAlerts()).find((b) => b.id === id) ?? null, namuna: true }
+  if (!MOCK) return { data: null, namuna: false }
+  return { data: (await (await mock()).sampleAlerts()).find((b) => b.id === id) ?? null, namuna: true }
 }
 
 export async function getSources(): Promise<{ data: MonitoringSource[]; namuna: boolean }> {
   const s = await fromServer<MonitoringSource[]>('/api/monitoring/sources')
-  return s ? { data: s, namuna: false } : { data: await sampleSources(), namuna: true }
+  if (s) return { data: s, namuna: false }
+  if (!MOCK) throw new Error('Manbalar serverda topilmadi')
+  return { data: await (await mock()).sampleSources(), namuna: true }
 }
 
 /** Yashirin reklama ehtimoli: inspektor to'lov faktini aniqladi. Tasdiqlandi -> 18-modda (SARIQ, jarima bilan). */
@@ -445,11 +376,9 @@ export async function updateAlert(
   sample: boolean,
 ): Promise<Alert> {
   let result: Alert
-  if (sample) {
+  if (sample && MOCK) {
     result = { ...b, ...o }
-    const h = getStatuses()
-    h[b.id] = { holat: result.holat, oqilgan: result.oqilgan, izoh: result.izoh }
-    saveStatuses(h)
+    ;(await mock()).saveStatus(b.id, { holat: result.holat, oqilgan: result.oqilgan, izoh: result.izoh })
   } else {
     const s = await fromServer<Alert>(`/api/monitoring/alerts/${encodeURIComponent(b.id)}`, {
       method: 'POST',
@@ -465,10 +394,9 @@ export async function updateAlert(
 
 export async function markAllRead(rows: AlertRow[], sample: boolean) {
   const unread = rows.filter((q) => !q.oqilgan)
-  if (sample) {
-    const h = getStatuses()
-    for (const q of unread) h[q.id] = { holat: q.holat, oqilgan: true, izoh: q.izoh }
-    saveStatuses(h)
+  if (sample && MOCK) {
+    const m = await mock()
+    for (const q of unread) m.saveStatus(q.id, { holat: q.holat, oqilgan: true, izoh: q.izoh })
   } else {
     await Promise.all(
       unread.map((q) =>
@@ -542,7 +470,7 @@ export interface SourceErrorInfo {
 }
 
 /** Serverdan holat; server yo'q bo'lsa null (namuna raqami ko'rsatilmaydi). */
-export const getMonitoringStatus = () => fromServer<MonitoringStatus>('/api/monitoring/status')
+export const getMonitoringStatus = () => fromServer<MonitoringStatus>('/api/monitoring/status').catch(() => null)
 
 /** "Manbalarni tekshirish" tugmasi: har manbadan eng so'nggi `har` ta post, fonda. Bir post faqat bir marta
  *  tekshiriladi (server seen.json). Tekshiruv allaqachon ketayotgan bo'lsa xato (409) matni qaytadi. */

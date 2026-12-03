@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { SeverityBadge } from '../components/SeverityBadge'
 import { Card, INPUT, Chevron, Loading } from '../components/ui'
 import { getMeta } from '../lib/api'
-import type { Meta } from '../lib/mock'
+import type { Meta } from '../lib/metaFallback'
 import { isItem, toChapters, lexLink, norm, LAW, loadLaw, type Alphabet, type Article } from '../lib/law'
 import type { Severity } from '../lib/types'
 

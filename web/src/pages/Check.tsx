@@ -9,7 +9,9 @@ import { attachVideo } from '../lib/monitoring'
 import { Card, INPUT, Field, PageHeader, Spinner, Chevron, Button, ErrorBlock } from '../components/ui'
 import { getMeta, analyzeUrl, analyzeText, analyzeImage, analyzeVideo, type Extra } from '../lib/api'
 import { bytes, duration, SOURCE_KIND } from '../lib/format'
-import { SAMPLE_PREFIX, SAMPLES, type SampleKey } from '../lib/mock'
+import { MOCK } from '../lib/connection'
+import { SAMPLE_PREFIX } from '../lib/sampleId'
+import type { SampleKey, SAMPLES as SamplesT } from '../lib/mock'
 import type { Report } from '../lib/types'
 import {
   detectLink,
@@ -501,7 +503,12 @@ function Samples() {
   useEffect(() => {
     listLinkChecks().then((r) => setLinks(r.filter((x) => x.tur === 'tekshiruv' && x.sanoqlar).slice(0, 4)))
   }, [])
-  const keys = SAMPLE_ORDER.filter((k) => k in SAMPLES)
+  // namuna natijalar (soxta emas, lekin server ma'lumoti ham emas): faqat VITE_MOCK=1 da
+  const [SAMPLES, setSamples] = useState<typeof SamplesT | null>(null)
+  useEffect(() => {
+    if (MOCK) void (import.meta.env.VITE_MOCK === '1' ? import('../lib/mock') : Promise.reject(new Error('namuna faqat VITE_MOCK=1 da'))).then((m) => setSamples(m.SAMPLES))
+  }, [])
+  const keys = SAMPLES ? SAMPLE_ORDER.filter((k) => k in SAMPLES) : []
   return (
     <div>
       <h2 className="mb-3 text-sm font-semibold text-slate-600">Namuna natijalar</h2>
@@ -528,7 +535,7 @@ function Samples() {
           )
         })}
         {keys.map((k) => {
-          const n = SAMPLES[k]
+          const n = SAMPLES![k]
           return (
             <li key={k}>
               <Link

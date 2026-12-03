@@ -1,4 +1,5 @@
 // Reklama beruvchilar (TARMOQ=1): jadval, reklama beruvchi <-> bloger grafi (kutubxonasiz SVG), qo'lda birlashtirish.
+import { onReconnect } from '../lib/connection'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Button, Card, EmptyState, ErrorBlock, Loading, PageHeader, SectionTitle, Stat } from '../components/ui'
@@ -13,15 +14,21 @@ export function AdvertisersPage() {
   const [sp] = useSearchParams()
   const focus = sp.get('tanlov')
 
+  useEffect(() => onReconnect(() => setTick((t) => t + 1)), []) // server qaytdi: yangilanadi
+
   useEffect(() => {
     let alive = true
     getNetwork()
-      .then((n) => alive && setNet(n))
-      .catch((e) => alive && setError(e instanceof Error ? e.message : String(e)))
+      .then((n) => {
+        if (!alive) return
+        setNet(n)
+        setError(null)
+      })
+      .catch((e) => alive && !(net && /aloqa yo'q/.test(String(e))) && setError(e instanceof Error ? e.message : String(e)))
     return () => {
       alive = false
     }
-  }, [tick])
+  }, [tick]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="space-y-6">

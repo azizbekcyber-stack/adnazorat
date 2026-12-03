@@ -28,7 +28,7 @@ import {
   type Alert as B,
   type AlertStatus,
 } from '../lib/monitoring'
-import type { Meta } from '../lib/mock'
+import type { Meta } from '../lib/metaFallback'
 import type { Finding } from '../lib/types'
 import { TextSections } from '../components/TextSections'
 import { maskNumbers } from '../lib/mask'

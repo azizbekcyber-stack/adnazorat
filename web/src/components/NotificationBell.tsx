@@ -1,4 +1,5 @@
 // Sarlavhadagi qo'ng'iroqcha: o'qilmagan bildirishnomalar soni, oxirgilari ro'yxati va yangisi kelganda xabar.
+import { onReconnect } from '../lib/connection'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router'
@@ -35,10 +36,12 @@ export function NotificationBell() {
     load()
     const t = setInterval(load, 15_000)
     const off = onAlertsUpdated(load)
+    const off2 = onReconnect(load) // uzilishdan keyin: faqat haqiqiy ro'yxat, hech qachon namuna
     return () => {
       cancelled = true
       clearInterval(t)
       off()
+      off2()
     }
   }, [])
 

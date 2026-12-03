@@ -13,7 +13,7 @@ import { Card, SectionTitle, ErrorBlock, Loading } from '../components/ui'
 import { VideoFrames } from '../components/VideoFrames'
 import { getReport, htmlUrl, isSample, getMeta, pdfUrl, submitDecision, imageUrl } from '../lib/api'
 import { fineBhm, fineSom, INPUT_KIND, LLM_MODE, date, num, LANGUAGE, time } from '../lib/format'
-import type { Meta } from '../lib/mock'
+import type { Meta } from '../lib/metaFallback'
 import type { Report, Decision } from '../lib/types'
 import { claudeRead } from '../lib/video'
 

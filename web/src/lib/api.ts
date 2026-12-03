@@ -1,6 +1,7 @@
 // Server bilan aloqa. Faqat nisbiy manzil (/api/...): dev'da Vite proxy, demo'da server web/dist ni o'zi beradi.
-import { monitoringReport } from './monitoring'
-import { SAMPLE_PREFIX, sampleBenchmark, sampleReport, sampleMeta, sampleImage, type Meta } from './mock'
+import { apiFetch, isUnavailable, MOCK } from './connection'
+import { sampleMeta, type Meta } from './metaFallback'
+import { SAMPLE_PREFIX } from './sampleId'
 import type { Benchmark, Severity, Health, Report, ChannelScan, Decision, DecisionStatus, HistoryRow, VideoJob } from './types'
 
 export class ApiError extends Error {
@@ -14,9 +15,10 @@ export class ApiError extends Error {
 export async function request<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
-    res = await fetch(url, init)
-  } catch {
-    throw new ApiError("Server bilan aloqa yo'q. Server ishga tushganini tekshiring.")
+    res = await apiFetch(url, init) // 10 s timeout; the connection state (banner, reconnect) is kept there
+  } catch (e) {
+    if (isUnavailable(e)) throw new ApiError("Server bilan aloqa yo'q. Server ishga tushganini tekshiring.")
+    throw e
   }
   if (!res.ok) {
     let detail: unknown = null
@@ -62,12 +64,16 @@ export function getMeta(): Promise<Meta> {
   return metaCache
 }
 
-/** Benchmark; server ishlamasa namunadagi o'lchov. */
+/** Namuna moduli faqat VITE_MOCK=1 da yuklanadi (production build'da yo'q). */
+const mock = () => (import.meta.env.VITE_MOCK === '1' ? import('./mock') : Promise.reject(new Error('namuna faqat VITE_MOCK=1 da')))
+
+/** Benchmark; namuna o'lchov faqat VITE_MOCK=1 da (aks holda xato: sahifa oxirgi ma'lumotni saqlaydi). */
 export async function getBenchmark(): Promise<{ data: Benchmark; namuna: boolean }> {
   try {
     return { data: await request<Benchmark>('/api/benchmark'), namuna: false }
-  } catch {
-    return { data: sampleBenchmark, namuna: true }
+  } catch (e) {
+    if (!MOCK) throw e
+    return { data: (await mock()).sampleBenchmark, namuna: true }
   }
 }
 
@@ -133,9 +139,13 @@ function head(q: Extra) {
 // ------------------------------------------------------------------ hisobot
 
 export async function getReport(id: string): Promise<Report> {
-  const sample = sampleReport(id) ?? (isSample(id) ? await monitoringReport(id) : null)
-  if (sample) return sample
-  if (isSample(id)) throw new ApiError('Namuna topilmadi', 404)
+  if (isSample(id)) {
+    if (!MOCK) throw new ApiError("Namuna hisobotlar faqat namuna rejimida (VITE_MOCK=1)", 404)
+    const m = await mock()
+    const sample = m.sampleReport(id) ?? (await (await (import.meta.env.VITE_MOCK === '1' ? import('./monitoringMock') : Promise.reject(new Error('namuna faqat VITE_MOCK=1 da')))).monitoringReport(id))
+    if (sample) return sample
+    throw new ApiError('Namuna topilmadi', 404)
+  }
   return request<Report>(`/api/reports/${encodeURIComponent(id)}`)
 }
 
@@ -159,6 +169,8 @@ export const isSample = (id: string) => id.startsWith(SAMPLE_PREFIX)
 
 export const pdfUrl = (id: string) => `/api/reports/${encodeURIComponent(id)}/pdf`
 export const htmlUrl = (id: string) => `/api/reports/${encodeURIComponent(id)}/html`
+let sampleImage = '' // VITE_MOCK=1 only
+if (MOCK) void mock().then((m) => (sampleImage = m.sampleImage))
 export const imageUrl = (id: string) => (isSample(id) ? sampleImage : `/api/reports/${encodeURIComponent(id)}/rasm`)
 
 // ------------------------------------------------------------------ tahlillar tarixi
@@ -264,8 +276,10 @@ export async function getHistory(
     const total = typeof obj.jami === 'number' ? obj.jami : typeof obj.total === 'number' ? obj.total : null
     return { qatorlar: list.map(normRow), jami: total, manba: 'server' }
   } catch (e) {
-    // Endpoint hali yo'q yoki server o'chiq: shu brauzerdagi tekshiruvlar.
-    if (e instanceof ApiError && e.status && e.status !== 404 && e.status !== 405 && e.status !== 502) throw e
+    // The server does not answer: the page keeps what it shows (banner, reconnect), never another list.
+    if (e instanceof ApiError && !e.status) throw e
+    // Endpoint hali yo'q (eski server): shu brauzerdagi tekshiruvlar.
+    if (e instanceof ApiError && e.status !== 404 && e.status !== 405) throw e
     const all = localFilter(localHistory(), f)
     return { qatorlar: all.slice(offset, offset + limit), jami: all.length, manba: 'brauzer' }
   }

@@ -1,11 +1,12 @@
 // Tahlillar tarixi: oldingi tekshiruvlar jadvali, filtrlar bilan. Qator bosilsa Natija ekrani ochiladi.
+import { onReconnect } from '../lib/connection'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { SeverityBadge } from '../components/SeverityBadge'
 import { EmptyState, Card, INPUT, Button, ErrorBlock, Loading } from '../components/ui'
 import { getMeta, getHistory, type HistoryFilter } from '../lib/api'
 import { INPUT_KIND, DECISION_STATUS, time } from '../lib/format'
-import type { Meta } from '../lib/mock'
+import type { Meta } from '../lib/metaFallback'
 import type { HistoryRow } from '../lib/types'
 import { LINK_KIND, listLinkChecks, type LinkCheckSummary } from '../lib/linkCheck'
 import { modeLabel } from '../lib/bulkCheck'
@@ -32,6 +33,9 @@ export function HistoryPage() {
     getMeta().then(setMeta)
   }, [])
 
+  const [tick, setTick] = useState(0)
+  useEffect(() => onReconnect(() => setTick((t) => t + 1)), []) // server qaytdi: yangilanadi
+
   useEffect(() => {
     let cancelled = false
     getHistory(f, LIMIT, 0)
@@ -41,11 +45,11 @@ export function HistoryPage() {
         setTotal(r.jami)
         setError(null)
       })
-      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : String(e)))
+      .catch((e) => !cancelled && !(rows && /aloqa yo'q/.test(String(e))) && setError(e instanceof Error ? e.message : String(e)))
     return () => {
       cancelled = true
     }
-  }, [f])
+  }, [f, tick]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function loadMore() {
     if (!rows) return

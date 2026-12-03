@@ -6,7 +6,8 @@ import { EmptyState, Card, INPUT, Field, PageHeader, SectionTitle, Spinner, Stat
 import { startChannelScan, getChannelScan, getMeta } from '../lib/api'
 import { SEVERITY_CLASS } from '../lib/severity'
 import { SEVERITY_TEXT, percent, date } from '../lib/format'
-import { sampleChannel, type Meta } from '../lib/mock'
+import type { Meta } from '../lib/metaFallback'
+import { MOCK } from '../lib/connection'
 import type { Severity, ChannelScan } from '../lib/types'
 
 const SAMPLE_ID = 'namuna'
@@ -26,6 +27,10 @@ export function ChannelHistoryPage() {
   const [error, setError] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
   const [seconds, setSeconds] = useState(0)
+  const [sampleChannel, setSampleChannel] = useState<ChannelScan | null>(null) // VITE_MOCK=1 only
+  useEffect(() => {
+    if (MOCK && jobId === SAMPLE_ID) void (import.meta.env.VITE_MOCK === '1' ? import('../lib/mock') : Promise.reject(new Error('namuna faqat VITE_MOCK=1 da'))).then((m) => setSampleChannel(m.sampleChannel))
+  }, [jobId])
 
   // Skaner holatini har 1,5 soniyada so'rash ("tayyor" yoki "xato" bo'lguncha).
   useEffect(() => {
@@ -69,7 +74,7 @@ export function ChannelHistoryPage() {
     }
   }
 
-  const job = jobId === SAMPLE_ID ? sampleChannel : serverJob
+  const job = jobId === SAMPLE_ID ? (MOCK ? sampleChannel : null) : serverJob
   const running = job !== null && (job.holat === 'kutilmoqda' || job.holat === 'ishlamoqda')
 
   return (
@@ -109,7 +114,7 @@ export function ChannelHistoryPage() {
             Skanerlash
           </Button>
         </form>
-        {!job && !jobId && (
+        {MOCK && !job && !jobId && (
           <p className="mt-3 text-sm text-slate-500">
             Server ishlamasa{' '}
             <button type="button" onClick={() => setParams({ skaner: SAMPLE_ID })} className="font-medium text-brand hover:underline">

@@ -5,7 +5,7 @@
 // Tarix'dagi barcha natijalar; har manba profili. Sahifa xato: ushlanmagan istisno, React render xatosi
 // (console.error), xato chegarasi ("Sahifani ko'rsatishda xato") yoki bo'sh sahifa. Chiqish kodi 1, agar xato bo'lsa.
 import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -96,7 +96,13 @@ async function main() {
   await new Promise((r) => ws.addEventListener('open', r))
   const cdp = new Cdp(ws)
   let cur = null
+  let apiDown = false // offline phase: every /api/* request answers 502 (as the Vite proxy does with the backend down)
   cdp.on = (m) => {
+    if (m.method === 'Fetch.requestPaused') {
+      if (apiDown) cdp.send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 502, body: '' })
+      else cdp.send('Fetch.continueRequest', { requestId: m.params.requestId })
+      return
+    }
     if (!cur) return
     if (m.method === 'Runtime.exceptionThrown') {
       const d = m.params.exceptionDetails
@@ -111,7 +117,7 @@ async function main() {
   }
   await cdp.send('Runtime.enable')
   await cdp.send('Page.enable')
-  const list = await pages()
+  const list = process.argv.includes('--faqat-oflayn') ? [] : await pages()
   const results = []
   for (const p of list) {
     cur = { ...p, xatolar: [], ogohlantirishlar: [] }
@@ -143,6 +149,60 @@ async function main() {
     results.push(cur)
     process.stdout.write(cur.xatolar.length ? 'X' : '.')
   }
+  // ---- offline phase: the server stops answering -> never the sample (fake) data, the last real data stays,
+  // a banner after 3 failed requests; the server back -> the banner goes, the data reloads
+  const fake = [...new Set(['Ufq TV', 'Cloud shop', 'Shirin kunlar', 'Bahor TV', 'NAMUNA MA',
+    ...JSON.parse(readFileSync(new URL('../src/mock/monitoring.json', import.meta.url), 'utf-8')).manbalar.map((m) => m.nomi)])]
+  const bodyText = async () =>
+    (await cdp.send('Runtime.evaluate', { expression: 'document.body.innerText', returnByValue: true })).result?.result?.value ?? ''
+  const trigger = () => cdp.send('Runtime.evaluate', { expression: "window.dispatchEvent(new Event('kuzatuv:yangilandi'))" })
+  await cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/*' }] })
+  const f = (await api('/api/health')).imkoniyatlar ?? {}
+  const offPages = ['/', '/kuzatuv', '/manbalar', '/tarix', ...(f.tarmoq ? ['/beruvchilar'] : [])]
+  const offline = []
+  for (const url of offPages) {
+    const row = { url, tur: 'oflayn', xatolar: [], ogohlantirishlar: [] }
+    cur = row
+    apiDown = false
+    await cdp.send('Page.navigate', { url: 'about:blank' })
+    await sleep(50)
+    await cdp.send('Page.navigate', { url: `${WEB}/#${url}` })
+    await sleep(3500)
+    const before = await bodyText()
+    apiDown = true // the server goes away while the page is open
+    let banner = false
+    for (let i = 0; i < 40 && !banner; i++) {
+      await trigger() // the pages' own refresh (instead of waiting 15-30 s for their timers)
+      await sleep(500)
+      banner = (await bodyText()).includes('Server bilan aloqa uzildi')
+    }
+    const during = await bodyText()
+    if (!banner) row.xatolar.push("aloqa uzilganda banner chiqmadi")
+    for (const n of fake) if (during.includes(n)) row.xatolar.push(`uzilganda namuna ma'lumot: «${n}»`)
+    if (during.length < before.length * 0.6) row.xatolar.push(`oxirgi ma'lumot yo'qoldi (${before.length} -> ${during.length} belgi)`)
+    // a fresh open while the server is down: no sample data either
+    await cdp.send('Page.navigate', { url: 'about:blank' })
+    await sleep(50)
+    await cdp.send('Page.navigate', { url: `${WEB}/#${url}` })
+    await sleep(4000)
+    const cold = await bodyText()
+    for (const n of fake) if (cold.includes(n)) row.xatolar.push(`server o'chiq holda ochilganda namuna: «${n}»`)
+    // the server comes back: the banner goes (a ping every 5 s), the page reloads by itself
+    apiDown = false
+    let back = false
+    for (let i = 0; i < 30 && !back; i++) {
+      await sleep(500)
+      back = !(await bodyText()).includes('Server bilan aloqa uzildi')
+    }
+    if (!back) row.xatolar.push('server qaytgach banner yo\'qolmadi')
+    await sleep(2500)
+    const after = await bodyText()
+    if (after.length < before.length * 0.6) row.xatolar.push(`server qaytgach ma'lumot yangilanmadi (${after.length} belgi)`)
+    offline.push(row)
+    results.push(row)
+    process.stdout.write(row.xatolar.length ? 'X' : 'o')
+  }
+  await cdp.send('Fetch.disable')
   ws.close()
   chrome.kill()
   await sleep(300)

@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 import { SeverityIcon } from '../components/SeverityBadge'
 import { PlatformIcon } from '../components/Platform'
 import { ScanButton } from '../components/ScanButton'
+import { isUnavailable, MOCK, onReconnect } from '../lib/connection'
 import { IgLimitReset } from '../components/IgLimitReset'
 import { KindBadge } from '../components/PostKind'
 import { EmptyState, Card, SectionTitle, ErrorBlock, Loading } from '../components/ui'
@@ -69,25 +70,34 @@ export function Panel() {
           getPostStats().catch(() => null), // statistika kelmasa, qolgan panel ishlayveradi
         ])
         if (cancelled) return
-        // namuna = server javob bermadi: soxta raqam ko'rsatmaymiz
-        if (b.namuna || s.namuna || h === null) {
-          setOffline(true)
-          return
-        }
+        // namuna (faqat VITE_MOCK=1) yoki holat kelmadi: oxirgi haqiqiy raqamlar qoladi, soxta raqam yo'q
+        if ((b.namuna || s.namuna) && !MOCK) return
         setOffline(false)
         setError(null)
-        setM({ rows: b.bildirishnomalar, sources: s.data, status: h, stats: st, counts: b.sanoqlar, time: Date.now() })
+        setM((prev) => ({
+          rows: b.bildirishnomalar,
+          sources: s.data,
+          status: h ?? prev?.status ?? null,
+          stats: st ?? prev?.stats ?? null,
+          counts: b.sanoqlar,
+          time: Date.now(),
+        }))
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : String(e))
+        if (cancelled) return
+        // server javob bermadi: ekrandagi oxirgi ma'lumot qoladi (tepada banner); hali ma'lumot bo'lmasa bo'sh holat
+        if (isUnavailable(e) || (e instanceof Error && /aloqa yo'q/.test(e.message))) setOffline(true)
+        else setError(e instanceof Error ? e.message : String(e))
       }
     }
     load()
     const t = setInterval(load, REFRESH_MS)
     const off = onAlertsUpdated(load)
+    const off2 = onReconnect(load) // server qaytdi: darhol yangilanadi
     return () => {
       cancelled = true
       clearInterval(t)
       off()
+      off2()
     }
   }, [tick])
 
@@ -99,14 +109,14 @@ export function Panel() {
           {m?.status && <MonitoringRow status={m.status} onChange={reload} />}
         </div>
         <div className="flex flex-col items-end gap-1">
-          {!offline && <ScanButton />}
+          {(!offline || m) && <ScanButton />}
           {m && <span className="text-xs text-slate-400">Yangilandi: {new Date(m.time).toLocaleTimeString('uz')} · har 30 soniyada</span>}
         </div>
       </div>
 
       {error && <ErrorBlock>{error}</ErrorBlock>}
       {m?.status && <ApiWarnings status={m.status} />}
-      {offline ? (
+      {offline && m === null ? (
         <EmptyState title="Server bilan aloqa yo'q">
           Panel faqat serverdagi haqiqiy ma'lumotni ko'rsatadi. Server ishga tushgach, sahifa o'zi yangilanadi.
         </EmptyState>
