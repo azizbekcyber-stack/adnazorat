@@ -16,6 +16,9 @@ import {
   ALERT_STATUS_CLASS,
   getAlert,
   updateAlert,
+  paymentDecision,
+  NATIVE,
+  NATIVE_TITLE,
   MATERIAL,
   PLATFORM,
   imageShape,
@@ -29,6 +32,7 @@ import type { Finding } from '../lib/types'
 import { TextSections } from '../components/TextSections'
 import { maskNumbers } from '../lib/mask'
 import { SourceCases } from '../components/SourceCases'
+import { NativeBadge, NativeSignals } from '../components/NativeSignals'
 
 export function AlertPage() {
   const { id = '' } = useParams()
@@ -82,6 +86,7 @@ function AlertView({ id }: { id: string }) {
     )
 
   const h = b.hisobot
+  const native = b.toifa === NATIVE // yashirin reklama ehtimoli: daraja va jarima yo'q, to'lov fakti kutilmoqda
   const select = (t: string) => {
     setSelected((x) => (x === t ? null : t))
     document.getElementById(`buzilish-${t}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
@@ -95,9 +100,11 @@ function AlertView({ id }: { id: string }) {
       </Link>
 
       {/* Sarlavha: nima, qayerda, qachon */}
-      <header className={`rounded-2xl border border-l-8 bg-white p-5 shadow-sm sm:p-6 ${SEVERITY_CLASS[h.daraja].border}`}>
+      <header
+        className={`rounded-2xl border border-l-8 bg-white p-5 shadow-sm sm:p-6 ${native ? 'border-purple-600' : SEVERITY_CLASS[h.daraja].border}`}
+      >
         <div className="flex flex-wrap items-center gap-2">
-          <SeverityBadge severity={h.daraja} />
+          {native ? <NativeBadge /> : <SeverityBadge severity={h.daraja} />}
           <span className={`rounded px-2 py-0.5 text-xs font-semibold ${ALERT_STATUS_CLASS[b.holat]}`}>{ALERT_STATUS[b.holat]}</span>
           {b.takroriy > 0 && (
             <span className="rounded bg-sariq-bg px-2 py-0.5 text-xs font-semibold text-sariq">
@@ -105,7 +112,7 @@ function AlertView({ id }: { id: string }) {
             </span>
           )}
         </div>
-        <h1 className="mt-3 text-xl leading-snug font-bold tracking-tight sm:text-2xl">{title(h)}</h1>
+        <h1 className="mt-3 text-xl leading-snug font-bold tracking-tight sm:text-2xl">{native ? NATIVE_TITLE : title(h)}</h1>
         {/* ajratuvchi "·" faqat sm dan: telefonda qator boshiga tushmasin */}
         <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600 sm:gap-x-2">
           <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
@@ -153,7 +160,7 @@ function AlertView({ id }: { id: string }) {
           </p>
         )}
         {b.tasnif && <ClassificationBlock b={b} sample={sample} setB={setB} />}
-        <DecisionPanel b={b} sample={sample} setB={setB} />
+        {native ? <PaymentPanel b={b} setB={setB} /> : <DecisionPanel b={b} sample={sample} setB={setB} />}
       </header>
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
@@ -229,10 +236,14 @@ function AlertView({ id }: { id: string }) {
         </aside>
 
         <div className="min-w-0 space-y-5 lg:col-span-7">
+          {h.yashirin_reklama && (native || h.yashirin_reklama.xulosa) && <NativeSignals n={h.yashirin_reklama} />}
           <Card>
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <SectionTitle>Qonunning qaysi talablariga zid ({h.topilmalar.length})</SectionTitle>
+              <SectionTitle>
+                {native ? 'Mahsulotga oid boshqa topilmalar' : 'Qonunning qaysi talablariga zid'} ({h.topilmalar.length})
+              </SectionTitle>
               {h.sanksiya &&
+                !native &&
                 (b.holat === 'tasdiqlangan' ? (
                   <span className="text-base text-slate-700">
                     Jarima: <span className="text-lg font-bold text-slate-900">{fineSom(h.sanksiya)}</span> ({fineBhm(h.sanksiya)})
@@ -410,6 +421,46 @@ function ClassificationBlock({ b, sample, setB }: { b: B; sample: boolean; setB:
           onChanged={(kind) => setB({ ...b, tasnif: { ...t, inspektor_turi: kind } })}
         />
       )}
+    </div>
+  )
+}
+
+/** Yashirin reklama ehtimoli: to'lov (reklama shartnomasi) fakti. Tasdiqlandi -> 18-modda SARIQ; tasdiqlanmadi -> yopiladi. */
+function PaymentPanel({ b, setB }: { b: B; setB: (b: B) => void }) {
+  const [note, setNote] = useState('')
+  const [sending, setSending] = useState<'ha' | "yo'q" | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  async function send(confirmed: boolean) {
+    setSending(confirmed ? 'ha' : "yo'q")
+    setError(null)
+    try {
+      setB(await paymentDecision(b, confirmed, note.trim() || null))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setSending(null)
+    }
+  }
+  return (
+    <div className="no-print mt-5 border-t border-slate-100 pt-4">
+      <p className="mb-2 text-sm text-slate-600">
+        To'lov fakti aniqlandimi? Tasdiqlansa — 18-modda bo'yicha SARIQ topilma (jarima bilan) qo'shiladi; tasdiqlanmasa — bildirishnoma yopiladi.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Izoh: shartnoma, xat raqami (ixtiyoriy)"
+          className={`${INPUT} min-w-48 grow basis-full sm:basis-0`}
+        />
+        <Button className="grow sm:grow-0" loading={sending === 'ha'} onClick={() => send(true)}>
+          ✓ To'lov tasdiqlandi
+        </Button>
+        <Button variant="ikkinchi" className="grow sm:grow-0" loading={sending === "yo'q"} onClick={() => send(false)}>
+          ✕ Tasdiqlanmadi
+        </Button>
+      </div>
+      {error && <p className="mt-2 text-sm text-qizil">{error}</p>}
     </div>
   )
 }

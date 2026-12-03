@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { HighlightedText } from '../components/HighlightedText'
 import { SeverityBadge } from '../components/SeverityBadge'
+import { NativeBadge, NativeSignals } from '../components/NativeSignals'
 import { Quotes } from '../components/Quotes'
 import { ImageView } from '../components/ImageView'
 import { UnverifiedGuesses } from '../components/UnverifiedGuesses'
@@ -108,7 +109,7 @@ function ResultView({ id, initial }: { id: string; initial: Report | null }) {
 
       {/* Daraja, kategoriya, jami jarima */}
       <Card className="flex flex-wrap items-center gap-x-8 gap-y-5">
-        <SeverityBadge severity={h.daraja} large />
+        {h.yashirin_reklama?.xulosa && h.daraja === 'YASHIL' ? <NativeBadge /> : <SeverityBadge severity={h.daraja} large />}
         <dl className="grid min-w-56 flex-1 grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
           <dt className="text-slate-500">Kategoriya</dt>
           <dd className="font-medium">{categoryName}</dd>
@@ -146,7 +147,7 @@ function ResultView({ id, initial }: { id: string; initial: Report | null }) {
         {h.ogohlantirish}
       </div>
 
-      {h.reklama_ehtimoli !== 'reklama' && (
+      {h.reklama_ehtimoli !== 'reklama' && h.reklama_ehtimoli !== 'yashirin_reklama_ehtimoli' && (
         <div role="alert" className="rounded-xl border border-sariq/50 bg-sariq-bg px-4 py-3 text-sm text-slate-800">
           <span className="font-semibold">
             {h.reklama_ehtimoli === 'reklama_emas' ? "Bu reklamaga o'xshamaydi." : 'Reklama ekani noaniq.'}
@@ -205,7 +206,10 @@ function ResultView({ id, initial }: { id: string; initial: Report | null }) {
 
         {/* O'ng ustun: topilmalar va eslatmalar */}
         <div className="space-y-4">
-          {h.topilmalar.length === 0 ? (
+          {h.yashirin_reklama?.xulosa && <NativeSignals n={h.yashirin_reklama} />}
+          {h.topilmalar.length === 0 && h.yashirin_reklama?.xulosa ? (
+            <p className="text-sm text-slate-500">Mahsulotga oid boshqa qoida buzilishi belgisi topilmadi.</p>
+          ) : h.topilmalar.length === 0 ? (
             <div className="rounded-2xl border border-yashil/40 bg-yashil-bg p-6 text-yashil">
               <p className="font-semibold">Qoida buzilishi belgisi topilmadi</p>
               <p className="mt-1 text-sm">Qonundagi 32 ta qoida bo'yicha belgi aniqlanmadi.</p>

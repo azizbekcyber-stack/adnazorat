@@ -21,12 +21,14 @@ export interface SixCounts {
   keshdan?: number
   avval_korilgan?: number
   natijasiz?: number
+  yashirin_ehtimol?: number
 }
 
 const KIND_CLASS: Record<string, string> = {
   reklama: 'bg-brand-bg text-brand ring-brand/30',
   noaniq: 'bg-amber-50 text-amber-800 ring-amber-300',
   oddiy: 'bg-slate-100 text-slate-600 ring-slate-300',
+  yashirin_reklama_ehtimoli: 'bg-purple-50 text-purple-800 ring-purple-300',
 }
 
 const CHECK_KIND: Record<string, string> = { havola: 'Havola tekshiruvi', ommaviy: 'Ommaviy tekshiruv', kuzatuv: 'kuzatuv' }
@@ -73,7 +75,11 @@ export function SourceResult({
       {s && (
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
           <Stat label="Tekshirildi" value={s.tekshirildi} note={notes.join(' · ') || undefined} />
-          <Stat label="Reklama" value={s.reklama} />
+          <Stat
+            label="Reklama"
+            value={s.reklama}
+            note={s.yashirin_ehtimol ? `+${s.yashirin_ehtimol} ta yashirin reklama ehtimoli` : undefined}
+          />
           <Stat label="Noaniq" value={s.noaniq} />
           <Stat label="Oddiy" value={s.oddiy} />
           <Stat label="QIZIL" value={s.QIZIL} emphasis={s.QIZIL ? 'border-qizil/50 bg-qizil-bg' : undefined} />
@@ -100,7 +106,7 @@ export function SourceResult({
 }
 
 function PostRow({ p }: { p: LinkCheckRow }) {
-  const level = p.daraja && p.daraja !== 'YASHIL' ? p.daraja : null
+  const level = p.daraja && p.daraja !== 'YASHIL' && p.tur !== 'yashirin_reklama_ehtimoli' ? p.daraja : null // ehtimol: darajasiz
   return (
     <li className="flex flex-wrap items-start gap-3 px-5 py-3.5">
       <div className="flex w-36 shrink-0 flex-col items-start gap-1">
@@ -184,7 +190,7 @@ function KindTag({ kind, level }: { kind?: string; level?: LinkCheckRow['daraja'
   if (!kind) return null
   return (
     <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ring-1 ${KIND_CLASS[kind]}`}>
-      {kindLabel(kind as 'reklama' | 'noaniq' | 'oddiy', level)}
+      {kindLabel(kind as 'reklama' | 'noaniq' | 'oddiy' | 'yashirin_reklama_ehtimoli', level)}
     </span>
   )
 }

@@ -13,7 +13,8 @@ from pathlib import Path
 from typing import Any
 
 LEVEL_RANK = {"QIZIL": 0, "SARIQ": 1}
-KIND_RANK = {"reklama": 0, "noaniq": 1, "oddiy": 2}
+KIND_RANK = {"reklama": 0, "yashirin_reklama_ehtimoli": 1, "noaniq": 2, "oddiy": 3}
+NATIVE = "yashirin_reklama_ehtimoli"  # counted as "yashirin_ehtimol"; not QIZIL/SARIQ in the counts
 RESULT_KEYS = ("tur", "sabab", "reklama_shakli", "llm_asl", "hisobot", "daraja", "sarlavha", "material_turi",
                "matn_boshi")
 
@@ -27,7 +28,7 @@ def sort_rows(rows: list[dict]) -> list[dict]:
             return 8
         if r.get("tur") == "reklama":
             return LEVEL_RANK.get(r.get("daraja"), 2)
-        return 3 + KIND_RANK.get(r.get("tur"), 3)
+        return 2 + KIND_RANK.get(r.get("tur"), 4)  # likely hidden ad (3), noaniq (4), oddiy (5)
     newest = sorted(rows, key=lambda r: r.get("sana") or "", reverse=True)
     return sorted(newest, key=group)  # stable: newest first stays inside a group
 
@@ -44,9 +45,11 @@ def count(c: dict, row: dict) -> None:
         return
     c["tekshirildi"] = c.get("tekshirildi", 0) + 1
     t = row.get("tur")
-    if t in KIND_RANK:
+    if t == NATIVE:  # a likely hidden ad: its own count (no level until the payment fact is established)
+        c["yashirin_ehtimol"] = c.get("yashirin_ehtimol", 0) + 1
+    elif t in KIND_RANK:
         c[t] = c.get(t, 0) + 1
-    if row.get("daraja") in LEVEL_RANK:
+    if row.get("daraja") in LEVEL_RANK and t != NATIVE:
         c[row["daraja"]] = c.get(row["daraja"], 0) + 1
         if t == "noaniq":
             c["noaniq_sariq_qizil"] = c.get("noaniq_sariq_qizil", 0) + 1
@@ -145,7 +148,8 @@ class AlertIndex:
         k = (platform, name, str(row["post_id"]))
         if k in self.ids:
             return self.ids[k]
-        if row.get("tur") != "reklama" or row.get("daraja") not in LEVEL_RANK or not row.get("hisobot"):
+        native = row.get("tur") == NATIVE
+        if not row.get("hisobot") or not (native or (row.get("tur") == "reklama" and row.get("daraja") in LEVEL_RANK)):
             return None
         try:
             rep = self.mon.svc.load(row["hisobot"])

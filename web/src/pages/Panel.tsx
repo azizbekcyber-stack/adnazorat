@@ -154,12 +154,13 @@ function Cards({ m }: { m: Info }) {
   const active = filterAlerts(m.rows, { holat: 'faol' })
   const red = m.counts?.navbat.ochiq_qizil ?? active.filter((q) => q.daraja === 'QIZIL').length
   const yellow = m.counts?.navbat.ochiq_sariq ?? active.filter((q) => q.daraja === 'SARIQ').length
+  const likely = m.counts?.navbat.ehtimol ?? filterAlerts(m.rows, { holat: 'ehtimol' }).length
   const activeSources = m.sources.filter((x) => x.faol)
   const tg = activeSources.filter((x) => x.platforma === 'telegram').length
   const ig = activeSources.filter((x) => x.platforma === 'instagram').length
 
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
       <LinkCard
         to="/kuzatuv?daraja=QIZIL"
         label="Ko'rib chiqilmagan QIZIL"
@@ -175,6 +176,14 @@ function Cards({ m }: { m: Info }) {
         emphasis={yellow > 0 ? 'border-sariq/50 bg-sariq-bg' : undefined}
         color={yellow > 0 ? 'text-sariq' : undefined}
         note="Inspektor tekshiruvi kerak"
+      />
+      <LinkCard
+        to="/kuzatuv?holat=ehtimol"
+        label="Yashirin reklama ehtimoli"
+        value={likely}
+        emphasis={likely > 0 ? 'border-purple-300 bg-purple-50' : undefined}
+        color={likely > 0 ? 'text-purple-800' : undefined}
+        note="To'lov faktini aniqlash kerak · jarimasiz"
       />
       <PostStatsCard stats={m.stats} />
       <LinkCard
@@ -198,7 +207,9 @@ function PostStatsCard({ stats }: { stats: PostStats | null }) {
   const [period, setPeriod] = useState<(typeof PERIODS)[number]['key']>('bugun')
   const p = stats?.[period]
   const sources = Object.keys(SOURCE_LABEL) as PostSource[]
-  const kinds = (Object.keys(KIND_LABEL) as PostKindCount[]).filter((k) => k !== 'tasnifsiz' || (p?.turi.tasnifsiz ?? 0) > 0)
+  const kinds = (Object.keys(KIND_LABEL) as PostKindCount[]).filter(
+    (k) => (k !== 'tasnifsiz' && k !== 'yashirin_reklama_ehtimoli') || (p?.turi[k] ?? 0) > 0,
+  )
   return (
     <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
       <div className="flex items-center justify-between gap-2">
@@ -210,7 +221,7 @@ function PostStatsCard({ stats }: { stats: PostStats | null }) {
               type="button"
               aria-pressed={period === x.key}
               onClick={() => setPeriod(x.key)}
-              className={`rounded px-1.5 py-0.5 ${period === x.key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+              className={`rounded px-1.5 py-0.5 whitespace-nowrap ${period === x.key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
             >
               {x.label}
             </button>

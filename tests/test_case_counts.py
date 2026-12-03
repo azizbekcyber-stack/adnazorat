@@ -62,7 +62,7 @@ class TestCaseCounts(unittest.TestCase):
     def test_sources_panel_and_queue_agree(self):
         q = self.m.alerts()
         nav = q["sanoqlar"]["navbat"]
-        self.assertEqual(nav, {"ochiq": 3, "ochiq_qizil": 1, "ochiq_sariq": 2, "tasdiqlangan": 1})
+        self.assertEqual(nav, {"ochiq": 3, "ochiq_qizil": 1, "ochiq_sariq": 2, "tasdiqlangan": 1, "ehtimol": 0})
         faol = self.m.alerts(holat="faol")["bildirishnomalar"]
         self.assertEqual(len(faol), nav["ochiq"])  # the queue shows exactly the open count
         self.assertEqual(sum(r["daraja"] == "QIZIL" for r in faol), nav["ochiq_qizil"])

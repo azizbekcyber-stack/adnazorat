@@ -18,7 +18,7 @@ from pathlib import Path
 
 TZ = dt.timezone(dt.timedelta(hours=5))  # Asia/Tashkent, no DST
 SOURCES = ("kuzatuv", "ommaviy", "havola", "qolda")
-KINDS = ("reklama", "noaniq", "oddiy", "tasnifsiz")
+KINDS = ("reklama", "yashirin_reklama_ehtimoli", "noaniq", "oddiy", "tasnifsiz")
 
 
 def _time(s: str | None) -> dt.datetime | None:
@@ -123,6 +123,7 @@ OPEN_STATES = ("yangi", "korilmoqda")  # not decided by the inspector: "tekshiru
 CONFIRMED = "tasdiqlangan"  # only these are "qoidabuzarlik"
 NOT_COUNTED = ("rad_etilgan", "bekor_qilindi")  # "Asossiz" and cancelled by the system: in no count
 LEVELS = ("QIZIL", "SARIQ")
+NATIVE = "yashirin_reklama_ehtimoli"  # a likely hidden ad: its own count, never QIZIL/SARIQ, no fine
 
 
 def source_key(platform: str | None, channel: str | None) -> str:
@@ -130,7 +131,8 @@ def source_key(platform: str | None, channel: str | None) -> str:
 
 
 def _empty() -> dict:
-    return {"ochiq_qizil": 0, "ochiq_sariq": 0, "ochiq": 0, "tasdiqlangan": 0, "material": 0, "bildirishnomasiz": 0}
+    return {"ochiq_qizil": 0, "ochiq_sariq": 0, "ochiq": 0, "tasdiqlangan": 0, "material": 0, "bildirishnomasiz": 0,
+            "ehtimol": 0}
 
 
 def alert_rules(alert: dict, report: dict) -> list[dict]:
@@ -140,7 +142,13 @@ def alert_rules(alert: dict, report: dict) -> list[dict]:
 
 
 def is_open(alert: dict, level: str | None) -> bool:
-    return alert.get("holat") in OPEN_STATES and level in LEVELS
+    """An open QIZIL/SARIQ case (a likely hidden ad waiting for the payment fact is not one: is_likely)."""
+    return alert.get("holat") in OPEN_STATES and level in LEVELS and alert.get("toifa") != NATIVE
+
+
+def is_likely(alert: dict) -> bool:
+    """"Yashirin reklama ehtimoli — to'lov faktini aniqlash kerak": open, waiting for the inspector."""
+    return alert.get("holat") in OPEN_STATES and alert.get("toifa") == NATIVE
 
 
 def case_counts(alerts: list[tuple[dict, dict]], reports: list[dict], now: dt.datetime | None = None) -> dict:
@@ -155,7 +163,7 @@ def case_counts(alerts: list[tuple[dict, dict]], reports: list[dict], now: dt.da
     since30 = (now - dt.timedelta(days=30)).isoformat()
     since7 = (now - dt.timedelta(days=7)).isoformat()
     per: dict[str, dict] = {}
-    queue = {"ochiq_qizil": 0, "ochiq_sariq": 0, "ochiq": 0, "tasdiqlangan": 0}
+    queue = {"ochiq_qizil": 0, "ochiq_sariq": 0, "ochiq": 0, "tasdiqlangan": 0, "ehtimol": 0}
     articles: dict[int, dict] = {}
     with_alert = set()
     for a, rep in alerts:
@@ -166,7 +174,10 @@ def case_counts(alerts: list[tuple[dict, dict]], reports: list[dict], now: dt.da
         level = rep.get("daraja")
         row = per.setdefault(source_key(a.get("platforma"), a.get("kanal")), _empty())
         kind = None
-        if is_open(a, level):
+        if is_likely(a):
+            row["ehtimol"] += 1
+            queue["ehtimol"] += 1
+        elif is_open(a, level):
             kind = "shubha"
             for c in (row, queue):
                 c["ochiq"] += 1

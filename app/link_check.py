@@ -25,7 +25,8 @@ from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import Any, Callable
 
-CACHE_VERSION = "v2"  # v2: the advertiser = the account owner is never a hidden ad
+CACHE_VERSION = "v3"  # v2: the advertiser = the account owner is never a hidden ad; v3: native integration
+NATIVE_TITLE = "Yashirin reklama ehtimoli — to'lov faktini aniqlash kerak"
 N_CHOICES = (5, 10, 20, 30)
 N_DEFAULT, N_MAX = 10, 30
 IG_SEARCH_LIMIT = 100  # a single Instagram post is looked up among the account's last 100 media
@@ -311,6 +312,10 @@ class LinkChecker:
             rep = mon._analyze(post)
             tops = sorted(rep.get("topilmalar", []), key=lambda f: {"QIZIL": 0, "SARIQ": 1}.get(f["daraja"], 2))
             res.update({"hisobot": rep["id"], "daraja": rep["daraja"], "sarlavha": tops[0]["nomi"] if tops else None})
+            from .monitoring import NATIVE, likely_hidden_ad
+
+            if tasnif["turi"] == "noaniq" and likely_hidden_ad(rep):  # native integration (app/native_ad.py)
+                res.update({"tur": NATIVE, "sarlavha": NATIVE_TITLE, "belgilar_soni": rep["yashirin_reklama"]["soni"]})
         return res
 
     # -- records --
@@ -322,6 +327,7 @@ class LinkChecker:
                                            else 3 + kind.get(r.get("tur"), 3), r.get("sana") or ""))
         ok = [r for r in rows if r["holat"] == "tayyor"]
         counts = {"tekshirildi": len(ok), "reklama": sum(r.get("tur") == "reklama" for r in ok),
+                  "yashirin_ehtimol": sum(r.get("tur") == "yashirin_reklama_ehtimoli" for r in ok),
                   "noaniq": sum(r.get("tur") == "noaniq" for r in ok), "oddiy": sum(r.get("tur") == "oddiy" for r in ok),
                   "QIZIL": sum(r.get("daraja") == "QIZIL" for r in ok), "SARIQ": sum(r.get("daraja") == "SARIQ" for r in ok),
                   "xato": sum(r["holat"] == "xato" for r in rows), "keshdan": sum(bool(r.get("keshdan")) for r in rows)}
@@ -722,7 +728,7 @@ def _bulk_methods(cls):
 
 
 COUNT_KEYS = ("tekshirildi", "reklama", "noaniq", "oddiy", "QIZIL", "SARIQ", "bildirishnoma", "noaniq_sariq_qizil",
-              "xato", "avval_korilgan", "natijasiz")
+              "xato", "avval_korilgan", "natijasiz", "yashirin_ehtimol")
 
 
 def _zero_counts() -> dict:

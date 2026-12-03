@@ -32,6 +32,7 @@ export interface MonitoringSource {
   ochiq_qizil?: number
   ochiq_sariq?: number
   bildirishnomasiz?: number // noaniq post: tahlilda SARIQ/QIZIL, bildirishnoma yo'q
+  ehtimol?: number // yashirin reklama ehtimoli: to'lov faktini aniqlash kerak
   // Manbalarni boshqarish (server registri; namunada yo'q)
   username?: string
   nom?: string | null
@@ -48,8 +49,16 @@ export type SourceKind = 'brend' | 'bloger' | 'ommaviy_kanal'
 export const SOURCE_KIND: Record<SourceKind, string> = { bloger: 'Bloger', brend: 'Brend', ommaviy_kanal: 'Ommaviy kanal' }
 
 /** Post tasnifi (app/post_turi.py): reklama / oddiy / noaniq, sababi va dalili bilan. */
-export type PostKind = 'reklama' | 'oddiy' | 'noaniq'
-export const POST_KIND: Record<PostKind, string> = { reklama: 'Reklama', noaniq: 'Noaniq', oddiy: 'Oddiy post' }
+export type PostKind = 'reklama' | 'oddiy' | 'noaniq' | 'yashirin_reklama_ehtimoli'
+export const NATIVE = 'yashirin_reklama_ehtimoli'
+export const NATIVE_LABEL = 'Yashirin reklama ehtimoli'
+export const NATIVE_TITLE = "Yashirin reklama ehtimoli — to'lov faktini aniqlash kerak"
+export const POST_KIND: Record<PostKind, string> = {
+  reklama: 'Reklama',
+  noaniq: 'Noaniq',
+  oddiy: 'Oddiy post',
+  yashirin_reklama_ehtimoli: NATIVE_LABEL,
+}
 export const AD_FORMAT: Record<string, string> = {
   oz_mahsuloti: "o'z mahsuloti",
   homiylik_integratsiya: 'homiylik / integratsiya',
@@ -131,6 +140,8 @@ export interface Alert {
   tizim_sababi?: string | null // "Tizim tomonidan bekor qilindi (qoida vX): ..." (scripts/qayta_baholash.py)
   qayta_baholash?: { versiya: string; olib_tashlandi: string[]; sabab: string; vaqt: string } | null
   hisobot_tarixi?: ReportVersion[] // qayta tahlil: v1, v2, ... (eskilari o'chirilmaydi)
+  toifa?: typeof NATIVE | null // yashirin reklama ehtimoli: daraja va jarima yo'q, to'lov fakti kutilmoqda
+  tolov?: { tasdiqlandi: boolean; kim: string; vaqt: string; izoh: string | null } | null
   kanal?: string // manba username (inspektor tur tuzatishi uchun)
   post_id?: string
 }
@@ -147,7 +158,7 @@ export interface AlertRow extends Omit<Alert, 'hisobot'> {
 }
 
 export interface AlertFilter {
-  holat?: AlertStatus | 'faol' // faol = yangi + korilmoqda
+  holat?: AlertStatus | 'faol' | 'ehtimol' // faol = ochiq QIZIL/SARIQ; ehtimol = yashirin reklama ehtimoli
   platforma?: Platform
   daraja?: Severity
   q?: string // manba, sarlavha yoki matn bo'yicha qidiruv
@@ -326,13 +337,17 @@ const UPDATED_EVENT = 'kuzatuv:yangilandi'
 const notify = () => window.dispatchEvent(new Event(UPDATED_EVENT))
 
 /** Ochiq ish: inspektor hali qaror qilmagan SARIQ/QIZIL (server: app/stats.is_open bilan bir xil). */
-export const isOpen = (b: { holat: AlertStatus; daraja: Severity }) =>
-  (b.holat === 'yangi' || b.holat === 'korilmoqda') && (b.daraja === 'QIZIL' || b.daraja === 'SARIQ')
+export const isOpen = (b: { holat: AlertStatus; daraja: Severity; toifa?: string | null }) =>
+  (b.holat === 'yangi' || b.holat === 'korilmoqda') && (b.daraja === 'QIZIL' || b.daraja === 'SARIQ') && b.toifa !== NATIVE
+
+/** Yashirin reklama ehtimoli: to'lov faktini kutmoqda (server: app/stats.is_likely). QIZIL/SARIQ emas. */
+export const isLikely = (b: { holat: AlertStatus; toifa?: string | null }) =>
+  (b.holat === 'yangi' || b.holat === 'korilmoqda') && b.toifa === NATIVE
 
 export function filterAlerts(rows: AlertRow[], f: AlertFilter) {
   return rows.filter(
     (b) =>
-      (!f.holat || (f.holat === 'faol' ? isOpen(b) : b.holat === f.holat)) &&
+      (!f.holat || (f.holat === 'faol' ? isOpen(b) : f.holat === 'ehtimol' ? isLikely(b) : b.holat === f.holat)) &&
       (!f.platforma || b.manba.platforma === f.platforma) &&
       (!f.daraja || b.daraja === f.daraja) &&
       (!f.tur || effectiveKind(b.tasnif) === f.tur) &&
@@ -349,7 +364,7 @@ export function sortAlerts(rows: AlertRow[], s: SortOrder) {
 
 /** Barcha sanoqlar bitta joyda (server: app/stats.case_counts). Bekor qilingan va "Asossiz" hech qayerda sanalmaydi. */
 export interface CaseCounts {
-  navbat: { ochiq: number; ochiq_qizil: number; ochiq_sariq: number; tasdiqlangan: number }
+  navbat: { ochiq: number; ochiq_qizil: number; ochiq_sariq: number; tasdiqlangan: number; ehtimol?: number }
   moddalar_7kun: { modda: number; shubha: number; tasdiqlangan: number }[]
 }
 
@@ -376,6 +391,24 @@ export async function getAlert(id: string): Promise<{ data: Alert | null; namuna
 export async function getSources(): Promise<{ data: MonitoringSource[]; namuna: boolean }> {
   const s = await fromServer<MonitoringSource[]>('/api/monitoring/sources')
   return s ? { data: s, namuna: false } : { data: await sampleSources(), namuna: true }
+}
+
+/** Yashirin reklama ehtimoli: inspektor to'lov faktini aniqladi. Tasdiqlandi -> 18-modda (SARIQ, jarima bilan). */
+export async function paymentDecision(b: Alert, confirmed: boolean, izoh: string | null): Promise<Alert> {
+  const { key, name } = getAdmin()
+  const res = await fetch(`/api/monitoring/alerts/${encodeURIComponent(b.id)}/tolov`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(key ? { Authorization: `Bearer ${key}` } : {}),
+      ...(name ? { 'X-Admin-Ism': encodeURIComponent(name) } : {}),
+    },
+    body: JSON.stringify({ tasdiqlandi: confirmed, izoh }),
+  })
+  const d = (await res.json().catch(() => null)) as (Alert & { detail?: unknown }) | null
+  if (!res.ok || !d) throw new Error(typeof d?.detail === 'string' ? d.detail : `Server xatosi (${res.status})`)
+  notify()
+  return d
 }
 
 /** Holat yoki o'qilganlikni o'zgartirish. Namunada brauzerda saqlanadi. */

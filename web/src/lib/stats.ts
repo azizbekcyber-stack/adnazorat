@@ -2,7 +2,7 @@
 import { request } from './api'
 
 export type PostSource = 'kuzatuv' | 'ommaviy' | 'havola' | 'qolda'
-export type PostKindCount = 'reklama' | 'noaniq' | 'oddiy' | 'tasnifsiz'
+export type PostKindCount = 'reklama' | 'yashirin_reklama_ehtimoli' | 'noaniq' | 'oddiy' | 'tasnifsiz'
 
 export interface PeriodStats {
   jami: number
@@ -28,6 +28,7 @@ export const SOURCE_LABEL: Record<PostSource, string> = {
 
 export const KIND_LABEL: Record<PostKindCount, string> = {
   reklama: 'Reklama',
+  yashirin_reklama_ehtimoli: 'Yashirin ehtimol',
   noaniq: 'Noaniq',
   oddiy: 'Oddiy',
   tasnifsiz: 'Tasnifsiz',

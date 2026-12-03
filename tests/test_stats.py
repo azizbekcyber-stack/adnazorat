@@ -48,7 +48,8 @@ class TestStats(unittest.TestCase):
             s = summary(Path(d), NOW)
         self.assertEqual(s["bugun"]["jami"], 5)
         self.assertEqual(s["bugun"]["manba"], {"kuzatuv": 2, "ommaviy": 2, "havola": 0, "qolda": 1})
-        self.assertEqual(s["bugun"]["turi"], {"reklama": 2, "noaniq": 1, "oddiy": 1, "tasnifsiz": 1})
+        self.assertEqual(s["bugun"]["turi"], {"reklama": 2, "yashirin_reklama_ehtimoli": 0, "noaniq": 1, "oddiy": 1,
+                                              "tasnifsiz": 1})
         self.assertEqual(s["hafta"]["jami"], 7)
         self.assertEqual(s["hafta"]["manba"]["havola"], 1)  # the cached post and the error are not counted
         self.assertEqual(s["jami"]["jami"], 8)

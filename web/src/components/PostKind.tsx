@@ -17,6 +17,7 @@ const KIND_CLASS: Record<PostKind, string> = {
   reklama: 'bg-brand-bg text-brand ring-brand/30',
   noaniq: 'bg-amber-50 text-amber-800 ring-amber-300',
   oddiy: 'bg-slate-100 text-slate-600 ring-slate-300',
+  yashirin_reklama_ehtimoli: 'bg-purple-50 text-purple-800 ring-purple-300',
 }
 
 export function KindBadge({

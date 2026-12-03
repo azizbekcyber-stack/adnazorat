@@ -100,6 +100,26 @@ export interface Review {
   vaqt: string
 }
 
+/** Native integratsiya belgilari (server: app/native_ad.py). */
+export interface NativeSignal {
+  kod: 'a' | 'b' | 'c' | 'd' | 'e' | 'f'
+  nomi: string
+  bor: boolean
+  dalil: { iqtibos: string; manba: 'kadr' | 'nutq' | 'izoh' | 'post'; vaqt_s: number | null }[]
+  izoh: string
+}
+
+export interface NativeCheck {
+  belgilar: NativeSignal[]
+  soni: number
+  chegara: number
+  brend: string | null
+  mahsulot: string | null
+  xulosa: 'yashirin_reklama_ehtimoli' | null
+  manba: 'llm' | 'qoidalar'
+  nima_qilish: string | null
+}
+
 export interface Report {
   id: string
   kirish_turi: 'matn' | 'rasm' | 'havola' | 'video'
@@ -127,6 +147,7 @@ export interface Report {
   matn_manbasi?: string
   korib_chiqish: Review[]
   qoidalar_versiyasi?: string // hisobot qaysi qoidalar versiyasi bilan yaratilgan ("v5 (2026-12-03)")
+  yashirin_reklama?: NativeCheck | null // video: native integratsiya belgilari
 
   matn: string
   til: string
@@ -134,7 +155,7 @@ export interface Report {
   kategoriyalar: string[]
   kategoriya_ballari: Record<string, number>
   daraja: Severity
-  reklama_ehtimoli: 'reklama' | 'noaniq' | 'reklama_emas'
+  reklama_ehtimoli: 'reklama' | 'noaniq' | 'reklama_emas' | 'yashirin_reklama_ehtimoli'
   reklama_ehtimoli_sabab: string[]
   topilmalar: Finding[]
   sanksiya: Sanction | null

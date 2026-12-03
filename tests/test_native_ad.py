@@ -1,0 +1,246 @@
+"""Native integration (app/native_ad.py) and the "Yashirin reklama ehtimoli — to'lov faktini aniqlash kerak" category:
+MODALIY (mirrored brand on a bottle, praised, no "reklama") -> the category with signals a, b, c, d; Nizamoff (a free
+Telegram feature) -> not (no a, no d); a kun_uz news item -> nothing; < 3 signals -> nothing. The alert of the
+category: own count, no level, the inspector's payment decision (confirmed -> Article 18 SARIQ with a fine)."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+MODAILY_SPEECH = [
+    (0.0, "hammaga assalomu alaykum. bugun men uchun judayam muhim kun. hammanglar menga ko'p savol yozasizlar. "
+          "tiniq yuzingizni sirlari nimada deb. har kuni yuzimiz tiniq va makiyajga tayyor bo'lib turish uchun biz"),
+    (15.0, "bizga to'g'ri uxod kerak. va bu uxodni men modelli bilan birga qilaman va sizlarga hozir bugun "
+           "ko'rsatib beraman. birinchi qadam bu kechki uxodimizdan keyin, chesheniya."),
+    (30.0, "endi chayamiz. yuzimizni artib, yuzimizni quritib olganimizdan keyin, darrov tonir suramiz. tonirdan "
+           "keyin yuzim qaranglar, yaxshilashib. kuz va qish."),
+    (45.0, "faslda terimiz qurishni boshlaydi va shu narsani oldini olish uchun serum ishlatishimiz kerak."),
+]
+MODAILY_CAPTION = "Эрталабки севимли Ритуал💋  Пенка-Тонер-Сыворотка-Крем🤍 modaily_cis ❤️"
+
+NIZAMOFF_SPEECH = [
+    (0.0, "endi telegramda tekstlarni qo'lda yozishingiz umuman shart emas. xohlagan odamingizni chatiga kirib, "
+          "mikrofonni bosib gapirishni boshlaysiz."),
+    (15.0, "shundoq mikrofonni yoqasiz da, gapiraverasiz. ularga yozgan audioingiz tekst bo'lib boradi."),
+    (30.0, "shunga kirib pastrog'idan o'zbek tilini yuklab olishingiz kerak bo'ladi. bo'ldi, ishlayveradi."),
+]
+
+
+def report(caption, speech, lines, kanal="akkaunt"):
+    return {"id": "r1", "kanal": kanal, "kirish_turi": "video", "dalil": {"izoh_matn": caption},
+            "video": {"nutq": {"segmentlar": [{"boshlanish": t, "tugash": t + 15, "matn": s} for t, s in speech]},
+                      "satrlar": [{"matn": m, "vaqtlar": ts, **({"teskari": True} if mir else {})}
+                                  for m, ts, mir in lines]}}
+
+
+def modaily():
+    return report(MODAILY_CAPTION, MODAILY_SPEECH,
+                  [("MA", [4.8], False), ("MODAILY", [25.2, 35.03, 52.73, 59.2], True), ("LONDON", [59.2], True)],
+                  "asalshodieva")
+
+
+class FakeLlm:
+    name = "fake"
+
+    def __init__(self, data):
+        self.data, self.calls = data, 0
+
+    def complete(self, system, user, schema):
+        self.calls += 1
+        return SimpleNamespace(data=self.data, usage={"input_tokens": 900, "output_tokens": 120}, model="fake",
+                               cost_usd=0.0004, ms=900.0)
+
+
+def kinds(n):
+    return "".join(s["kod"] for s in n["belgilar"] if s["bor"])
+
+
+class TestSignals(unittest.TestCase):
+    def test_modaily_rules(self):
+        from app.native_ad import CATEGORY, native_check
+
+        n = native_check(modaily(), owner=["asalshodieva"])
+        self.assertEqual((kinds(n), n["xulosa"], n["brend"]), ("abcd", CATEGORY, "MODAILY"))
+        a = n["belgilar"][0]
+        self.assertEqual([d["vaqt_s"] for d in a["dalil"]], [25.2, 35.03, 52.73, 59.2])  # frame times
+        self.assertIn("teskari", a["izoh"])
+        b = n["belgilar"][1]
+        self.assertIn(("modelli", "nutq", 15.0), [(d["iqtibos"], d["manba"], d["vaqt_s"]) for d in b["dalil"]])  # ASR
+        self.assertIn("shartnoma", n["nima_qilish"])
+
+    def test_modaily_llm_quotes_are_checked(self):
+        from app.native_ad import CATEGORY, native_check
+
+        llm = FakeLlm({"brend": "Modaily", "mahsulot": "yuz parvarishi to'plami",
+                       "samara_davolari": [{"iqtibos": "tonirdan keyin yuzim qaranglar, yaxshilashib", "manba": "nutq"},
+                                           {"iqtibos": "ajinlarni butunlay yo'qotadi", "manba": "nutq"}],  # invented
+                       "sotiladigan_tovar": {"bor": True, "sabab": "kosmetika mahsuloti sotiladi",
+                                             "iqtibos": "Пенка-Тонер-Сыворотка-Крем", "manba": "izoh"}})
+        n = native_check(modaily(), owner=["asalshodieva"], backend=llm)
+        self.assertEqual((kinds(n), n["xulosa"], n["manba"], llm.calls), ("abcd", CATEGORY, "llm", 1))
+        c = n["belgilar"][2]
+        self.assertEqual([(d["iqtibos"][:14], d["vaqt_s"]) for d in c["dalil"]], [("tonirdan keyin", 30.0)])
+        self.assertIn("ajinlarni butunlay", c["izoh"])  # the invented quote is dropped, and said so
+        self.assertEqual(n["belgilar"][3]["dalil"][0]["manba"], "izoh")
+
+    def test_nizamoff_free_platform_feature_is_not(self):
+        from app.native_ad import native_check
+
+        lines = [("Mirsamad editor", [10.0, 20.0], False), ("Сегодня", [10.0, 80.0], False), ("14:05", [10.0], False)]
+        r = report("", NIZAMOFF_SPEECH, lines, "n1zamoff")
+        llm = FakeLlm({"brend": "Telegram", "mahsulot": "ovozli xabarni matnga aylantirish funksiyasi",
+                       "samara_davolari": [{"iqtibos": "tekstlarni qo'lda yozishingiz umuman shart emas", "manba": "nutq"}],
+                       "sotiladigan_tovar": {"bor": False, "sabab": "Telegram ilovasining bepul funksiyasi",
+                                             "iqtibos": None, "manba": None}})
+        for backend in (None, llm):
+            n = native_check(r, owner=["n1zamoff", "Nizamoff | Odil Nizomov"], backend=backend)
+            sig = {s["kod"]: s["bor"] for s in n["belgilar"]}
+            self.assertFalse(sig["a"] or sig["d"], n)
+            self.assertIsNone(n["xulosa"])
+
+    def test_kun_uz_news_is_nothing(self):
+        from app.native_ad import native_check
+
+        r = report("Toshkentda ertaga kuchli yomg'ir kutilmoqda. Batafsil saytda.",
+                   [(0.0, "assalomu alaykum, kun uz yangiliklari. ertaga poytaxtda kuchli yomg'ir yog'ishi kutilmoqda."),
+                    (12.0, "gidrometeorologiya xizmati haydovchilarni ehtiyot bo'lishga chaqirdi.")],
+                   [("KUN.UZ", [0.0, 5.0, 10.0], False), ("YANGILIKLAR", [0.0, 5.0], False)], "kun_uz")
+        n = native_check(r, owner=["kun_uz", "Kun.uz"])
+        self.assertEqual((n["soni"], n["xulosa"]), (0, None))
+
+    def test_fewer_than_three_signals_is_nothing(self):
+        from app.native_ad import native_check
+
+        r = report("", [(0.0, "bugun do'stlarim bilan maxway ga bordik, gaplashib o'tirdik.")],
+                   [("MAXWAY", [3.0, 9.0], False)], "bloger1")
+        n = native_check(r, owner=["bloger1"])
+        self.assertEqual(kinds(n), "ab")
+        self.assertIsNone(n["xulosa"])
+
+    def test_history_signal_f(self):
+        from app.native_ad import native_check
+
+        hist = [{"havola": "https://www.instagram.com/p/A1/", "matn": "Kechki ritual: modaily kremi"},
+                {"havola": "https://www.instagram.com/p/A2/", "matn": "Bugun sayohat"}]
+        n = native_check(modaily(), owner=["asalshodieva"], history=hist)
+        f = n["belgilar"][5]
+        self.assertEqual((f["bor"], [d["iqtibos"] for d in f["dalil"]]), (True, ["https://www.instagram.com/p/A1/"]))
+        self.assertEqual(n["soni"], 5)
+
+
+class TestCategoryAlert(unittest.TestCase):
+    def setUp(self):
+        from fastapi.testclient import TestClient
+
+        from app.api import create_app
+
+        self.tmp = tempfile.TemporaryDirectory()
+        app = create_app(data_dir=Path(self.tmp.name) / "api", model_path="", llm_mode="none")
+        self.c, self.svc = TestClient(app), app.state.svc
+        self.m = self.svc.get_monitor()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def likely_alert(self, post_id="1"):
+        from app.native_ad import apply_to_report, native_check
+
+        rep = self.svc.analyze_text("Ertalabki ritual: penka, toner, krem. Yuzim tiniq bo'ldi.", kirish_turi="havola",
+                                    kanal="asalshodieva", dalil_extra={"manba": "kuzatuv", "platforma": "instagram"})
+        apply_to_report(rep, native_check(modaily(), owner=["asalshodieva"]))
+        self.svc.save(rep)
+        self.assertEqual(rep["reklama_ehtimoli"], "yashirin_reklama_ehtimoli")
+        post = {"platforma": "instagram", "kanal": "asalshodieva", "id": post_id, "havola": "https://x/p/1",
+                "_tasnif": {"turi": "yashirin_reklama_ehtimoli", "oldingi_turi": "noaniq"}}
+        return self.m._alert(post, rep, []), rep
+
+    def test_own_count_no_level_then_payment_confirmed(self):
+        aid, rep = self.likely_alert()
+        q = self.m.alerts()
+        self.assertEqual((q["sanoqlar"]["navbat"]["ehtimol"], q["sanoqlar"]["navbat"]["ochiq"]), (1, 0))
+        self.assertEqual(len(self.m.alerts(holat="ehtimol")["bildirishnomalar"]), 1)
+        self.assertEqual(len(self.m.alerts(holat="faol")["bildirishnomalar"]), 0)  # not a QIZIL/SARIQ case
+        a = self.c.get(f"/api/monitoring/alerts/{aid}").json()
+        self.assertEqual(a["toifa"], "yashirin_reklama_ehtimoli")
+        r = self.c.post(f"/api/monitoring/alerts/{aid}/tolov", json={"tasdiqlandi": True, "izoh": "shartnoma bor"})
+        self.assertEqual(r.status_code, 200, r.text)
+        a = r.json()
+        self.assertIsNone(a["toifa"])
+        ident = [f for f in a["hisobot"]["topilmalar"] if f["qoida_id"] == "R-IDENT"]
+        self.assertEqual((ident[0]["daraja"], ident[0]["moddalar"]), ("SARIQ", [18]))
+        self.assertTrue(a["hisobot"]["sanksiya"])  # with a fine now
+        self.assertEqual([v["versiya"] for v in a["hisobot_tarixi"]], [1, 2])
+        self.assertEqual(self.c.get(f"/api/reports/{rep['id']}").status_code, 200)  # v1 kept
+        nav = self.m.alerts()["sanoqlar"]["navbat"]
+        self.assertEqual((nav["ehtimol"], nav["ochiq"], nav["ochiq_sariq"]), (0, 1, 1))
+        audit = [json.loads(x) for x in (self.m.dir / "audit.jsonl").read_text().splitlines()]
+        self.assertTrue(any(x["amal"] == "tolov_tasdiqlandi" for x in audit))
+        self.assertEqual(self.c.post(f"/api/monitoring/alerts/{aid}/tolov", json={"tasdiqlandi": True}).status_code, 422)
+
+    def test_reanalysis_keeps_a_likely_hidden_ad(self):
+        from unittest import mock
+
+        aid, rep = self.likely_alert("3")
+        with mock.patch.object(self.m, "_analyze", return_value=rep):
+            self.m.reanalyze_alert(aid)
+        a = json.loads((self.m.dir / "alerts" / f"{aid}.json").read_text())
+        self.assertEqual((a["holat"], a["toifa"]), ("yangi", "yashirin_reklama_ehtimoli"))  # YASHIL, but not cancelled
+
+    def test_payment_not_confirmed_closes(self):
+        aid, _ = self.likely_alert("2")
+        a = self.c.post(f"/api/monitoring/alerts/{aid}/tolov", json={"tasdiqlandi": False}).json()
+        self.assertEqual(a["holat"], "rad_etilgan")
+        nav = self.m.alerts()["sanoqlar"]["navbat"]
+        self.assertEqual((nav["ehtimol"], nav["ochiq"]), (0, 0))
+
+    def test_monitor_noaniq_post_becomes_the_category(self):
+        from unittest import mock
+
+        from app.native_ad import apply_to_report, native_check
+
+        rep = self.svc.analyze_text("Ertalabki ritual", kirish_turi="havola", kanal="asalshodieva",
+                                    dalil_extra={"manba": "kuzatuv", "platforma": "instagram"})
+        apply_to_report(rep, native_check(modaily(), owner=["asalshodieva"]))
+        tasnif = {"turi": "noaniq", "reklama_shakli": None, "sabab": "aniq emas", "manba_turi": "bloger"}
+        feed = SimpleNamespace(source=SimpleNamespace(load_media=lambda p: None), key=lambda ch: f"ig:{ch}")
+        post = {"platforma": "instagram", "kanal": "asalshodieva", "id": "9", "matn": MODAILY_CAPTION, "_feed": feed}
+        with mock.patch.object(self.m, "_classify", return_value=(tasnif, {})), \
+                mock.patch.object(self.m, "_analyze", return_value=rep):
+            counts = {k: 0 for k in ("yangi_postlar", "saralashdan_otdi", "tahlil", "bildirishnoma", "xato")}
+            row = self.m._handle_post(post, {}, counts)
+        self.assertEqual(row["tasnif"]["turi"], "yashirin_reklama_ehtimoli")
+        self.assertTrue(row["bildirishnoma"])
+        a = json.loads((self.m.dir / "alerts" / f"{row['bildirishnoma']}.json").read_text())
+        self.assertEqual(a["toifa"], "yashirin_reklama_ehtimoli")
+
+    def test_reanalyzed_noaniq_post_becomes_the_category_with_versions(self):
+        from unittest import mock
+
+        from app.native_ad import apply_to_report, native_check
+
+        old = self.svc.analyze_text("Ertalabki ritual", kirish_turi="havola", kanal="asalshodieva",
+                                    dalil_extra={"manba": "kuzatuv", "platforma": "instagram"})
+        tasnif = {"turi": "noaniq", "reklama_shakli": None, "sabab": "aniq emas", "manba_turi": "bloger"}
+        self.m._save_ordinary({"platforma": "instagram", "kanal": "asalshodieva", "id": "77", "havola": "https://x/p/77"},
+                              tasnif, {"caption": MODAILY_CAPTION}, old)
+        new = self.svc.analyze_text("Ertalabki ritual", kirish_turi="havola", kanal="asalshodieva",
+                                    dalil_extra={"manba": "kuzatuv", "platforma": "instagram"})
+        apply_to_report(new, native_check(modaily(), owner=["asalshodieva"]))
+        self.svc.save(new)
+        with mock.patch.object(self.m, "_analyze", return_value=new):
+            r = self.c.post("/api/monitoring/posts/qayta-tahlil",
+                            params={"platforma": "instagram", "kanal": "asalshodieva", "post_id": "77"})
+        self.assertEqual(r.status_code, 200, r.text)
+        out = r.json()["yangi"]
+        self.assertEqual((out["versiya"], out["turi"], out["belgilar"]), (2, "yashirin_reklama_ehtimoli", 4))
+        a = self.c.get(f"/api/monitoring/alerts/{out['bildirishnoma']}").json()
+        self.assertEqual(a["toifa"], "yashirin_reklama_ehtimoli")
+        self.assertEqual([(v["versiya"], v["hisobot_id"]) for v in a["hisobot_tarixi"]], [(1, old["id"]), (2, new["id"])])
+        self.assertEqual(self.m.ordinary_posts(10, "noaniq"), [])  # left the "Noaniq" list
+        audit = [json.loads(x) for x in (self.m.dir / "audit.jsonl").read_text().splitlines()]
+        self.assertTrue(any(x["amal"] == "qayta_tahlil" and x["manba"] == "post/ig-asalshodieva/77" for x in audit))
+
+
+if __name__ == "__main__":
+    unittest.main()

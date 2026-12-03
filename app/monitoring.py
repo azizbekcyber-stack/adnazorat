@@ -125,7 +125,27 @@ class IgNotBusiness(SourceError):
 
 IG_NOT_BUSINESS = "Bu akkaunt Business/Creator emas, API orqali kuzatib bo'lmaydi"
 TASNIF_KEYS = ("turi", "reklama_shakli", "reklama_beruvchi", "belgi_bor", "dalil", "sabab", "ishonch", "belgilar",
-               "manba", "manba_turi", "muammolar", "tijoriy_dalil", "llm_turi", "llm_asl", "brend_qoidasi")
+               "manba", "manba_turi", "muammolar", "tijoriy_dalil", "llm_turi", "llm_asl", "brend_qoidasi",
+               "oldingi_turi")
+NATIVE = "yashirin_reklama_ehtimoli"  # app/native_ad.CATEGORY: a likely hidden ad, the payment fact is not established
+
+
+def likely_hidden_ad(report: dict) -> bool:
+    return (report.get("yashirin_reklama") or {}).get("xulosa") == NATIVE
+
+
+def to_native(tasnif: dict, report: dict) -> dict:
+    """A "noaniq" classification after the native-integration check: the new type, its reason from the signals, the
+    model's own answer kept (so the card does not say "no commercial evidence, no alert" next to an alert)."""
+    n = report.get("yashirin_reklama") or {}
+    codes = ", ".join(s["kod"] for s in n.get("belgilar") or [] if s.get("bor"))
+    tasnif.update({"turi": NATIVE, "oldingi_turi": "noaniq",
+                   "llm_asl": tasnif.get("llm_asl") or {"turi": "noaniq", "sabab": tasnif.get("sabab")},
+                   "reklama_beruvchi": n.get("brend") or tasnif.get("reklama_beruvchi"),
+                   "sabab": f"Native integratsiya: {n.get('soni')} ta belgi tasdiqlandi ({codes})"
+                            + (f", brend {n['brend']}" if n.get("brend") else "")
+                            + ". To'lov fakti aniqlanmagan: daraja va jarima yo'q."})
+    return tasnif
 POSTS_FILE = "tasnif_postlar.jsonl"  # oddiy and noaniq posts (no alert), the inspector can change their type
 
 
@@ -1091,7 +1111,13 @@ class Monitor:
             row.update({"hisobot": rep["id"], "daraja": rep["daraja"], "kirish": rep["kirish_turi"],
                         "video_qolda": bool(post.get("video_qolda"))})
             meta["tekshirilgan"] = (meta.get("tekshirilgan", []) + [_now()])[-2000:]
-            if tasnif["turi"] == "noaniq":  # analysed, but no alert: the inspector sees it in the "Noaniq" list
+            if tasnif["turi"] == "noaniq" and likely_hidden_ad(rep):
+                # native integration (app/native_ad.py): no level, no fine; the inspector establishes the payment
+                to_native(tasnif, rep)
+                row["tasnif"] = {k: tasnif.get(k) for k in TASNIF_KEYS}
+                row["bildirishnoma"] = self._alert(post, rep, reasons)
+                counts["bildirishnoma"] += 1
+            elif tasnif["turi"] == "noaniq":  # analysed, but no alert: the inspector sees it in the "Noaniq" list
                 counts["noaniq"] = counts.get("noaniq", 0) + 1
                 self._save_ordinary(post, tasnif, kirish, rep)
             elif rep["daraja"] in ("QIZIL", "SARIQ"):
@@ -1343,7 +1369,7 @@ class Monitor:
                 return svc.analyze_video(post["video"], post.get("video_ext") or ".mp4", izoh_matn=post.get("matn") or "",
                                          fayl_nomi=f"{post['kanal']}_{post['id']}{post.get('video_ext') or '.mp4'}",
                                          dalil_extra=extra, til=til, egasi=[x for x in owner if x], ident=ident,
-                                         **kw)
+                                         native=(tasnif or {}).get("turi") != "reklama", **kw)
             except VideoError as e:  # too long / broken: the text and thumbnail are still checked
                 extra["video_xato"] = str(e)
         if post.get("rasm"):
@@ -1390,7 +1416,8 @@ class Monitor:
                  "material": material, "hisobot_id": rep["id"], "saralash": reasons,
                  "tasnif": {k: (post.get("_tasnif") or {}).get(k) for k in TASNIF_KEYS + ("inspektor_turi",)}
                  if post.get("_tasnif") else None,
-                 "ommaviy": post.get("_ommaviy")}  # "Ommaviy tekshiruv #id": the bulk check that found it
+                 "ommaviy": post.get("_ommaviy"),  # "Ommaviy tekshiruv #id": the bulk check that found it
+                 **({"toifa": NATIVE} if (post.get("_tasnif") or {}).get("turi") == NATIVE else {})}
         self._save(f"alerts/{aid}.json", alert)
         return aid
 
@@ -1410,6 +1437,66 @@ class Monitor:
                      "qoidalar": rules_version(rep), "daraja": rep.get("daraja")}]
         return [{**r, "joriy": r["hisobot_id"] == a["hisobot_id"]} for r in rows]
 
+    def _post_from_report(self, old: dict, base: dict) -> dict:
+        """The post to analyse again from a stored report: the downloaded video / image and its caption, or the text."""
+        d = old.get("dalil") or {}
+        post = dict(base)
+        media = self.svc.data_dir / "uploads" / d["fayl"] if d.get("fayl") else None
+        if media is not None and media.exists():
+            key = "video" if old.get("kirish_turi") == "video" else "rasm"
+            post.update({key: media.read_bytes(), f"{key}_ext": media.suffix, "matn": d.get("izoh_matn") or ""})
+        elif old.get("kirish_turi") == "video":
+            raise ValueError("Videoning saqlangan fayli topilmadi: qayta tahlil qilib bo'lmaydi")
+        else:  # a text post: the analysed text
+            post["matn"] = old.get("matn") or ""
+        return post
+
+    def reanalyze_post(self, platform: str, kanal: str, post_id: str, who: str = "tizim", ip: str | None = None,
+                       sabab: str | None = None) -> dict:
+        """A post of the "Noaniq" list (analysed, no alert) analysed again with the current rules and pipeline. The new
+        report is version N+1 of the post (the old one is kept). A likely hidden ad (native integration) now becomes a
+        "Yashirin reklama ehtimoli" alert. Written to the audit log."""
+        from .reevaluate import RULES_VERSION, rules_version
+
+        key = post_key(platform, kanal, post_id)
+        rec = next((r for r in self.ordinary_posts(5000, "noaniq") if r["id"] == key), None)
+        if rec is None or not (rec.get("hisobot") or {}).get("id"):
+            raise ValueError("Tahlil qilingan noaniq post topilmadi")
+        old = self.svc.load(rec["hisobot"]["id"])
+        d = old.get("dalil") or {}
+        tasnif = dict(rec["tasnif"])
+        post = self._post_from_report(old, {
+            "platforma": platform, "kanal": kanal, "id": str(post_id), "sana": rec.get("sana"),
+            "havola": rec.get("havola") or d.get("havola"), "korishlar": d.get("korishlar"),
+            "material_turi": rec.get("material_turi"), "demo": rec.get("demo"), "_tasnif": tasnif})
+        rep = self._analyze(post)
+        history = rec.get("hisobot_tarixi") or [{"versiya": 1, "hisobot_id": old["id"], "sana": old.get("yaratilgan"),
+                                                  "qoidalar": rules_version(old), "daraja": old.get("daraja")}]
+        history = history + [{"versiya": history[-1]["versiya"] + 1, "hisobot_id": rep["id"],
+                              "sana": rep["yaratilgan"], "qoidalar": RULES_VERSION, "daraja": rep["daraja"]}]
+        aid = None
+        if tasnif.get("turi") == "noaniq" and likely_hidden_ad(rep):
+            to_native(tasnif, rep)
+            post["_tasnif"] = tasnif
+            aid = self._alert(post, rep, ["qayta tahlil: native integratsiya belgilari"])
+            pa = self.dir / "alerts" / f"{aid}.json"
+            alert = json.loads(pa.read_text(encoding="utf-8"))
+            alert["hisobot_tarixi"] = history
+            self._save(f"alerts/{aid}.json", alert)
+        self._update_ordinary(key, {"hisobot": {"id": rep["id"], "daraja": rep["daraja"]}, "hisobot_tarixi": history,
+                                    "tasnif": tasnif,
+                                    "qayta_tahlil": {"hisobot": rep["id"], "daraja": rep["daraja"], "bildirishnoma": aid}})
+        native = rep.get("yashirin_reklama") or {}
+        after = {"hisobot_id": rep["id"], "versiya": history[-1]["versiya"], "daraja": rep["daraja"],
+                 "turi": tasnif.get("turi"), "belgilar": native.get("soni"), "bildirishnoma": aid,
+                 "qoidalar": RULES_VERSION, **({"sabab": sabab} if sabab else {})}
+        with open(self.dir / "audit.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps({"vaqt": _now(), "kim": who, "ip": ip, "amal": "qayta_tahlil", "manba": f"post/{key}",
+                                "oldin": {"hisobot_id": old["id"], "versiya": history[-2]["versiya"],
+                                          "daraja": old.get("daraja"), "turi": "noaniq"},
+                                "keyin": after}, ensure_ascii=False) + "\n")
+        return {"post": key, "oldingi": {"hisobot_id": old["id"]}, "yangi": after}
+
     def reanalyze_alert(self, aid: str, who: str = "tizim", ip: str | None = None, sabab: str | None = None) -> dict:
         """Analyse the alert's post again with the current rules and pipeline, from the stored material (the
         downloaded video / image, the caption). The new report becomes version N+1; the earlier reports are kept and
@@ -1423,18 +1510,11 @@ class Monitor:
         a = json.loads(p.read_text(encoding="utf-8"))
         old = self.svc.load(a["hisobot_id"])
         d = old.get("dalil") or {}
-        post = {"platforma": a.get("platforma", "telegram"), "kanal": a["kanal"], "id": a["post_id"],
-                "sana": a.get("post_sanasi") or d.get("post_sanasi"), "havola": d.get("havola") or a["material"].get("havola"),
-                "korishlar": d.get("korishlar"), "material_turi": a["material"].get("tur"), "demo": a.get("demo"),
-                "_tasnif": a.get("tasnif"), "_ommaviy": a.get("ommaviy")}
-        media = self.svc.data_dir / "uploads" / d["fayl"] if d.get("fayl") else None
-        if media is not None and media.exists():  # the downloaded video / image + its caption
-            key = "video" if old.get("kirish_turi") == "video" else "rasm"
-            post.update({key: media.read_bytes(), f"{key}_ext": media.suffix, "matn": d.get("izoh_matn") or ""})
-        elif old.get("kirish_turi") == "video":
-            raise ValueError("Videoning saqlangan fayli topilmadi: qayta tahlil qilib bo'lmaydi")
-        else:  # a text post: the analysed text
-            post["matn"] = old.get("matn") or ""
+        post = self._post_from_report(old, {
+            "platforma": a.get("platforma", "telegram"), "kanal": a["kanal"], "id": a["post_id"],
+            "sana": a.get("post_sanasi") or d.get("post_sanasi"), "havola": d.get("havola") or a["material"].get("havola"),
+            "korishlar": d.get("korishlar"), "material_turi": a["material"].get("tur"), "demo": a.get("demo"),
+            "_tasnif": a.get("tasnif"), "_ommaviy": a.get("ommaviy")})
         rep = self._analyze(post)
         history = self.report_history(a)
         for r in history:
@@ -1448,7 +1528,8 @@ class Monitor:
                   "material": {**self._material(post, rep), **{k: a["material"][k] for k in ("korishlar",)
                                                                  if a["material"].get(k) is not None}}})
         a.pop("qayta_baholash", None)  # the note was about the old report
-        if rep["daraja"] not in ("QIZIL", "SARIQ") and a["holat"] in OPEN_STATES:
+        native_stands = a.get("toifa") == NATIVE and likely_hidden_ad(rep)  # no level by design: it stays
+        if rep["daraja"] not in ("QIZIL", "SARIQ") and a["holat"] in OPEN_STATES and not native_stands:
             a.update({"holat": CANCELLED, "oqilgan": True,
                       "tizim_sababi": f"Tizim tomonidan bekor qilindi (qoida {RULES_VERSION}): qayta tahlilda "
                                       "qoidabuzarlik belgisi qolmadi"})
@@ -1460,6 +1541,69 @@ class Monitor:
                                 "manba": f"bildirishnoma/{aid}", "oldin": before, "keyin": after},
                                ensure_ascii=False) + "\n")
         return {"bildirishnoma": aid, "oldingi": before, "yangi": after}
+
+    def payment_decision(self, aid: str, confirmed: bool, who: str = "admin", ip: str | None = None,
+                         izoh: str | None = None) -> dict:
+        """A "yashirin reklama ehtimoli" alert: the inspector established the payment fact (a contract, paid or free
+        product). confirmed -> a new report version with the Article 18 finding (R-IDENT, SARIQ, with its fine); the
+        alert becomes an ordinary open case. Not confirmed -> closed (rad_etilgan). Both written to the audit log."""
+        from .reevaluate import RULES_VERSION
+        from .video_ads import hidden_ad_finding
+
+        p = self.dir / "alerts" / f"{aid}.json"
+        if not p.exists():
+            raise ValueError("Bildirishnoma topilmadi")
+        a = json.loads(p.read_text(encoding="utf-8"))
+        if a.get("toifa") != NATIVE or a.get("holat") not in ("yangi", "korilmoqda"):
+            raise ValueError("Bu bildirishnoma to'lov faktini kutmayapti")
+        before = {"holat": a["holat"], "toifa": a["toifa"], "hisobot_id": a["hisobot_id"]}
+        decision = {"tasdiqlandi": confirmed, "kim": who, "vaqt": _now(), "izoh": izoh}
+        if not confirmed:
+            a.update({"holat": "rad_etilgan", "oqilgan": True, "ozgartirilgan": _now(), "tolov": decision,
+                      "izoh": izoh or "To'lov (reklama shartnomasi) fakti tasdiqlanmadi"})
+            self._save(f"alerts/{aid}.json", a)
+            self._audit_alert("tolov_tasdiqlanmadi", aid, who, ip, before, {"holat": "rad_etilgan", "izoh": a["izoh"]})
+            return self._full(a)
+        old = self.svc.load(a["hisobot_id"])
+        native = old.get("yashirin_reklama") or {}
+        seg = {"boshlanish_s": 0.0, "tugash_s": (old.get("video") or {}).get("davomiylik_s") or 0.0,
+               "reklama_beruvchi": native.get("brend"), "ishonch": 0.7}
+        f = hidden_ad_finding(self.svc.engine, seg)
+        if f is None:
+            raise ValueError("18-modda qoidasi (R-IDENT) bazada yo'q")
+        fd = f.to_dict()
+        fd["izoh"] = (f"Inspektor to'lov (reklama shartnomasi) faktini tasdiqladi: {native.get('brend') or 'brend'} "
+                      "mahsuloti reklama belgisisiz ko'rsatilgan (native integratsiya)."
+                      + (f" Izoh: {izoh}" if izoh else ""))
+        rep = json.loads(json.dumps(old))
+        rep.update({"id": uuid.uuid4().hex[:12], "yaratilgan": _now(), "korib_chiqish": [],
+                    "qoidalar_versiyasi": RULES_VERSION, "reklama_ehtimoli": "reklama",
+                    "tolov_tasdiqlandi": decision})
+        rep["topilmalar"] = [x for x in rep.get("topilmalar") or [] if x.get("qoida_id") != fd["qoida_id"]] + [fd]
+        for i, x in enumerate(rep["topilmalar"]):
+            x["id"] = f"T{i + 1}"
+        rank = {"QIZIL": 2, "SARIQ": 1, "YASHIL": 0}
+        rep["daraja"] = max((x["daraja"] for x in rep["topilmalar"]), key=lambda d: rank.get(d, 0), default="YASHIL")
+        top = [x for x in rep["topilmalar"] if x["daraja"] == rep["daraja"] and x.get("sanksiya")]
+        rep["sanksiya"] = max((x["sanksiya"] for x in top), key=lambda s_: (s_["bhm"][1], s_["bhm"][0]), default=None)
+        self.svc.save(rep)
+        history = [{k: v for k, v in r.items() if k != "joriy"} for r in self.report_history(a)]
+        history.append({"versiya": history[-1]["versiya"] + 1, "hisobot_id": rep["id"], "sana": rep["yaratilgan"],
+                        "qoidalar": RULES_VERSION, "daraja": rep["daraja"], "sabab": "inspektor: to'lov tasdiqlandi"})
+        tasnif = dict(a.get("tasnif") or {})
+        tasnif.update({"turi": "reklama", "oldingi_turi": NATIVE})
+        a.update({"hisobot_id": rep["id"], "hisobot_tarixi": history, "tolov": decision, "tasnif": tasnif,
+                  "ozgartirilgan": _now()})
+        a.pop("toifa", None)  # an ordinary open case now (SARIQ, Article 18)
+        self._save(f"alerts/{aid}.json", a)
+        self._audit_alert("tolov_tasdiqlandi", aid, who, ip, before,
+                          {"hisobot_id": rep["id"], "daraja": rep["daraja"], "modda": 18, "izoh": izoh})
+        return self._full(a)
+
+    def _audit_alert(self, action: str, aid: str, who: str, ip: str | None, before: dict | None, after: dict) -> None:
+        with open(self.dir / "audit.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps({"vaqt": _now(), "kim": who, "ip": ip, "amal": action, "manba": f"bildirishnoma/{aid}",
+                                "oldin": before, "keyin": after}, ensure_ascii=False) + "\n")
 
     # -- background loop --
     def start(self) -> None:
@@ -1513,12 +1657,12 @@ class Monitor:
         active = any(f.platform == platform and ch in f.channels for f in self.feeds)
         c = ((counts if counts is not None else self.case_counts())["manbalar"].get(source_key(platform, ch))
              or {"ochiq_qizil": 0, "ochiq_sariq": 0, "ochiq": 0, "tasdiqlangan": 0, "material": 0,
-                 "bildirishnomasiz": 0})
+                 "bildirishnomasiz": 0, "ehtimol": 0})
         common = {"oxirgi_tekshiruv": m.get("oxirgi_tekshiruv") or "", "faol": active,
                   "tekshirilgan": c["material"],  # the analyses in the history (Tarix), 30 days
                   "qoidabuzarlik": c["tasdiqlangan"],  # confirmed by the inspector only
                   "ochiq": c["ochiq"], "ochiq_qizil": c["ochiq_qizil"], "ochiq_sariq": c["ochiq_sariq"],
-                  "bildirishnomasiz": c["bildirishnomasiz"]}
+                  "bildirishnomasiz": c["bildirishnomasiz"], "ehtimol": c.get("ehtimol", 0)}
         if platform == "instagram":
             return {"id": f"ig-{ch}", "platforma": "instagram", "nomi": m.get("nomi") or ch, "handle": f"@{ch}",
                     "havola": f"https://www.instagram.com/{ch}/", "auditoriya": m.get("auditoriya"), "tur": "bloger",
@@ -1608,6 +1752,7 @@ class Monitor:
                 "tasnif": a.get("tasnif"), "kanal": a["kanal"], "post_id": str(a.get("post_id")),
                 "ommaviy": a.get("ommaviy"), "tizim_sababi": a.get("tizim_sababi"),
                 "qayta_baholash": a.get("qayta_baholash"), "hisobot_tarixi": self.report_history(a),
+                "toifa": a.get("toifa"), "tolov": a.get("tolov"),
                 "demo": bool(a.get("demo") or (rep.get("dalil") or {}).get("demo")),
                 "tahlil_rejimi": mode_label(rep), "hisobot": rep}
 
@@ -1626,7 +1771,7 @@ class Monitor:
                platforma: str | None = None) -> dict:
         from bisect import bisect_left
 
-        from .stats import is_open
+        from .stats import is_likely, is_open
 
         raw = self._alerts_raw()  # read once (docs/17, T4: before, every row read every file again)
         times: dict[tuple, list[str]] = {}
@@ -1646,6 +1791,8 @@ class Monitor:
                 continue
         if holat == "faol":  # the same rule as the counts (app/stats.is_open)
             rows = [r for r in rows if is_open(r, r["daraja"])]
+        elif holat == "ehtimol":  # likely hidden ads waiting for the payment fact (app/stats.is_likely)
+            rows = [r for r in rows if is_likely(r)]
         elif holat:
             rows = [r for r in rows if r["holat"] == holat]
         if daraja:

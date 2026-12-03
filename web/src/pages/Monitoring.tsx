@@ -18,6 +18,7 @@ import {
   markAllRead,
   getSources,
   MATERIAL,
+  NATIVE,
   getPlainPosts,
   PLATFORM,
   sortAlerts,
@@ -133,6 +134,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
 
 const STATUSES: { k: string; label: string }[] = [
   { k: 'faol', label: "Ko'rib chiqilmagan" },
+  { k: 'ehtimol', label: 'Yashirin reklama ehtimoli' },
   { k: 'yangi', label: 'Faqat yangilari' },
   { k: 'korilmoqda', label: "Ko'rib chiqilmoqda" },
   { k: 'tasdiqlangan', label: 'Tasdiqlangan' },
@@ -400,10 +402,16 @@ function AlertCard({ q }: { q: AlertRow }) {
       >
         <div className="relative">
           <Creative material={m} platform={q.manba.platforma} text={q.matn_boshi} className="aspect-[16/10]" />
-          <span className={`absolute top-3 left-3 inline-flex items-center gap-1 rounded-md bg-white/95 px-2 py-1 text-xs font-bold shadow-sm ${k.text}`}>
-            <SeverityIcon severity={q.daraja} className="size-3.5" />
-            {q.daraja}
-          </span>
+          {q.toifa === NATIVE ? (
+            <span className="absolute top-3 left-3 rounded-md bg-purple-700 px-2 py-1 text-xs font-bold text-white shadow-sm">
+              YASHIRIN REKLAMA EHTIMOLI
+            </span>
+          ) : (
+            <span className={`absolute top-3 left-3 inline-flex items-center gap-1 rounded-md bg-white/95 px-2 py-1 text-xs font-bold shadow-sm ${k.text}`}>
+              <SeverityIcon severity={q.daraja} className="size-3.5" />
+              {q.daraja}
+            </span>
+          )}
           {!q.oqilgan && (
             <span className="absolute top-3 right-3 rounded-md bg-brand px-2 py-1 text-xs font-semibold text-white shadow-sm">Yangi</span>
           )}

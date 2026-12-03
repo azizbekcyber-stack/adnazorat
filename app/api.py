@@ -221,6 +221,11 @@ class PostTuri(BaseModel):
     izoh: str | None = Field(None, max_length=500)
 
 
+class PaymentDecision(BaseModel):
+    tasdiqlandi: bool
+    izoh: str | None = Field(None, max_length=1000)
+
+
 class AlertUpdate(BaseModel):
     holat: str | None = Field(None, description="yangi | korilmoqda | tasdiqlangan | rad_etilgan")
     oqilgan: bool | None = None
@@ -586,8 +591,10 @@ class Service:
     def analyze_video(self, data: bytes, ext: str, *, izoh_matn="", kanal=None, manba_turi=None, sana=None,
                       havola=None, majburiy=True, fayl_nomi: str | None = None, progress=None,
                       dalil_extra: dict | None = None, til: str | None = None,
-                      egasi: list[str] | None = None, llm: str = "full", ident: bool | None = None) -> dict:
+                      egasi: list[str] | None = None, llm: str = "full", ident: bool | None = None,
+                      native: bool = True) -> dict:
         """app/video_ads.py: ffmpeg frames + audio -> speech -> ad segments (Claude) -> existing analysis per segment.
+        native: also the native-integration check (app/native_ad.py: a likely hidden ad without the word "reklama").
         VideoError -> 422 in the endpoint. The result is cached by the video's sha256.
         til: speech language of the source (uz | ru | aralash; None = .env / aralash). egasi: the account's names
         (username, title): an ad of the owner itself on its own page is not a hidden ad (R-IDENT).
@@ -620,8 +627,36 @@ class Service:
                  "izoh_matn": izoh_matn or ""}
         dalil.update(dalil_extra or {})
         report = self.build_report(result, "video", dalil, llm or None)
+        if native:
+            self.native_check(report, kanal, egasi, full)
         self.save(report)
         return report
+
+    def native_check(self, report: dict, kanal: str | None, egasi: list[str] | None, use_llm: bool = True) -> dict:
+        """The native-integration signals of a video report (app/native_ad.py), stored in the report. The LLM (c, d)
+        when a provider is configured; the cost is added to the report's LLM stats."""
+        from .native_ad import apply_to_report, history_texts, native_check
+        from .video_ads import LLM_MODES
+
+        backend = None
+        if use_llm and self.llm_mode in LLM_MODES:
+            try:
+                backend = self.claude_backend()
+            except Exception:  # noqa: BLE001 - no key: the rules decide c and d
+                backend = None
+        d = report.get("dalil") or {}
+        hint = (d.get("post_tasnifi") or {}).get("reklama_beruvchi")
+        history = history_texts(self.data_dir, kanal, {report["id"], d.get("havola") or ""}) if kanal else None
+        n = native_check(report, owner=list(egasi or []) + ([kanal] if kanal else []), hint=hint, history=history,
+                         backend=backend)
+        stats = n.get("llm") or {}
+        if stats.get("narx_usd") is not None:
+            llm = report.setdefault("llm", {})
+            llm["chaqiruvlar"] = llm.get("chaqiruvlar", 0) + 1
+            llm["narx_usd"] = round(llm.get("narx_usd", 0.0) + stats["narx_usd"], 5)
+            for k in ("kirish_tokenlar", "chiqish_tokenlar"):
+                llm[k] = llm.get(k, 0) + stats.get(k, 0)
+        return apply_to_report(report, n)
 
     def get_monitor(self):
         if self.monitor is None:
@@ -1811,6 +1846,29 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             return svc.get_monitor().reanalyze_alert(aid, who=who, ip=ip, sabab=sabab)
         except ValueError as e:
             raise HTTPException(404 if "topilmadi" in str(e) and "fayl" not in str(e) else 422, str(e)) from e
+
+    @app.post("/api/monitoring/posts/qayta-tahlil", tags=["kuzatuv"])
+    def monitoring_post_reanalyze(request: Request, platforma: str = Query(..., pattern="^(telegram|instagram)$"),
+                                  kanal: str = Query(..., max_length=64), post_id: str = Query(..., max_length=64),
+                                  sabab: str | None = Query(None, max_length=300)) -> dict:
+        """Noaniq ro'yxatidagi postni joriy qoidalar bilan qayta tahlil qilish (hisobot versiyalanadi). Native
+        integratsiya aniqlansa — "Yashirin reklama ehtimoli" bildirishnomasi. Audit logga yoziladi. ADMIN_TOKEN."""
+        who, ip = admin(request)
+        try:
+            return svc.get_monitor().reanalyze_post(platforma, kanal, post_id, who=who, ip=ip, sabab=sabab)
+        except ValueError as e:
+            raise HTTPException(404 if "topilmadi" in str(e) else 422, str(e)) from e
+
+    @app.post("/api/monitoring/alerts/{aid}/tolov", tags=["kuzatuv"])
+    def monitoring_alert_payment(aid: str, req: PaymentDecision, request: Request) -> dict:
+        """"Yashirin reklama ehtimoli": inspektor to'lov (reklama shartnomasi) faktini aniqladi. tasdiqlandi=true ->
+        18-modda bo'yicha SARIQ topilma (jarima bilan), hisobotning yangi versiyasi; false -> bildirishnoma yopiladi.
+        Audit logga yoziladi. ADMIN_TOKEN."""
+        who, ip = admin(request)
+        try:
+            return svc.get_monitor().payment_decision(aid, req.tasdiqlandi, who=who, ip=ip, izoh=req.izoh)
+        except ValueError as e:
+            raise HTTPException(404 if "topilmadi" in str(e) else 422, str(e)) from e
 
     @app.get("/api/monitoring/status", tags=["kuzatuv"])
     def monitoring_status() -> dict:

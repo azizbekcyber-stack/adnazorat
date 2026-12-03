@@ -18,7 +18,9 @@ sys.path.insert(0, str(ROOT))
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("bildirishnoma", nargs="+", help="bildirishnoma id(lar)i")
+    ap.add_argument("bildirishnoma", nargs="*", help="bildirishnoma id(lar)i")
+    ap.add_argument("--post", action="append", default=[], metavar="PLATFORMA/KANAL/POST_ID",
+                    help="Noaniq ro'yxatidagi post (bildirishnomasiz), masalan instagram/asalshodieva/1797...")
     ap.add_argument("--sabab", default=None, help="audit uchun sabab")
     ap.add_argument("--data", default=None, help="ma'lumot papkasi (standart: serverniki)")
     args = ap.parse_args()
@@ -26,6 +28,12 @@ def main() -> int:
 
     svc = create_app(data_dir=args.data).state.svc
     mon = svc.get_monitor()
+    for ref in args.post:
+        pl, kanal, pid = ref.split("/", 2)
+        r = mon.reanalyze_post(pl, kanal, pid, who="skript", sabab=args.sabab)
+        n = r["yangi"]
+        print(f"{r['post']}: {r['oldingi']['hisobot_id']} -> v{n['versiya']} {n['hisobot_id']} ({n['daraja']}), "
+              f"tur: {n['turi']}, belgilar: {n['belgilar']}" + (f", bildirishnoma {n['bildirishnoma']}" if n["bildirishnoma"] else ""))
     for aid in args.bildirishnoma:
         r = mon.reanalyze_alert(aid, who="skript", sabab=args.sabab)
         o, n = r["oldingi"], r["yangi"]

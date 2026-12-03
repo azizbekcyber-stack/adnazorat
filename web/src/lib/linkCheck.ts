@@ -60,7 +60,7 @@ export interface LinkCheckRow {
   havola: string | null
   sana: string | null
   holat: 'navbatda' | 'ishlamoqda' | 'tayyor' | 'xato' | 'natijasiz' // natijasiz: avval ko'rilgan, natija saqlanmagan
-  tur?: 'reklama' | 'noaniq' | 'oddiy'
+  tur?: 'reklama' | 'noaniq' | 'oddiy' | 'yashirin_reklama_ehtimoli'
   sabab?: string | null
   reklama_shakli?: string | null
   hisobot?: string | null
