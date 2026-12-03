@@ -57,26 +57,27 @@ const body = (ids: string[], m: BulkMode) => ({ manbalar: ids, ...m })
 export const estimateBulk = (ids: string[], m: BulkMode) =>
   request<BulkEstimate>('/api/monitoring/bulk/estimate', json(body(ids, m)))
 
-/** ADMIN_TOKEN bilan (serverda bo'lsa); audit logga kim, manbalar, postlar va narx yoziladi. */
-export async function startBulk(ids: string[], m: BulkMode): Promise<{ id: string }> {
+async function adminPost<T>(url: string, payload?: unknown): Promise<T> {
   const { key, name } = getAdmin()
-  const res = await fetch('/api/monitoring/bulk', {
+  const res = await fetch(url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       ...(key ? { Authorization: `Bearer ${key}` } : {}),
       ...(name ? { 'X-Admin-Ism': encodeURIComponent(name) } : {}),
     },
-    body: JSON.stringify(body(ids, m)),
+    body: payload === undefined ? undefined : JSON.stringify(payload),
   })
-  const d = (await res.json().catch(() => null)) as { detail?: unknown; id?: string } | null
+  const d = (await res.json().catch(() => null)) as { detail?: unknown } | null
   if (!res.ok) throw new Error(typeof d?.detail === 'string' ? d.detail : `Server xatosi (${res.status})`)
-  return d as { id: string }
+  return d as T
 }
 
-export async function stopCheck(id: string): Promise<void> {
-  await request(`/api/links/checks/${encodeURIComponent(id)}/stop`, { method: 'POST' })
-}
+/** ADMIN_TOKEN bilan (serverda bo'lsa); audit logga kim, manbalar, postlar va narx yoziladi. */
+export const startBulk = (ids: string[], m: BulkMode) => adminPost<{ id: string }>('/api/monitoring/bulk', body(ids, m))
+
+/** To'xtatish (ADMIN_TOKEN bilan): ishlanayotgan postlar tugaydi, yangisi boshlanmaydi. */
+export const stopCheck = (id: string) => adminPost<unknown>(`/api/links/checks/${encodeURIComponent(id)}/stop`)
 
 export const modeLabel = (m?: { rejim: string; n?: number | null; dan?: string | null; gacha?: string | null }) =>
   !m ? '' : m.rejim === 'n' ? `oxirgi ${m.n} ta` : m.rejim === 'hammasi' ? 'hammasi' : `${m.dan} – ${m.gacha}`

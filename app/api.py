@@ -1312,8 +1312,9 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         return job
 
     @app.post("/api/links/checks/{cid}/stop", tags=["havola"])
-    def check_stop(cid: str) -> dict:
-        """To'xtatish: ishlanayotgan postlar tugaydi, yangisi boshlanmaydi (havola va ommaviy tekshiruv)."""
+    def check_stop(cid: str, request: Request) -> dict:
+        """To'xtatish: ishlanayotgan postlar tugaydi, yangisi boshlanmaydi (havola va ommaviy tekshiruv). ADMIN_TOKEN."""
+        admin(request)
         if not svc.link_checker.stop(cid):
             raise HTTPException(409, "Tekshiruv ketmayapti")
         return {"toxtatilmoqda": True}

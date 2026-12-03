@@ -255,6 +255,7 @@ class TestApi(Base):
         self.assertEqual(c.post("/api/monitoring/bulk/estimate", json={**body, "n": 7}).status_code, 422)
         with mock.patch.dict(os.environ, {"ADMIN_TOKEN": "kalit"}):
             self.assertEqual(c.post("/api/monitoring/bulk", json=body).status_code, 401)
+            self.assertEqual(c.post("/api/links/checks/ffffffffffff/stop").status_code, 401)  # stop needs the key too
             r = c.post("/api/monitoring/bulk", json=body, headers={"Authorization": "Bearer kalit", "X-Admin-Ism": "Inspektor"})
         self.assertEqual(r.status_code, 202)
         done = self.wait(r.json()["id"])
