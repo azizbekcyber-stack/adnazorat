@@ -2041,6 +2041,55 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         except ValueError as e:
             raise HTTPException(404 if "topilmadi" in str(e) and "fayl" not in str(e) else 422, str(e)) from e
 
+    @app.get("/api/monitoring/alerts/{aid}/dalil.zip", tags=["kuzatuv"])
+    def monitoring_alert_evidence(aid: str, request: Request):
+        """Dalil paketi (ZIP): klip (qoidabuzarlik oralig'i +-3 s), asl video, kalit kadrlar, transkript bo'lagi,
+        caption, manifest.json (asl havola, olingan vaqt UTC, har faylning SHA-256). Yuklashdan oldin xeshlar
+        tekshiriladi; mos kelmasa 409. Audit logga yoziladi."""
+        from urllib.parse import unquote
+
+        from fastapi.responses import Response
+
+        from . import evidence
+
+        mon = svc.get_monitor()
+        p = mon.dir / "alerts" / f"{aid}.json" if re.fullmatch(r"[0-9a-f]{12}", aid) else None
+        if p is None or not p.exists():
+            raise HTTPException(404, "Bildirishnoma topilmadi")
+        a = json.loads(p.read_text(encoding="utf-8"))
+        if evidence.manifest_of(mon.evidence_dir, aid) is None:
+            note = mon.ensure_evidence(a)
+            if not note or note.get("xato"):
+                raise HTTPException(422, (note or {}).get("xato") or "Dalil paketi faqat video bildirishnoma uchun")
+        problems = evidence.verify(mon.evidence_dir, aid)
+        if problems:
+            raise HTTPException(409, "Dalil paketi butun emas: " + "; ".join(problems))
+        who = unquote(request.headers.get("X-Admin-Ism") or "") or "inspektor"
+        mon._audit_alert("dalil_paketi_yuklab_olindi", aid, who[:80], request.client.host if request.client else None,
+                         None, {"manifest_sha256": (a.get("dalil_paketi") or {}).get("manifest_sha256")})
+        return Response(evidence.zip_bytes(mon.evidence_dir, aid), media_type="application/zip",
+                        headers={"Content-Disposition": f'attachment; filename="dalil_{aid}.zip"'})
+
+    @app.post("/api/monitoring/alerts/{aid}/dalil", tags=["kuzatuv"])
+    def monitoring_alert_evidence_rebuild(aid: str, request: Request) -> dict:
+        """Dalil paketini joriy hisobotdan qayta yaratish (ADMIN_TOKEN). Audit logga yoziladi."""
+        who, _ = admin(request)
+        mon = svc.get_monitor()
+        p = mon.dir / "alerts" / f"{aid}.json" if re.fullmatch(r"[0-9a-f]{12}", aid) else None
+        if p is None or not p.exists():
+            raise HTTPException(404, "Bildirishnoma topilmadi")
+        note = mon.ensure_evidence(json.loads(p.read_text(encoding="utf-8")), who=who)
+        if not note or note.get("xato"):
+            raise HTTPException(422, (note or {}).get("xato") or "Dalil paketi faqat video bildirishnoma uchun")
+        return note
+
+    @app.post("/api/monitoring/asl-postlar/tekshir", tags=["kuzatuv"])
+    def monitoring_check_originals(request: Request, kun: int = Query(7, ge=1, le=60)) -> list[dict]:
+        """Oxirgi `kun` kundagi bildirishnomalar postlari hali bormi (ADMIN_TOKEN). O'chirilgani kartada belgilanadi
+        va audit logga yoziladi. Kuzatuvchi buni har 6 soatda o'zi qiladi."""
+        who, _ = admin(request)
+        return svc.get_monitor().check_originals(kun, who)
+
     @app.post("/api/monitoring/posts/qayta-tahlil", tags=["kuzatuv"])
     def monitoring_post_reanalyze(request: Request, platforma: str = Query(..., pattern="^(telegram|instagram)$"),
                                   kanal: str = Query(..., max_length=64), post_id: str = Query(..., max_length=64),

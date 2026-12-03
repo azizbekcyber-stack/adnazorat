@@ -33,6 +33,7 @@ import { TextSections } from '../components/TextSections'
 import { maskNumbers } from '../lib/mask'
 import { SourceCases } from '../components/SourceCases'
 import { NativeBadge, NativeSignals } from '../components/NativeSignals'
+import { DeletedBadge, EvidenceCard } from '../components/Evidence'
 
 export function AlertPage() {
   const { id = '' } = useParams()
@@ -106,6 +107,7 @@ function AlertView({ id }: { id: string }) {
         <div className="flex flex-wrap items-center gap-2">
           {native ? <NativeBadge /> : <SeverityBadge severity={h.daraja} />}
           <span className={`rounded px-2 py-0.5 text-xs font-semibold ${ALERT_STATUS_CLASS[b.holat]}`}>{ALERT_STATUS[b.holat]}</span>
+          {b.asl_post?.holat === 'ochirilgan' && <DeletedBadge />}
           {b.takroriy > 0 && (
             <span className="rounded bg-sariq-bg px-2 py-0.5 text-xs font-semibold text-sariq">
               Takroriy: 30 kunda {b.takroriy + 1}-marta
@@ -264,6 +266,8 @@ function AlertView({ id }: { id: string }) {
             </div>
           </Card>
 
+          <EvidenceCard b={b} />
+
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <Card>
               <SectionTitle className="mb-3">Manba</SectionTitle>
@@ -284,6 +288,7 @@ function AlertView({ id }: { id: string }) {
 
             <Card>
               <SectionTitle className="mb-3">Hujjatlar va dalil</SectionTitle>
+              {b.asl_post?.holat === 'ochirilgan' && <DeletedBadge className="mb-3" />}
               <ul className="space-y-2 text-sm">
                 <li>
                   <Link to={`/natija/${h.id}`} className="font-medium text-brand hover:underline">

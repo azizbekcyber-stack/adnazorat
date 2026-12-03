@@ -248,3 +248,17 @@ def fetch_channel_info(channel: str) -> dict | None:
             if num:
                 subs = int(float(num.group(1).replace(",", "")) * {"K": 1e3, "M": 1e6}.get(num.group(2), 1))
     return {"nomi": title.text(strip=True), "obunachilar": subs}
+
+
+def post_exists(channel: str, pid: int | str) -> bool | None:
+    """Is a public post still on the channel? True / False (the page loaded, the post is not there: deleted) /
+    None (the page did not load: unknown)."""
+    pid = int(pid)
+    with client() as c:
+        html = fetch(c, f"{BASE}{channel}?before={pid + 1}", max_tries=2)
+    if not html:
+        return None
+    posts = parse_page(html, channel)
+    if any(p["id"] == pid or pid in dict(p.get("albom") or []) for p in posts):
+        return True
+    return False if posts else None  # an empty page (closed channel, layout change) says nothing

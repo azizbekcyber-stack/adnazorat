@@ -1483,7 +1483,103 @@ class Monitor:
                  "ommaviy": post.get("_ommaviy"),  # "Ommaviy tekshiruv #id": the bulk check that found it
                  **({"toifa": NATIVE} if (post.get("_tasnif") or {}).get("turi") == NATIVE else {})}
         self._save(f"alerts/{aid}.json", alert)
+        if rep.get("kirish_turi") == "video":
+            self.ensure_evidence(alert, rep)
         return aid
+
+    # -- evidence archive (app/evidence.py) --
+    @property
+    def evidence_dir(self) -> Path:
+        return Path(self.svc.data_dir) / "dalil"
+
+    def _evidence_card(self, a: dict) -> dict | None:
+        from . import evidence
+
+        note = a.get("dalil_paketi")
+        if not note:
+            return None
+        if note.get("xato"):
+            return note
+        return {**note, **(evidence.summary(evidence.manifest_of(self.evidence_dir, a["id"])) or {})}
+
+    def ensure_evidence(self, a: dict, rep: dict | None = None, who: str = "tizim") -> dict | None:
+        """Build the alert's evidence package (clip, key frames, transcript, caption, original, manifest with
+        SHA-256) and note it on the alert. A failure is logged, the alert stays. -> the alert's package note."""
+        from . import evidence
+
+        rep = rep or self.svc.load(a["hisobot_id"])
+        if rep.get("kirish_turi") != "video":
+            return None
+        try:
+            m = evidence.build(self.svc, a, rep, self.evidence_dir)
+        except Exception as e:  # noqa: BLE001 - no video file / ffmpeg error: the alert itself is not affected
+            self._error(f"dalil paketi {a['id']}: {type(e).__name__}: {str(e)[:200]}")
+            note = {"xato": f"{type(e).__name__}: {str(e)[:200]}", "vaqt": _now()}
+        else:
+            msha = evidence.sha256_file(self.evidence_dir / a["id"] / "manifest.json")
+            note = {"yaratildi": m["paket_yaratildi_utc"], "hisobot": rep["id"], "oraliq_s": m["oraliq_s"],
+                    "klip_oraliq_s": m["klip_oraliq_s"], "fayllar": len(m["fayllar"]) + 1, "manifest_sha256": msha}
+            self._audit_alert("dalil_paketi_yaratildi", a["id"], who, None, None,
+                              {"hisobot": rep["id"], "oraliq_s": m["oraliq_s"], "manifest_sha256": msha,
+                               "asl_video_sha256": m["asl_video"]["sha256"]})
+        p = self.dir / "alerts" / f"{a['id']}.json"
+        if p.exists():  # re-read: the caller may hold an older copy
+            cur = json.loads(p.read_text(encoding="utf-8"))
+            cur["dalil_paketi"] = note
+            self._save(f"alerts/{a['id']}.json", cur)
+        a["dalil_paketi"] = note
+        return note
+
+    def original_exists(self, a: dict) -> bool | None:
+        """Is the alert's post still published? True / False (deleted) / None (cannot tell: no API, demo, error)."""
+        pl = a.get("platforma", "telegram")
+        if a.get("demo"):
+            return None
+        try:
+            if pl == "instagram":
+                src = self.platform_sources.get("instagram")
+                if not hasattr(src, "fetch_page"):
+                    return None
+                since = (a.get("post_sanasi") or "")[:19]
+                after = None
+                for _ in range(6):  # newest first: stop at posts older than this one
+                    page, after = src.fetch_page(a["kanal"], after, 50)
+                    if any(str(x["id"]) == str(a["post_id"]) for x in page):
+                        return True
+                    if not after or (page and since and min(str(x["sana"])[:19] for x in page) < since):
+                        return False
+                return None
+            from .telegram import post_exists
+
+            return post_exists(a["kanal"], a["post_id"])
+        except Exception as e:  # noqa: BLE001 - network / API: unknown, checked again next time
+            self._error(f"asl post {a['id']}: {type(e).__name__}: {str(e)[:120]}")
+            return None
+
+    ORIGINAL_CHECK_DAYS = 7
+    ORIGINAL_CHECK_EVERY_H = 6.0
+
+    def check_originals(self, days: int | None = None, who: str = "tizim") -> list[dict]:
+        """The posts of the last `days` days' alerts: still published? A deleted one is marked on the alert
+        ("Asl post o'chirilgan · dalil arxivda saqlangan") and written to the audit log. -> one row per alert."""
+        since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days or self.ORIGINAL_CHECK_DAYS)).isoformat()
+        out = []
+        for a in self._alerts_raw():
+            if (a.get("yaratilgan") or "") < since or (a.get("asl_post") or {}).get("holat") == "ochirilgan":
+                continue
+            ok = self.original_exists(a)
+            state = {True: "bor", False: "ochirilgan", None: "nomalum"}[ok]
+            p = self.dir / "alerts" / f"{a['id']}.json"
+            cur = json.loads(p.read_text(encoding="utf-8"))
+            cur["asl_post"] = {"holat": state, "tekshirildi": _now()}
+            self._save(f"alerts/{a['id']}.json", cur)
+            if ok is False:
+                self._audit_alert("asl_post_ochirilgan", a["id"], who, None, None,
+                                  {"havola": (cur.get("material") or {}).get("havola"),
+                                   "dalil_paketi": bool((cur.get("dalil_paketi") or {}).get("yaratildi"))})
+            out.append({"id": a["id"], "kanal": a["kanal"], "post_id": str(a.get("post_id")), "holat": state})
+        self.status["asl_postlar_tekshirildi"] = _now()
+        return out
 
     # -- re-analysis with report versions --
     def report_history(self, a: dict) -> list[dict]:
@@ -1598,6 +1694,8 @@ class Monitor:
                       "tizim_sababi": f"Tizim tomonidan bekor qilindi (qoida {RULES_VERSION}): qayta tahlilda "
                                       "qoidabuzarlik belgisi qolmadi"})
         self._save(f"alerts/{aid}.json", a)
+        if rep.get("kirish_turi") == "video":
+            self.ensure_evidence(a, rep, who)
         after = {"hisobot_id": rep["id"], "versiya": version, "daraja": rep["daraja"], "holat": a["holat"],
                  "qoidalar": RULES_VERSION, **({"sabab": sabab} if sabab else {})}
         with open(self.dir / "audit.jsonl", "a", encoding="utf-8") as f:
@@ -1687,6 +1785,13 @@ class Monitor:
                 self.poll_once()
             except Exception as e:  # noqa: BLE001
                 self._error(f"tekshiruv: {type(e).__name__}: {e}")
+            last = self.status.get("asl_postlar_tekshirildi") or ""
+            due = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=self.ORIGINAL_CHECK_EVERY_H)).isoformat()
+            if last < due:
+                try:
+                    self.check_originals()
+                except Exception as e:  # noqa: BLE001
+                    self._error(f"asl postlar: {type(e).__name__}: {e}")
             wait = max(5.0, self.interval_min * 60)
             self.status["keyingi"] = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=wait)).isoformat(
                 timespec="seconds")
@@ -1817,6 +1922,7 @@ class Monitor:
                 "ommaviy": a.get("ommaviy"), "tizim_sababi": a.get("tizim_sababi"),
                 "qayta_baholash": a.get("qayta_baholash"), "hisobot_tarixi": self.report_history(a),
                 "toifa": a.get("toifa"), "tolov": a.get("tolov"),
+                "dalil_paketi": self._evidence_card(a), "asl_post": a.get("asl_post"),
                 "demo": bool(a.get("demo") or (rep.get("dalil") or {}).get("demo")),
                 "tahlil_rejimi": mode_label(rep), "hisobot": rep}
 

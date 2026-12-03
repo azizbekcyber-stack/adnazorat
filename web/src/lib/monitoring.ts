@@ -142,6 +142,8 @@ export interface Alert {
   hisobot_tarixi?: ReportVersion[] // qayta tahlil: v1, v2, ... (eskilari o'chirilmaydi)
   toifa?: typeof NATIVE | null // yashirin reklama ehtimoli: daraja va jarima yo'q, to'lov fakti kutilmoqda
   tolov?: { tasdiqlandi: boolean; kim: string; vaqt: string; izoh: string | null } | null
+  dalil_paketi?: EvidencePackage | null // video: klip, kadrlar, transkript, manifest (SHA-256)
+  asl_post?: { holat: 'bor' | 'ochirilgan' | 'nomalum'; tekshirildi: string } | null
   kanal?: string // manba username (inspektor tur tuzatishi uchun)
   post_id?: string
 }
@@ -617,6 +619,21 @@ export function byOpenCases(a: MonitoringSource, b: MonitoringSource) {
     a.nomi.localeCompare(b.nomi)
   )
 }
+
+/** Dalil paketi (server: app/evidence.py): post o'chirilsa ham qoladi. */
+export interface EvidencePackage {
+  yaratildi?: string
+  xato?: string
+  oraliq_s?: [number, number]
+  klip_oraliq_s?: [number, number]
+  manifest_sha256?: string
+  olingan_vaqt_utc?: string | null
+  asl_video?: { nom: string; sha256: string; bayt: number; saqlandi: boolean; izoh?: string }
+  fayllar?: { nom: string; sha256: string; bayt: number }[]
+}
+
+export const evidenceZip = (id: string) => `/api/monitoring/alerts/${encodeURIComponent(id)}/dalil.zip`
+export const DELETED_NOTE = "Asl post o'chirilgan · dalil arxivda saqlangan"
 
 /** Bildirishnoma hisobotining bitta versiyasi (server: Monitor.report_history). */
 export interface ReportVersion {

@@ -20,6 +20,7 @@ import {
   getSources,
   MATERIAL,
   NATIVE,
+  DELETED_NOTE,
   getPlainPosts,
   PLATFORM,
   sortAlerts,
@@ -478,6 +479,11 @@ function AlertCard({ q }: { q: AlertRow }) {
             {q.tahlil_rejimi && <span className="text-slate-400">· {q.tahlil_rejimi}</span>}
             {!!q.taxminlar && <span className="text-slate-400">· {q.taxminlar} tekshirilmagan taxmin</span>}
             <span className="ml-auto flex gap-1.5">
+              {q.asl_post?.holat === 'ochirilgan' && (
+                <span className="rounded bg-slate-900 px-1.5 py-0.5 font-medium text-white" title={DELETED_NOTE}>
+                  post o'chirilgan · dalil saqlangan
+                </span>
+              )}
               {q.takroriy > 0 && <span className="rounded bg-sariq-bg px-1.5 py-0.5 font-medium text-sariq">takroriy</span>}
               {q.holat !== 'yangi' && (
                 <span className={`rounded px-1.5 py-0.5 font-medium ${ALERT_STATUS_CLASS[q.holat]}`}>{ALERT_STATUS[q.holat]}</span>
