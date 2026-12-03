@@ -39,7 +39,8 @@ from .law import ROOT
 from .video import VIDEO_NOTE, VideoError
 
 PIPELINE_VERSION = "va3"  # the ad-segment search (prompt A) cache
-RESULT_VERSION = "va4"  # the final result cache: va4 = claim check per finding + per-finding time ranges
+RESULT_VERSION = "va5"  # the final result cache: va4 = claim check per finding + per-finding time ranges;
+# va5 = frames OCR'd also flipped (mirror / selfie text), native-integration signals
 LLM_MODES = ("claude", "claude_only", "local", "deepseek")
 MAX_SECONDS = 180.0  # inspector videos (docs/17, X9); a citizen's video: 60 s (app/complaints.py)
 MAX_FRAMES = 12
@@ -612,6 +613,55 @@ class ScreenLine:
     key: str
     score: float
     occurrences: list[tuple[int, float, list]] = field(default_factory=list)  # (frame index, t, box)
+    mirrored: bool = False  # read from the horizontally flipped frame (a selfie camera or a mirror)
+
+
+MIRROR_MIN_SCORE = 0.80  # a line found only in the flipped frame is kept from this confidence on
+
+
+def _bbox(box: list) -> tuple[float, float, float, float]:
+    xs, ys = [p[0] for p in box], [p[1] for p in box]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _overlap(a: list, b: list) -> float:
+    """Intersection over the smaller box (a flipped reading may cover a slightly different area)."""
+    ax0, ay0, ax1, ay1 = _bbox(a)
+    bx0, by0, bx1, by1 = _bbox(b)
+    w, h = min(ax1, bx1) - max(ax0, bx0), min(ay1, by1) - max(ay0, by0)
+    if w <= 0 or h <= 0:
+        return 0.0
+    small = min((ax1 - ax0) * (ay1 - ay0), (bx1 - bx0) * (by1 - by0)) or 1.0
+    return w * h / small
+
+
+def ocr_both_ways(ocr, path: str) -> list:
+    """OCR of a frame as it is and flipped horizontally (text seen in a mirror or by a selfie camera is reversed).
+    Where the two readings cover the same place, the one with the higher confidence is kept; a line found only in
+    the flipped frame is kept when it is read confidently. Flipped lines get their box mapped back to the frame and
+    .mirrored = True. -> lines (objects with text, box, score, mirrored)."""
+    import cv2
+
+    o = ocr(path)
+    lines = list(o.lines)
+    for ln in lines:
+        ln.mirrored = False
+    img = cv2.imread(path)
+    if img is None:
+        return lines
+    width = img.shape[1]
+    m = ocr(cv2.flip(img, 1))
+    for ml in m.lines:
+        tl, tr, br, bl = ml.box  # flipped back: x -> width - x; the corners swap left/right
+        ml.box = [[width - tr[0], tr[1]], [width - tl[0], tl[1]], [width - bl[0], bl[1]], [width - br[0], br[1]]]
+        ml.mirrored = True
+        same = [ln for ln in lines if _overlap(ln.box, ml.box) >= 0.5]
+        if same:
+            if ml.score > max(ln.score for ln in same):
+                lines = [ln for ln in lines if ln not in same] + [ml]
+        elif ml.score >= MIRROR_MIN_SCORE:
+            lines.append(ml)
+    return lines
 
 
 def ocr_frames(frames: list[dict], frames_dir: Path, ocr) -> tuple[list[ScreenLine], list[int]]:
@@ -622,18 +672,19 @@ def ocr_frames(frames: list[dict], frames_dir: Path, ocr) -> tuple[list[ScreenLi
     lines: list[ScreenLine] = []
     counts = []
     for fr in frames:
-        o = ocr(str(frames_dir / f"{fr['indeks']}.jpg"))
-        counts.append(len(o.lines))
-        for line in o.lines:
+        read = ocr_both_ways(ocr, str(frames_dir / f"{fr['indeks']}.jpg"))
+        counts.append(len(read))
+        for line in read:
             key = fold_key(line.text)
             if len(key.replace(" ", "")) < 2:
                 continue
             same = next((ln for ln in lines if fuzz.ratio(key, ln.key) >= MERGE_RATIO), None)
             if same is None:
-                same = ScreenLine(line.text, key, line.score)
+                same = ScreenLine(line.text, key, line.score, mirrored=bool(getattr(line, "mirrored", False)))
                 lines.append(same)
             elif line.score > same.score and len(line.text) >= len(same.text):
                 same.text, same.score = line.text, line.score
+                same.mirrored = bool(getattr(line, "mirrored", False))
             same.occurrences.append((fr["indeks"], fr["vaqt_s"], line.box))
     return lines, counts
 
@@ -895,7 +946,9 @@ class VideoAdsPipeline:
             "olingan_kadrlar": len(frames),
             "kadrlar": [{**f, "satrlar": counts[i]} for i, f in enumerate(frames)],
             "satrlar": [{"matn": ln.text, "birinchi_vaqt_s": round(ln.occurrences[0][1], 2),
-                         "kadrlar": sorted({o[0] for o in ln.occurrences})} for ln in lines],
+                         "kadrlar": sorted({o[0] for o in ln.occurrences}),
+                         "vaqtlar": sorted({round(o[1], 2) for o in ln.occurrences}),
+                         **({"teskari": True} if ln.mirrored else {})} for ln in lines],
             "ocr_vaqt_ms": round(stages["ocr_ms"], 1),
             "nutq": transcript if transcript.get("segmentlar") else None,
             "nutq_holati": transcript.get("manba") or transcript.get("xato") or "yo'q",
