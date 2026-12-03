@@ -55,7 +55,13 @@ POST_LINK = re.compile(r"https?://(?:www\.)?t\.me/(?:s/)?([A-Za-z][A-Za-z0-9_]{3
 REPORT_ID = re.compile(r"^[0-9a-f]{12}$")
 ONLY_LINK = re.compile(r"^\s*(https?://\S+|(?:www\.)?[\w-]+\.[a-z]{2,}/\S*)\s*$", re.IGNORECASE)
 CHANNEL_LINK = re.compile(r"^(?:https?://)?(?:www\.)?t\.me/(?:s/)?([A-Za-z][A-Za-z0-9_]{3,})/?$", re.IGNORECASE)
-LINK_CANNOT_OPEN = ("Bu havolani bot ocha olmaydi: Instagram, TikTok va boshqa saytlardan material yuklab olinmaydi. "
+ACCOUNT_NAME = re.compile(r"^@?([A-Za-z0-9._]{1,30})$")
+INSTAGRAM_ACCOUNT_LINK = re.compile(r"^(?:https?://)?(?:www\.)?instagram\.com/([A-Za-z0-9._]{1,30})/?(?:\?\S*)?$",
+                                    re.IGNORECASE)
+IG_WAIT_S = 600.0  # the account name for an Instagram link is awaited this long
+IG_ASK = ("Bu reel qaysi akkauntniki? Akkaunt nomini yozing, masalan: casino_uz yoki @casino_uz. "
+          "(Instagram API postni faqat akkaunt bo'yicha topadi.)")
+LINK_CANNOT_OPEN = ("Bu havolani bot ocha olmaydi: TikTok va boshqa saytlardan material yuklab olinmaydi. "
                     "Reklamaning skrinshotini yoki ekran yozuvini (video) shu yerga yuboring, tekshiraman.")
 VIDEO_TYPES = {"video/mp4", "video/quicktime", "video/webm"}
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
@@ -113,6 +119,23 @@ def link_problem(text: str | None, inspector: bool) -> str | None:
                 "Bu kanal havolasi. Reklama qilingan postning havolasini yuboring (postni bosib ushlab, \"Copy link\"): "
                 f"https://t.me/{ch.group(1)}/123 kabi, yoki postni forward qiling.")
     return LINK_CANNOT_OPEN
+
+
+def instagram_link(text: str | None) -> tuple[str, str | None] | None:
+    """A message that is only an Instagram post/reel link -> (link, account in the link or None)."""
+    from .link_check import IG_POST_RE, IG_RESERVED
+
+    m = IG_POST_RE.match((text or "").strip())
+    if not m:
+        return None
+    user = m.group(1)
+    return (text or "").strip(), (user.lower() if user and user.lower() not in IG_RESERVED else None)
+
+
+def instagram_account(text: str | None) -> str | None:
+    """ "casino_uz", "@casino_uz" or "instagram.com/casino_uz" -> "casino_uz"; anything else -> None."""
+    m = INSTAGRAM_ACCOUNT_LINK.match((text or "").strip()) or ACCOUNT_NAME.match((text or "").strip())
+    return m.group(1).lower() if m else None
 
 
 def forward_link(message: dict) -> str | None:
@@ -224,6 +247,7 @@ class Bot:
         self._admin_token = admin_token or None
         self.waiting: dict[int, tuple[str, float]] = {}  # citizen -> (SARIQ draft waiting for evidence, deadline)
         self.recent: dict[int, list[float]] = {}  # citizen -> times of materials today (checked before downloads)
+        self.ig_waiting: dict[int, tuple[str, float]] = {}  # user -> (Instagram link waiting for its account, deadline)
         # updates run in WORKERS threads (docs/17, T2): one citizen's video does not keep everybody waiting. Each
         # user has a queue with at most one worker on it: their messages are handled one by one, in order.
         self.pool = ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="bot")
@@ -353,6 +377,8 @@ class Bot:
         if text.startswith("/kanal"):
             self.scan(chat, text.split(maxsplit=1)[1] if len(text.split(maxsplit=1)) > 1 else "")
             return
+        if self.instagram_step(chat, user, msg, None):
+            return
         caption = msg.get("caption") or ""
         link = forward_link(msg) or post_link(text) or (post_link(caption) if not (msg.get("photo") or msg.get("video")) else None)
         doc = msg.get("document") or {}
@@ -414,6 +440,45 @@ class Bot:
         self.send(chat, format_scan(job))
 
     # ------------------------------------------------------------------ citizens (open bot, docs/11)
+    # ------------------------------------------------------------------ Instagram (the API's Graph API token)
+    def instagram_step(self, chat: int, user: int, msg: dict, citizen: dict | None) -> bool:
+        """An Instagram post link, or the account name the bot asked for. True if the message was handled here.
+        The API finds a post by its account (Business Discovery), so a link without one makes the bot ask."""
+        text = (msg.get("text") or "").strip()
+        if msg.get("photo") or msg.get("video") or msg.get("document"):
+            self.ig_waiting.pop(user, None)
+            return False
+        ig = instagram_link(text)
+        if ig:
+            url, account = ig
+            if not account:
+                self.ig_waiting[user] = (url, time.monotonic() + IG_WAIT_S)
+                self.send(chat, IG_ASK)
+                return True
+            self.instagram(chat, user, url, account, citizen)
+            return True
+        pending = self.ig_waiting.pop(user, None)
+        account = instagram_account(text)
+        if pending and pending[1] > time.monotonic() and account:
+            self.instagram(chat, user, pending[0], account, citizen)
+            return True
+        if account is not None and INSTAGRAM_ACCOUNT_LINK.match(text):
+            self.send(chat, "Bu akkaunt havolasi. Bitta post yoki reel havolasini yuboring "
+                            "(postda \"Ulashish\" → \"Havolani nusxalash\").")
+            return True
+        return False
+
+    def instagram(self, chat: int, user: int, url: str, account: str, citizen: dict | None) -> None:
+        if citizen is not None and not self.citizen_rate_ok(chat, user):
+            return
+        self.send(chat, f"Instagram post @{account} akkauntidan olinmoqda va tekshirilmoqda, bu 1-3 daqiqa oladi…")
+        body = {"havola": url, "akkaunt": account}
+        if citizen is None:
+            self.answer(chat, self.call_api("POST", "/api/analyze/url", json=body, timeout=600.0))
+        else:
+            self.citizen_answer(chat, user, self.call_api("POST", "/api/complaints/submit/text",
+                                                          json={**citizen, **body}, timeout=600.0))
+
     def citizen_rate_ok(self, chat: int, user: int) -> bool:
         """The API's per-citizen limits, checked here too before anything is downloaded from Telegram."""
         from .complaints import MATERIAL_PER_DAY, MATERIAL_PER_MINUTE, too_many_text
@@ -449,6 +514,10 @@ class Bot:
             return
         if text.startswith("/"):
             self.send(chat, CITIZEN_HELP)  # inspector commands (/kanal ...) are not for citizens
+            return
+        username = (msg.get("from") or {}).get("username")
+        if self.instagram_step(chat, user, msg, {"telegram_id": user, **({"username": username} if username else {})}):
+            self.waiting.pop(user, None)
             return
         doc = msg.get("document") or {}
         mime = (doc.get("mime_type") or "").lower()

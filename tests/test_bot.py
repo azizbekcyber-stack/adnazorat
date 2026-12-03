@@ -558,7 +558,7 @@ class TestBotShowsApiReason(unittest.TestCase):
 
 
 class TestLinksTheBotCannotOpen(unittest.TestCase):
-    def test_instagram_link_is_not_analysed_as_text(self):
+    def test_tiktok_link_is_not_analysed_as_text(self):
         from app.bot import LINK_CANNOT_OPEN
 
         for user, allowed in ((42, (42,)), (7, (42,))):
@@ -566,7 +566,7 @@ class TestLinksTheBotCannotOpen(unittest.TestCase):
             from app.bot import Bot
 
             bot = Bot(TOKEN, set(allowed), client=httpx.Client(transport=httpx.MockTransport(world)), citizens=True)
-            bot.handle(_msg("https://www.instagram.com/reel/DX0uISSxAoF/", user=user))
+            bot.handle(_msg("https://www.tiktok.com/@shop/video/7400000000000000000", user=user))
             self.assertEqual(world.api(), [])
             self.assertEqual(world.sent_texts(), [LINK_CANNOT_OPEN])
 
@@ -586,3 +586,53 @@ class TestLinksTheBotCannotOpen(unittest.TestCase):
         bot.citizen_answer(900, 7, r)
         self.assertTrue(world.sent_texts()[0].startswith("🔎 Topildi"))
         self.assertTrue(world.sent_texts()[0].endswith("Yuboraymi?"))
+
+
+class TestInstagramLinks(unittest.TestCase):
+    """The bot sends Instagram links to the API (its Graph API token); a link without the account makes it ask."""
+
+    REEL = "https://www.instagram.com/reel/DX0uISSxAoF/"
+
+    def test_inspector_reel_without_account_asks_then_checks(self):
+        from app.bot import IG_ASK
+
+        world = FakeWorld()
+        bot = _bot(world)
+        bot.handle(_msg(self.REEL))
+        self.assertEqual(world.api(), [])
+        self.assertEqual(world.sent_texts(), [IG_ASK])
+        bot.handle(_msg("@Casino_UZ"))
+        call = world.api()[0]
+        self.assertEqual(call.url.path, "/api/analyze/url")
+        self.assertEqual(json.loads(call.content), {"havola": self.REEL, "akkaunt": "casino_uz"})
+        self.assertIn("QIZIL", world.sent_texts()[-1])
+
+    def test_link_with_account_is_checked_at_once(self):
+        world = FakeWorld()
+        _bot(world).handle(_msg("https://www.instagram.com/casino_uz/reel/DX0uISSxAoF/?igsh=x"))
+        self.assertEqual(json.loads(world.api()[0].content)["akkaunt"], "casino_uz")
+
+    def test_other_message_drops_the_question(self):
+        world = FakeWorld()
+        bot = _bot(world)
+        bot.handle(_msg(self.REEL))
+        bot.handle(_msg("iPhone 15 Pro atigi 899$!"))  # not an account name: an ad text, analysed as usual
+        self.assertEqual(world.api()[0].url.path, "/api/analyze/text")
+        bot.handle(_msg("casino_uz"))  # the question is gone: a plain word is ad text now
+        self.assertEqual(world.api()[1].url.path, "/api/analyze/text")
+
+    def test_citizen_reel_goes_to_the_gate_with_account(self):
+        world = CitizenWorld()
+        bot = _citizen_bot(world)
+        bot.handle(_msg(self.REEL, user=7))
+        bot.handle(_msg("casino_uz", user=7))
+        call = world.api()[0]
+        self.assertEqual(call.url.path, "/api/complaints/submit/text")
+        body = json.loads(call.content)
+        self.assertEqual((body["telegram_id"], body["havola"], body["akkaunt"]), (7, self.REEL, "casino_uz"))
+
+    def test_account_link_asks_for_a_post(self):
+        world = FakeWorld()
+        _bot(world).handle(_msg("https://www.instagram.com/casino_uz/"))
+        self.assertEqual(world.api(), [])
+        self.assertIn("post yoki reel havolasini", world.sent_texts()[0])

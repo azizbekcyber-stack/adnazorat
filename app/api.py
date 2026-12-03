@@ -89,6 +89,10 @@ DEFAULT_MODELS_DIR = ROOT / "models"  # evaluation reports for /api/benchmark
 DEFAULT_WEB_DIST = ROOT / "web" / "dist"  # Lochinbek's built UI (npm run build); the code session never writes web/
 MAX_UPLOAD = 15 * 1024 * 1024
 MAX_TEXT = 20_000
+IG_NEED_ACCOUNT = ("Bu Instagram havolasida akkaunt nomi yo'q. Instagram API postni faqat akkaunt nomi bo'yicha topadi: "
+                   "akkaunt nomini ham yuboring (akkaunt maydoni).")
+IG_NOT_BUSINESS_BOT = ("@{u} Business yoki Creator akkaunt emas (yoki bunday akkaunt yo'q): Instagram API uning "
+                       "postlarini bermaydi. Reklamaning ekran yozuvini (video) yoki skrinshotini yuboring.")
 IMAGE_TYPES = {"image/jpeg": ".jpg", "image/jpg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 VIDEO_TYPES = {"video/mp4": ".mp4", "video/quicktime": ".mov", "video/webm": ".webm"}
 MAX_VIDEO = 100 * 1024 * 1024
@@ -184,8 +188,9 @@ class LinkCheckRequest(BaseModel):
 
 class UrlRequest(BaseModel):
     havola: str = Field(..., min_length=8, max_length=500, validation_alias=AliasChoices("havola", "url"),
-                        description="Ochiq Telegram post havolasi: https://t.me/<kanal>/<id>")
+                        description="Ochiq Telegram post havolasi (https://t.me/<kanal>/<id>) yoki Instagram post/reel")
     majburiy: bool = True
+    akkaunt: str | None = Field(None, max_length=64, description="Instagram havolasida akkaunt nomi bo'lmasa")
 
 
 class SourceAdd(BaseModel):
@@ -243,7 +248,8 @@ class ComplaintText(BaseModel):
     matn: str | None = Field(None, max_length=MAX_TEXT, validation_alias=AliasChoices("matn", "text"),
                              description="Reklama matni (yoki havola, bittasi)")
     havola: str | None = Field(None, max_length=500, validation_alias=AliasChoices("havola", "url"),
-                               description="Ochiq Telegram post havolasi: https://t.me/<kanal>/<id>")
+                               description="Ochiq Telegram post havolasi yoki Instagram post/reel havolasi")
+    akkaunt: str | None = Field(None, max_length=64, description="Instagram havolasida akkaunt nomi bo'lmasa")
     dalil_matn: str | None = Field(None, max_length=2000,
                                    description="Fuqaroning qo'shimcha dalili: qayerda ko'rdi, eski narx va hokazo")
 
@@ -1266,12 +1272,71 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             raise HTTPException(404, "Vazifa topilmadi")
         return job
 
-    def analyze_link(havola: str, majburiy: bool, dalil_extra: dict | None = None, llm: str = "full") -> dict:
-        from . import telegram
+    def analyze_instagram(havola: str, akkaunt: str | None, majburiy: bool, dalil_extra: dict | None,
+                          llm: str) -> dict:
+        """One Instagram post or reel through the Graph API (Business Discovery, the server's IG_ACCESS_TOKEN): the
+        account's last IG_SEARCH_LIMIT media are read and the post is found by its shortcode, so the account name is
+        needed (from the link or `akkaunt`). Video -> the video pipeline, else the image, else the caption."""
+        from .link_check import IG_POST_RE, IG_RESERVED, IG_SEARCH_LIMIT, LinkError
+        from .monitoring import DownloadError
 
+        m = IG_POST_RE.match(havola.strip())
+        user = m.group(1) or "" if m else ""
+        user = ("" if user.lower() in IG_RESERVED else user) or (akkaunt or "").strip().lstrip("@")
+        user = user.removeprefix("https://").removeprefix("www.").removeprefix("instagram.com/").strip("/").lower()
+        if not m or not re.fullmatch(r"[a-z0-9._]{1,30}", user):
+            raise HTTPException(422, IG_NEED_ACCOUNT)
+        try:
+            src = svc.link_checker.ig_source_factory(IG_SEARCH_LIMIT)
+            posts = src.fetch(user)
+        except LinkError as e:
+            raise HTTPException(502, str(e)) from None
+        except Exception as e:  # noqa: BLE001 - not Business/Creator (kod 110), token, limit, network
+            text = str(e)
+            private = "(kod 110)" in text or "Invalid user" in text or "kod 100)" in text
+            raise HTTPException(502, IG_NOT_BUSINESS_BOT.format(u=user) if private
+                                else f"Instagram postlari olinmadi: {text[:200]}") from None
+        code = m.group(3)
+        post = next((p for p in posts if f"/{code}" in (p.get("havola") or "")), None)
+        if post is None:
+            raise HTTPException(404, f"Post @{user} akkauntining oxirgi {IG_SEARCH_LIMIT} ta posti ichida topilmadi: "
+                                     f"akkaunt nomini tekshiring yoki reklamaning ekran yozuvini yuboring.")
+        try:
+            src.load_media(post)
+        except DownloadError:
+            pass  # load_ig_media records the reasons in post["yuklash_xatosi"]
+        extra = {"post_sanasi": post.get("sana"), "platforma": "instagram", **(dalil_extra or {})}
+        if post.get("yuklash_xatosi"):
+            extra["yuklash_xatosi"] = post["yuklash_xatosi"]
+        kw = {"kanal": user, "sana": (post.get("sana") or "")[:10] or None, "havola": post.get("havola") or havola,
+              "majburiy": majburiy, "dalil_extra": extra, "llm": llm}
+        caption = post.get("matn") or ""
+        if post.get("video"):
+            from .video import VideoError
+
+            try:
+                return svc.analyze_video(post["video"], post.get("video_ext") or ".mp4", izoh_matn=caption,
+                                         fayl_nomi=f"{user}_{post['id']}.mp4", egasi=[user], **kw)
+            except VideoError as e:  # too long or broken: the caption is still checked
+                extra["video_xato"] = str(e)
+        if post.get("rasm"):
+            return svc.analyze_image(post["rasm"], post.get("rasm_ext") or ".jpg", izoh_matn=caption,
+                                     kirish_turi="havola", **kw)
+        if caption.strip():
+            return svc.analyze_text(caption, kirish_turi="havola", **kw)
+        raise HTTPException(502, "Post media'si yuklab olinmadi va matni yo'q: reklamaning ekran yozuvini yuboring.")
+
+    def analyze_link(havola: str, majburiy: bool, dalil_extra: dict | None = None, llm: str = "full",
+                     akkaunt: str | None = None) -> dict:
+        from . import telegram
+        from .link_check import IG_POST_RE
+
+        if IG_POST_RE.match((havola or "").strip()):
+            return analyze_instagram(havola, akkaunt, majburiy, dalil_extra, llm)
         if telegram.parse_post_link(havola) is None:
-            raise HTTPException(422, "Hozircha faqat ochiq Telegram post havolasi (https://t.me/<kanal>/<id>). "
-                                     "Instagram va TikTok video bosqichida (yt-dlp) qo'shiladi.")
+            raise HTTPException(422, "Ochiq Telegram post havolasi (https://t.me/<kanal>/<id>) yoki Instagram post "
+                                     "havolasi (https://www.instagram.com/reel/<kod>/) kerak. TikTok hozircha yo'q: "
+                                     "ekran yozuvini yuboring.")
         post = telegram.fetch_post(havola)
         if post is None:
             raise HTTPException(502, "Post olinmadi: kanal ochiq emas, post o'chirilgan yoki internet yo'q")
@@ -1290,7 +1355,7 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
 
     @app.post("/api/analyze/url", tags=["tahlil"])
     def analyze_url(req: UrlRequest) -> dict:
-        return analyze_link(req.havola, req.majburiy)
+        return analyze_link(req.havola, req.majburiy, akkaunt=req.akkaunt)
 
     # ------------------------------------------------------------ link check (the "Havola" tab): last N posts
     @app.get("/api/links/detect", tags=["havola"])
@@ -1837,7 +1902,16 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         if bool(text) == bool(req.havola):
             raise HTTPException(422, "Reklama matnini yoki post havolasini yuboring (bittasini)")
         gate_call(svc.get_complaints().admit, req.telegram_id)  # per-citizen limits, before any analysis
-        if req.havola:
+        from .link_check import IG_POST_RE
+
+        if req.havola and IG_POST_RE.match(req.havola.strip()):  # a reel is a video: one citizen video at a time
+            if not svc.citizen_video_lock.acquire(blocking=False):
+                raise HTTPException(429, "Hozir boshqa video tekshirilmoqda. 2-3 daqiqadan keyin qayta yuboring.")
+            try:
+                report = analyze_link(req.havola, True, citizen_mark, llm=citizen_llm(), akkaunt=req.akkaunt)
+            finally:
+                svc.citizen_video_lock.release()
+        elif req.havola:
             report = analyze_link(req.havola, True, citizen_mark, llm=citizen_llm())
         else:
             report = svc.analyze_text(text, majburiy=True, dalil_extra=citizen_mark, llm=citizen_llm())

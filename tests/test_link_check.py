@@ -282,3 +282,41 @@ class TestOwnProductNoHiddenAd(Base):
         self.assertEqual(d["registr_turi"], "brend")
         self.assertIsNone(api.get("/api/links/detect", params={"havola": "@yangi_kanal"}).json()["registr_turi"])
         self.assertEqual(api.post("/api/links/check", json={"havola": "@yangi_kanal", "turi": "x"}).status_code, 422)
+
+
+class TestAnalyzeInstagramPost(Base):
+    """POST /api/analyze/url with an Instagram link: the post is found by shortcode among the account's media."""
+
+    POST = {"platforma": "instagram", "kanal": "casino_uz", "id": "1", "sana": "2026-12-01T10:00:00+0000",
+            "matn": "1WIN onlayn kazino! Birinchi depozitga 500% bonus. Promokod WIN500",
+            "havola": "https://www.instagram.com/reel/DX0uISSxAoF/", "media_turi": "VIDEO", "media_url": None}
+
+    def api(self, ig):
+        from fastapi.testclient import TestClient
+
+        self.checker(ig=ig)
+        return TestClient(self.app)
+
+    def test_reel_found_by_account_and_checked(self):
+        api = self.api(FakeIg([dict(self.POST, id="2", havola="https://www.instagram.com/p/OTHER1/"), self.POST]))
+        r = api.post("/api/analyze/url", json={"havola": "https://www.instagram.com/reel/DX0uISSxAoF/",
+                                               "akkaunt": "@Casino_UZ"})
+        self.assertEqual(r.status_code, 200, r.text)
+        rep = r.json()
+        self.assertEqual(rep["daraja"], "QIZIL")
+        self.assertEqual(rep["dalil"]["platforma"], "instagram")
+
+    def test_errors_are_short_and_helpful(self):
+        from app.monitoring import SourceError
+
+        reel = "https://www.instagram.com/reel/DX0uISSxAoF/"
+        api = self.api(FakeIg([self.POST]))
+        r = api.post("/api/analyze/url", json={"havola": reel})
+        self.assertEqual(r.status_code, 422)
+        self.assertIn("akkaunt nomi yo'q", r.json()["detail"])
+        api = self.api(FakeIg([]))
+        self.assertEqual(api.post("/api/analyze/url", json={"havola": reel, "akkaunt": "x_uz"}).status_code, 404)
+        api = self.api(FakeIg(error=SourceError("Instagram API xatosi 400: Invalid user id (kod 110)")))
+        r = api.post("/api/analyze/url", json={"havola": reel, "akkaunt": "texnomart.uz"})
+        self.assertEqual(r.status_code, 502)
+        self.assertIn("Business yoki Creator", r.json()["detail"])
