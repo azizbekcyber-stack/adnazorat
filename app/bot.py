@@ -33,6 +33,7 @@ import logging
 import os
 import re
 import time
+import traceback
 from typing import Any
 from urllib.parse import quote
 
@@ -279,6 +280,8 @@ class Bot:
 
     # ------------------------------------------------------------------ handlers
     def handle(self, update: dict) -> None:
+        """One update. No error stops the bot (docs/17, X6): it is logged (token hidden) and the user gets a short
+        message."""
         try:
             if "callback_query" in update:
                 self.on_callback(update["callback_query"])
@@ -286,13 +289,19 @@ class Bot:
                 self.on_message(update["message"])
         except BotError as e:
             log.warning("xato: %s", self._hide(str(e)))
-            chat = ((update.get("message") or (update.get("callback_query") or {}).get("message") or {})
-                    .get("chat") or {}).get("id")
-            if chat is not None:
-                try:
-                    self.send(chat, "Fayl juda katta: bot 20 MB gacha qabul qiladi." if str(e) == "katta" else ERROR)
-                except BotError:
-                    pass
+            self._apologise(update, "Fayl juda katta: bot 20 MB gacha qabul qiladi." if str(e) == "katta" else ERROR)
+        except Exception:  # noqa: BLE001 - a broken answer or a strange update: the next updates still work
+            log.error("kutilmagan xato: %s", self._hide(traceback.format_exc()))
+            self._apologise(update, ERROR)
+
+    def _apologise(self, update: dict, text: str) -> None:
+        chat = (((update.get("message") or (update.get("callback_query") or {}).get("message") or {})
+                 .get("chat") or {}).get("id"))
+        if chat is not None:
+            try:
+                self.send(chat, text)
+            except Exception:  # noqa: BLE001 - Telegram itself is down: nothing more to do
+                pass
 
     def on_message(self, msg: dict) -> None:
         chat = msg["chat"]["id"]
@@ -591,12 +600,19 @@ class Bot:
                 else "yopiq rejim: faqat ruxsat ro'yxati")
         log.info("bot ishga tushdi; %s; API %s; inspektorlar: %d", mode, self.api, len(self.allowed))
         while True:
-            try:
-                self.poll_once(timeout=OUTBOX_EVERY_S)
-                self.deliver()
-            except BotError as e:
-                log.warning("%s", self._hide(str(e)))
-                time.sleep(3.0)
+            self.step()
+
+    def step(self) -> None:
+        """One long poll and the outbox. Errors are logged and the loop goes on (docs/17, X6)."""
+        try:
+            self.poll_once(timeout=OUTBOX_EVERY_S)
+            self.deliver()
+        except BotError as e:
+            log.warning("%s", self._hide(str(e)))
+            time.sleep(3.0)
+        except Exception:  # noqa: BLE001 - e.g. a non-JSON answer of Telegram: wait a little, try again
+            log.error("kutilmagan xato: %s", self._hide(traceback.format_exc()))
+            time.sleep(3.0)
 
 
 def main() -> int:

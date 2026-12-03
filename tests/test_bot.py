@@ -2,6 +2,7 @@
 import json
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import httpx
 
@@ -355,6 +356,33 @@ class TestCitizenBot(unittest.TestCase):
         self.assertEqual(call.headers["x-admin-ism"], "%40insp")
         self.assertIn("tasdiqlandi", world.sent_texts()[-1])
         self.assertNotIn("ADMIN-SECRET", bot._hide("so'rov ADMIN-SECRET bilan"))
+
+
+class TestBotSurvives(unittest.TestCase):
+    """X6 (docs/17): no error stops the bot; nobody would start it again."""
+
+    def test_unexpected_errors_do_not_stop_the_bot(self):
+        from app.bot import ERROR, Bot
+
+        world = FakeWorld()
+
+        def broken_api(request):
+            if request.url.host == "127.0.0.1":
+                world.calls.append(request)
+                return httpx.Response(200, content=b"<html>proxy xatosi</html>")  # not JSON: ValueError
+            return world(request)
+
+        bot = Bot(TOKEN, {42}, client=httpx.Client(transport=httpx.MockTransport(broken_api)))
+        with self.assertLogs("ai17.bot", level="ERROR") as logs:
+            bot.handle(_msg("matn"))
+            self.assertEqual(world.sent_texts()[-1], ERROR)  # a short answer, no traceback
+            bot.handle({"update_id": 9, "message": {}})  # a strange update (no chat): KeyError, caught
+            with mock.patch.object(bot, "poll_once", side_effect=RuntimeError(f"bot{TOKEN} ishlamadi")),                     mock.patch("app.bot.time.sleep") as pause:
+                bot.step()  # the loop goes on after a pause
+        pause.assert_called_once()
+        self.assertEqual(len(logs.output), 3)
+        self.assertFalse([line for line in logs.output if TOKEN in line])  # the token never reaches the log
+        self.assertNotIn(TOKEN, "".join(world.sent_texts()))
 
 
 if __name__ == "__main__":
