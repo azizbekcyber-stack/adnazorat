@@ -207,7 +207,15 @@ function AlertView({ id }: { id: string }) {
               {b.qamrov?.son != null ? <ReachLabel r={b.qamrov} className="text-slate-600" /> : b.material.korishlar != null && <span>· {num(b.material.korishlar)} ko'rish</span>}
               {b.material.video_qolda && (
                 <span className="font-semibold text-amber-700">
-                  · Video API'dan olinmadi: faqat matn va muqova tekshirildi, videoni qo'lda yuklang (Tekshirish → Video)
+                  · Video API'dan olinmadi: faqat matn va muqova tekshirildi.{' '}
+                  <Link
+                    to={`/tekshirish?tur=video&yozish=1&bildirishnoma=${b.id}&kanal=${encodeURIComponent(b.kanal ?? "")}${
+                      b.material.havola ? `&havola=${encodeURIComponent(b.material.havola)}` : ''
+                    }`}
+                    className="text-brand underline"
+                  >
+                    Ekrandan yozib tekshirish →
+                  </Link>
                 </span>
               )}
               {b.material.yuklash_xatosi && (

@@ -135,6 +135,31 @@ class TestEvidence(unittest.TestCase):
         self.assertEqual((m["asl_video"]["saqlandi"], m["asl_video"]["sha256"]), (False, self.sha))
         self.assertFalse(any(f["nom"].startswith("asl_video") for f in m["fayllar"]))
 
+    def test_screen_recording_attached_to_a_manual_video_alert(self):
+        """"Video qo'lda yuklansin": the API gave only the caption; the inspector recorded the reel from the screen
+        (with its link) -> the report becomes v2 of the alert and the evidence package is built from it."""
+        text = self.svc.analyze_text("Promokod SPORT500 bilan 50% chegirma", kirish_turi="havola", kanal="bloger",
+                                     dalil_extra={"manba": "kuzatuv", "platforma": "instagram"})
+        post = {"platforma": "instagram", "kanal": "bloger", "id": "21", "havola": "https://www.instagram.com/reel/ABC/",
+                "video_qolda": True}
+        aid = self.m._alert(post, text, [])
+        self.assertIsNone(self.c.get(f"/api/monitoring/alerts/{aid}").json()["dalil_paketi"])  # no video yet
+        self.assertEqual(self.c.post(f"/api/monitoring/alerts/{aid}/video", json={"hisobot_id": text["id"]}).status_code, 422)
+        r = self.c.post(f"/api/monitoring/alerts/{aid}/video", json={"hisobot_id": self.rep["id"]},
+                        headers={"X-Admin-Ism": "Inspektor"})
+        self.assertEqual(r.status_code, 200, r.text)
+        a = r.json()
+        self.assertEqual([v["versiya"] for v in a["hisobot_tarixi"]], [1, 2])
+        self.assertEqual(a["hisobot"]["id"], self.rep["id"])
+        self.assertFalse(a["video_qolda"])
+        self.assertEqual(a["dalil_paketi"]["oraliq_s"], [4.0, 6.0])
+        m = json.loads((self.m.evidence_dir / aid / "manifest.json").read_text())
+        self.assertEqual(m["asl_havola"], "https://www.instagram.com/reel/ABC/")  # the link the inspector gave
+        audit = [json.loads(x) for x in (self.m.dir / "audit.jsonl").read_text().splitlines()]
+        self.assertTrue(any(x["amal"] == "qolda_video_biriktirildi" and x["kim"] == "Inspektor" for x in audit))
+        self.assertEqual(self.c.post(f"/api/monitoring/alerts/{aid}/video", json={"hisobot_id": self.rep["id"]}).status_code,
+                         422)  # not twice
+
     def test_deleted_post_is_marked_and_logged(self):
         aid = self.alert()
         with mock.patch.object(self.m, "original_exists", return_value=False):

@@ -1,9 +1,11 @@
 // Tekshirish formasi: matn, rasm, video yoki havola (Telegram/Instagram post, kanal yoki akkaunt: oxirgi N post).
 // Bitta post -> Natija ekrani; kanal yoki akkaunt -> Tekshiruv ekrani (/tekshiruv/:id, jarayon jonli).
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { SeverityBadge } from '../components/SeverityBadge'
 import { FilePicker } from '../components/FilePicker'
+import { ScreenRecorder } from '../components/ScreenRecorder'
+import { attachVideo } from '../lib/monitoring'
 import { Card, INPUT, Field, PageHeader, Spinner, Chevron, Button, ErrorBlock } from '../components/ui'
 import { getMeta, analyzeUrl, analyzeText, analyzeImage, analyzeVideo, type Extra } from '../lib/api'
 import { bytes, duration, SOURCE_KIND } from '../lib/format'
@@ -42,7 +44,10 @@ const LOADING_TEXT: Record<Tag, string> = {
 
 export function CheckPage() {
   const navigate = useNavigate()
-  const [tag, setTag] = useState<Tag>('havola')
+  // ?tur=video&yozish=1&bildirishnoma=<id>&havola=<asl post>&kanal=<akkaunt>: "Video qo'lda yuklansin" kartasidan
+  const [sp] = useSearchParams()
+  const forAlert = /^[0-9a-f]{12}$/.test(sp.get('bildirishnoma') ?? '') ? sp.get('bildirishnoma') : null
+  const [tag, setTag] = useState<Tag>(sp.get('tur') === 'video' ? 'video' : 'havola')
   const [text, setText] = useState('')
   const [image, setImage] = useState<File | null>(null)
   const [video, setVideo] = useState<File | null>(null)
@@ -57,7 +62,10 @@ export function CheckPage() {
   const detected = detectLink(link)
   const many = detected?.kind === 'tg_kanal' || detected?.kind === 'ig_akkaunt'
   const needsAccount = detected?.kind === 'ig_post' && !detected.name
-  const [q, setQ] = useState<Extra>({})
+  const [q, setQ] = useState<Extra>(() => ({
+    havola: sp.get('havola') || undefined,
+    kanal: sp.get('kanal') || undefined,
+  }))
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [stage, setStage] = useState<string | null>(null)
@@ -110,7 +118,16 @@ export function CheckPage() {
       let h: Report
       if (tag === 'matn') h = await analyzeText(text, q)
       else if (tag === 'rasm') h = await analyzeImage(image!, { ...q, izoh_matn: noteText || undefined })
-      else if (tag === 'video') h = await analyzeVideo(video!, { ...q, izoh_matn: noteText || undefined }, setStage)
+      else if (tag === 'video') {
+        h = await analyzeVideo(video!, { ...q, izoh_matn: noteText || undefined }, setStage)
+        if (forAlert) {
+          // the alert's next report version; its evidence package is built from this video (with the link)
+          setStage('bildirishnomaga biriktirilmoqda…')
+          await attachVideo(forAlert, h.id)
+          navigate(`/kuzatuv/${forAlert}`)
+          return
+        }
+      }
       else if (detected?.kind === 'tg_post') h = await analyzeUrl(link.trim())
       else {
         // kanal, akkaunt yoki Instagram post: fon vazifasi, jarayon Tekshiruv ekranida
@@ -207,6 +224,13 @@ export function CheckPage() {
 
           {tag === 'video' && (
             <>
+              {forAlert && (
+                <p className="rounded-lg bg-brand-bg px-3 py-2 text-sm text-slate-700">
+                  Bildirishnoma #{forAlert}: Instagram API videoni bermadi. Postni oching, ekrandan yozib oling — tahlildan keyin
+                  bildirishnomaga biriktiriladi va dalil paketi shu yozuvdan yaratiladi.
+                </p>
+              )}
+              <ScreenRecorder highlight={sp.get('yozish') === '1'} onDone={(f) => (setVideo(f), setVideoLength(null))} />
               <FilePicker
                 accept={VIDEO_TYPES.join(',')}
                 file={video}
@@ -237,6 +261,15 @@ export function CheckPage() {
               )}
               <Field label="Post matni" optional>
                 <textarea value={noteText} onChange={(e) => setNoteText(e.target.value)} rows={2} className={INPUT} />
+              </Field>
+              <Field label="Asl havola" optional help="Yozib olingan postning havolasi: dalil paketiga yoziladi.">
+                <input
+                  value={q.havola ?? ''}
+                  onChange={(e) => setQ({ ...q, havola: e.target.value || undefined })}
+                  inputMode="url"
+                  placeholder="https://www.instagram.com/reel/KOD/"
+                  className={INPUT}
+                />
               </Field>
             </>
           )}

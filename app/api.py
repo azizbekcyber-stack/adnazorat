@@ -224,6 +224,10 @@ class PostTuri(BaseModel):
     izoh: str | None = Field(None, max_length=500)
 
 
+class AttachVideo(BaseModel):
+    hisobot_id: str = Field(..., pattern="^[0-9a-f]{12}$")
+
+
 class PaymentDecision(BaseModel):
     tasdiqlandi: bool
     izoh: str | None = Field(None, max_length=1000)
@@ -2056,6 +2060,16 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             return svc.get_monitor().reanalyze_alert(aid, who=who, ip=ip, sabab=sabab)
         except ValueError as e:
             raise HTTPException(404 if "topilmadi" in str(e) and "fayl" not in str(e) else 422, str(e)) from e
+
+    @app.post("/api/monitoring/alerts/{aid}/video", tags=["kuzatuv"])
+    def monitoring_alert_attach_video(aid: str, req: AttachVideo, request: Request) -> dict:
+        """"Video qo'lda yuklansin": inspektor ekrandan yozib (yoki faylni) tahlil qilgan video hisobotini
+        bildirishnomaga keyingi versiya sifatida biriktiradi; dalil paketi shu videodan yaratiladi. ADMIN_TOKEN."""
+        who, ip = admin(request)
+        try:
+            return svc.get_monitor().attach_video_report(aid, req.hisobot_id, who=who, ip=ip)
+        except ValueError as e:
+            raise HTTPException(404 if "topilmadi" in str(e) else 422, str(e)) from e
 
     @app.get("/api/monitoring/alerts/{aid}/dalil.zip", tags=["kuzatuv"])
     def monitoring_alert_evidence(aid: str, request: Request):

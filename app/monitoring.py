@@ -1694,6 +1694,40 @@ class Monitor:
                                 "keyin": after}, ensure_ascii=False) + "\n")
         return {"post": key, "oldingi": {"hisobot_id": old["id"]}, "yangi": after}
 
+    def attach_video_report(self, aid: str, rid: str, who: str = "inspektor", ip: str | None = None) -> dict:
+        """An alert whose video the API did not give ("Video qo'lda yuklansin"): the inspector recorded it from the
+        screen (or uploaded it) and analysed it; that report becomes the alert's next version, the evidence package
+        is built from it (with the link the inspector gave) and the audit log gets the row."""
+        from .reevaluate import RULES_VERSION, rules_version
+
+        p = self.dir / "alerts" / f"{aid}.json"
+        if not p.exists():
+            raise ValueError("Bildirishnoma topilmadi")
+        a = json.loads(p.read_text(encoding="utf-8"))
+        rep = self.svc.load(rid)
+        if rep.get("kirish_turi") != "video":
+            raise ValueError("Faqat video hisobotni biriktirish mumkin")
+        history = [{k: v for k, v in r.items() if k != "joriy"} for r in self.report_history(a)]
+        if any(r["hisobot_id"] == rid for r in history):
+            raise ValueError("Bu hisobot allaqachon biriktirilgan")
+        history.append({"versiya": history[-1]["versiya"] + 1, "hisobot_id": rid, "sana": rep.get("yaratilgan"),
+                        "qoidalar": rules_version(rep) if rep.get("qoidalar_versiyasi") else RULES_VERSION,
+                        "daraja": rep.get("daraja"), "sabab": "inspektor videoni qo'lda yukladi (ekrandan yozib)"})
+        before = {"hisobot_id": a["hisobot_id"], "video_qolda": bool(a.get("video_qolda"))}
+        post = {"material_turi": a["material"].get("tur"), "havola": (rep.get("dalil") or {}).get("havola")
+                or a["material"].get("havola"), "korishlar": a["material"].get("korishlar")}
+        keep = {k: a["material"][k] for k in ("korishlar", "layklar", "izohlar", "qamrov_yangilandi")
+                if a["material"].get(k) is not None}
+        a.update({"hisobot_id": rid, "hisobot_tarixi": history, "video_qolda": False, "ozgartirilgan": _now(),
+                  "material": {**self._material(post, rep), **keep}})
+        a["material"].pop("video_qolda", None)
+        self._save(f"alerts/{aid}.json", a)
+        self._audit_alert("qolda_video_biriktirildi", aid, who, ip, before,
+                          {"hisobot_id": rid, "versiya": history[-1]["versiya"], "daraja": rep.get("daraja"),
+                           "havola": post["havola"]})
+        self.ensure_evidence(a, rep, who)
+        return self._full(json.loads(p.read_text(encoding="utf-8")))
+
     def reanalyze_alert(self, aid: str, who: str = "tizim", ip: str | None = None, sabab: str | None = None) -> dict:
         """Analyse the alert's post again with the current rules and pipeline, from the stored material (the
         downloaded video / image, the caption). The new report becomes version N+1; the earlier reports are kept and

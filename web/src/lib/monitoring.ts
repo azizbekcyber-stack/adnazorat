@@ -417,6 +417,25 @@ export async function paymentDecision(b: Alert, confirmed: boolean, izoh: string
   return d
 }
 
+/** "Video qo'lda yuklansin": ekrandan yozilgan (yoki yuklangan) video hisoboti bildirishnomaga keyingi versiya
+ *  sifatida biriktiriladi; dalil paketi shu videodan yaratiladi. */
+export async function attachVideo(alertId: string, reportId: string): Promise<Alert> {
+  const { key, name } = getAdmin()
+  const res = await fetch(`/api/monitoring/alerts/${encodeURIComponent(alertId)}/video`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(key ? { Authorization: `Bearer ${key}` } : {}),
+      ...(name ? { 'X-Admin-Ism': encodeURIComponent(name) } : {}),
+    },
+    body: JSON.stringify({ hisobot_id: reportId }),
+  })
+  const d = (await res.json().catch(() => null)) as (Alert & { detail?: unknown }) | null
+  if (!res.ok || !d) throw new Error(typeof d?.detail === 'string' ? d.detail : `Server xatosi (${res.status})`)
+  notify()
+  return d
+}
+
 /** Holat yoki o'qilganlikni o'zgartirish. Namunada brauzerda saqlanadi. */
 export async function updateAlert(
   b: Alert,
