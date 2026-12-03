@@ -4,8 +4,9 @@
     t.me/<kanal>, @kanal                           -> tg_kanal: the last N posts (public web preview / Telethon)
     instagram.com/<username>[/]                    -> ig_akkaunt: the last N media (Business Discovery, media.limit(N))
     instagram.com/[<username>/](reel|p|tv)/<code>  -> ig_post: one post, found by shortcode among the account's last
-                                                      100 media (the username is needed: Business Discovery has no
-                                                      lookup by shortcode)
+                                                      100 media (Business Discovery has no lookup by shortcode). No
+                                                      username in the link or the form: the post is looked up among the
+                                                      monitored Instagram accounts (find_ig_post).
 
 Every post goes the monitor's way (app/monitoring.Monitor._classify / _analyze): classification -> analysis of
 reklama / noaniq posts. The source is NOT added to the monitor and nothing goes to the alert queue: the results are
@@ -43,6 +44,21 @@ IG_PRIVATE = ("Bu akkaunt Business yoki Creator emas: Instagram API orqali uning
               "Videoni yuklab olib, Tekshirish → Video bo'limida tekshiring.")
 IG_POST_NOT_FOUND = ("Post akkauntning oxirgi {n} ta media'si ichida topilmadi (eski post yoki boshqa akkaunt). "
                      "Videoni yuklab olib, Tekshirish → Video bo'limida tekshiring.")
+IG_POST_NOT_MONITORED = ("Post kuzatuvdagi Instagram akkauntlari ichida topilmadi: \"Akkaunt nomi\" maydoniga postning "
+                         "akkauntini yozing (Instagram API postni faqat akkaunt bo'yicha topadi).")
+
+
+def find_ig_post(src: Any, code: str, users: list[str]) -> tuple[str, list[dict]] | None:
+    """The post with this shortcode among the accounts' last media: -> (username, that account's posts) or None.
+    An account that fails (not Business/Creator, removed) is skipped: the others may still have the post."""
+    for user in dict.fromkeys(u.lower() for u in users if u):
+        try:
+            posts = src.fetch(user)
+        except Exception:  # noqa: BLE001 - one account's error does not stop the lookup
+            continue
+        if any(f"/{code}" in (p.get("havola") or "") for p in posts):
+            return user, posts
+    return None
 
 
 class PostSlots:
@@ -183,9 +199,9 @@ class LinkChecker:
             raise LinkError("Bitta Telegram post: odatdagi havola tekshiruvi ishlatiladi (/api/analyze/url)")
         if link["tur"] == "ig_post" and not link.get("username"):
             user = (akkaunt or "").strip().lstrip("@").lower()
-            if not re.fullmatch(r"[a-z0-9._]{1,30}", user):
-                raise LinkError("Bu havolada akkaunt nomi yo'q: \"Akkaunt nomi\" maydonini to'ldiring")
-            link["username"] = user
+            if user and not re.fullmatch(r"[a-z0-9._]{1,30}", user):
+                raise LinkError("Akkaunt nomi noto'g'ri: faqat harf, raqam, nuqta va pastki chiziq")
+            link["username"] = user or None  # None: looked up among the monitored accounts (_fetch)
         if turi is not None and turi not in ("brend", "bloger", "ommaviy_kanal"):
             raise LinkError("Akkaunt turi: brend yoki bloger")
         n = 1 if link["tur"] == "ig_post" else clamp_n(n)
@@ -201,10 +217,17 @@ class LinkChecker:
         if link["platforma"] == "instagram":
             limit = IG_SEARCH_LIMIT if link["tur"] == "ig_post" else job["n"]
             src = self.ig_source_factory(limit)
-            try:
-                posts = src.fetch(link["username"])
-            except Exception as e:  # noqa: BLE001 - not Business/Creator, token, network
-                raise _ig_error(e) from None
+            if link["tur"] == "ig_post" and not link.get("username"):
+                job["bosqich"] = "post kuzatuvdagi akkauntlar ichidan qidirilmoqda…"
+                found = find_ig_post(src, link["shortcode"], self.monitored_ig())
+                if found is None:
+                    raise LinkError(IG_POST_NOT_MONITORED)
+                link["username"], posts = found
+            else:
+                try:
+                    posts = src.fetch(link["username"])
+                except Exception as e:  # noqa: BLE001 - not Business/Creator, token, network
+                    raise _ig_error(e) from None
             if link["tur"] == "ig_post":
                 code = link["shortcode"]
                 posts = [p for p in posts if f"/{code}" in (p.get("havola") or "")]
@@ -286,6 +309,16 @@ class LinkChecker:
         record = self._record(job, time.perf_counter() - t0)
         self._save(record)
         job.update({"holat": "tayyor", "bosqich": "tayyor", "tugagan": record["tugagan"], "natija": record["id"]})
+
+    def monitored_ig(self) -> list[str]:
+        """The Instagram accounts of the monitor's registry, active ones first (paused ones are still known accounts):
+        where a post without an account is looked up."""
+        try:
+            reg = self.svc.get_monitor().registry
+            items = [i for i in reg.all() if i["platforma"] == "instagram"] if reg is not None else []
+        except Exception:  # noqa: BLE001 - no monitor: nothing to look in
+            return []
+        return [i["username"] for i in sorted(items, key=lambda i: not i.get("faol"))]
 
     def _source_kind(self, platform: str, name: str) -> str:
         """The source type if the inspector registered this source (brend matters: its own posts are ads)."""

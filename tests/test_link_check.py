@@ -67,10 +67,18 @@ class FakeTg:
 class FakeIg:
     name = "fake_ig"
 
-    def __init__(self, posts=None, error=None):
+    def __init__(self, posts=None, error=None, by_account=None):
+        """by_account: {username: posts | Exception}, for the lookup among the monitored accounts."""
         self.posts, self.error, self.limit = posts or [], error, None
+        self.by_account, self.asked = by_account, []
 
     def fetch(self, username, after_id=None):
+        self.asked.append(username)
+        if self.by_account is not None:
+            got = self.by_account.get(username, [])
+            if isinstance(got, Exception):
+                raise got
+            return [dict(p) for p in got]
         if self.error:
             raise self.error
         return [dict(p) for p in self.posts]
@@ -180,7 +188,7 @@ class TestInstagram(Base):
         self.assertEqual([x["post_id"] for x in r["postlar"]], ["2"])
         self.assertEqual(r["manba"], "brand.uz")
 
-    def test_post_not_found_and_missing_account(self):
+    def test_post_not_found_and_bad_account(self):
         from app.link_check import LinkError
 
         c = self.checker(ig=FakeIg([self.post("AAAAA1")]))
@@ -188,8 +196,33 @@ class TestInstagram(Base):
         self.assertEqual(r["holat"], "xato")
         self.assertIn("topilmadi", r["xato"])
         self.assertIn("Video", r["xato"])
-        with self.assertRaisesRegex(LinkError, "Akkaunt nomi"):
-            c.start("https://www.instagram.com/reel/ZZZZZ9/")
+        with self.assertRaisesRegex(LinkError, "Akkaunt nomi noto'g'ri"):
+            c.start("https://www.instagram.com/reel/ZZZZZ9/", akkaunt="yomon nom!")
+
+    def test_post_without_account_found_among_monitored(self):
+        from app.monitoring import SourceError
+
+        reg = self.svc.get_monitor().registry
+        for u in ("broken.uz", "other.uz", "brand.uz"):
+            reg.add("instagram", u, None, "test")
+        reg.update("ig-brand.uz", "test", faol=False)  # a paused source is still looked in (after the active ones)
+        ig = FakeIg(by_account={"broken.uz": SourceError("Invalid user id (kod 110)"),
+                                "other.uz": [self.post("AAAAA1", 1)],
+                                "brand.uz": [self.post("AAAAA1", 1), self.post("BBBBB2", 2)]})
+        c = self.checker(ig=ig)
+        r = self.wait(c, c.start("https://www.instagram.com/reel/BBBBB2/")["id"])
+        self.assertEqual(r["holat"], "tayyor", r.get("xato"))
+        self.assertEqual(r["manba"], "brand.uz")  # a failing account does not stop the lookup
+        self.assertEqual([x["post_id"] for x in r["postlar"]], ["2"])
+        self.assertEqual(ig.asked, ["broken.uz", "other.uz", "brand.uz"])  # found posts are reused, not fetched again
+
+    def test_post_without_account_not_monitored(self):
+        from app.link_check import IG_POST_NOT_MONITORED
+
+        c = self.checker(ig=FakeIg(by_account={}))
+        r = self.wait(c, c.start("https://www.instagram.com/reel/ZZZZZ9/")["id"])
+        self.assertEqual((r["holat"], r["xato"]), ("xato", IG_POST_NOT_MONITORED))
+        self.assertIn("Akkaunt nomi", r["xato"])
 
 
 class TestApi(Base):
@@ -306,14 +339,23 @@ class TestAnalyzeInstagramPost(Base):
         self.assertEqual(rep["daraja"], "QIZIL")
         self.assertEqual(rep["dalil"]["platforma"], "instagram")
 
+    def test_reel_without_account_found_among_monitored(self):
+        self.svc.get_monitor().registry.add("instagram", "casino_uz", None, "test")
+        ig = FakeIg(by_account={"casino_uz": [self.POST]})
+        api = self.api(ig)
+        r = api.post("/api/analyze/url", json={"havola": "https://www.instagram.com/reel/DX0uISSxAoF/"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["daraja"], "QIZIL")
+        self.assertEqual(ig.asked, ["casino_uz"])
+
     def test_errors_are_short_and_helpful(self):
         from app.monitoring import SourceError
 
         reel = "https://www.instagram.com/reel/DX0uISSxAoF/"
         api = self.api(FakeIg([self.POST]))
-        r = api.post("/api/analyze/url", json={"havola": reel})
+        r = api.post("/api/analyze/url", json={"havola": reel})  # no account and nothing monitored
         self.assertEqual(r.status_code, 422)
-        self.assertIn("akkaunt nomi yo'q", r.json()["detail"])
+        self.assertIn("Akkaunt nomi", r.json()["detail"])
         api = self.api(FakeIg([]))
         self.assertEqual(api.post("/api/analyze/url", json={"havola": reel, "akkaunt": "x_uz"}).status_code, 404)
         api = self.api(FakeIg(error=SourceError("Instagram API xatosi 400: Invalid user id (kod 110)")))

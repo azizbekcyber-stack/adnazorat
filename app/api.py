@@ -1331,23 +1331,13 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             if lock is not None:
                 lock.release()
 
-    def analyze_instagram(havola: str, akkaunt: str | None, majburiy: bool, dalil_extra: dict | None,
-                          llm: str, citizen: bool = False) -> dict:
-        """One Instagram post or reel through the Graph API (Business Discovery, the server's IG_ACCESS_TOKEN): the
-        account's last IG_SEARCH_LIMIT media are read and the post is found by its shortcode, so the account name is
-        needed (from the link or `akkaunt`). Video -> the video pipeline, else the image, else the caption."""
-        from .link_check import IG_POST_RE, IG_RESERVED, IG_SEARCH_LIMIT, LinkError
-        from .monitoring import DownloadError
+    def fetch_ig(user: str) -> tuple:
+        """(source, the account's last IG_SEARCH_LIMIT posts); HTTPException 502 for a token / not Business error."""
+        from .link_check import IG_SEARCH_LIMIT, LinkError
 
-        m = IG_POST_RE.match(havola.strip())
-        user = m.group(1) or "" if m else ""
-        user = ("" if user.lower() in IG_RESERVED else user) or (akkaunt or "").strip().lstrip("@")
-        user = user.removeprefix("https://").removeprefix("www.").removeprefix("instagram.com/").strip("/").lower()
-        if not m or not re.fullmatch(r"[a-z0-9._]{1,30}", user):
-            raise HTTPException(422, IG_NEED_ACCOUNT)
         try:
             src = svc.link_checker.ig_source_factory(IG_SEARCH_LIMIT)
-            posts = src.fetch(user)
+            return src, src.fetch(user)
         except LinkError as e:
             raise HTTPException(502, str(e)) from None
         except Exception as e:  # noqa: BLE001 - not Business/Creator (kod 110), token, limit, network
@@ -1355,6 +1345,33 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             private = "(kod 110)" in text or "Invalid user" in text or "kod 100)" in text
             raise HTTPException(502, IG_NOT_BUSINESS_BOT.format(u=user) if private
                                 else f"Instagram postlari olinmadi: {text[:200]}") from None
+
+    def analyze_instagram(havola: str, akkaunt: str | None, majburiy: bool, dalil_extra: dict | None,
+                          llm: str, citizen: bool = False) -> dict:
+        """One Instagram post or reel through the Graph API (Business Discovery, the server's IG_ACCESS_TOKEN): the
+        account's last IG_SEARCH_LIMIT media are read and the post is found by its shortcode, so the account name is
+        needed (from the link or `akkaunt`); without it the post is looked up among the monitored Instagram accounts.
+        Video -> the video pipeline, else the image, else the caption."""
+        from .link_check import IG_POST_NOT_MONITORED, IG_POST_RE, IG_RESERVED, IG_SEARCH_LIMIT, LinkError, find_ig_post
+        from .monitoring import DownloadError
+
+        m = IG_POST_RE.match(havola.strip())
+        user = m.group(1) or "" if m else ""
+        user = ("" if user.lower() in IG_RESERVED else user) or (akkaunt or "").strip().lstrip("@")
+        user = user.removeprefix("https://").removeprefix("www.").removeprefix("instagram.com/").strip("/").lower()
+        if not m or (user and not re.fullmatch(r"[a-z0-9._]{1,30}", user)):
+            raise HTTPException(422, IG_NEED_ACCOUNT)
+        if not user:  # no account: the monitored Instagram accounts
+            try:
+                src = svc.link_checker.ig_source_factory(IG_SEARCH_LIMIT)
+            except LinkError as e:
+                raise HTTPException(502, str(e)) from None
+            found = find_ig_post(src, m.group(3), svc.link_checker.monitored_ig())
+            if found is None:
+                raise HTTPException(422, IG_POST_NOT_MONITORED)
+            user, posts = found
+        else:
+            src, posts = fetch_ig(user)
         code = m.group(3)
         post = next((p for p in posts if f"/{code}" in (p.get("havola") or "")), None)
         if post is None:
