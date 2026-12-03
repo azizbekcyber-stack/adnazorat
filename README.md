@@ -97,6 +97,22 @@ qoidabuzarlikni ajratish F1 0,63 va 0,29 (kamera fotolarida OCR eng zaif joy). B
 qoidalar natijasi qoldi. Asosiy rejim LLM'siz qoladi. Iqtibos qo'riqchisi LLM
 o'ylab topgan modda va iqtiboslarni hisobotga o'tkazmaydi.
 
+### Kuzatuv: post turi (reklama / oddiy / noaniq)
+
+Kuzatuvchi har yangi postni avval tasniflaydi: reklama va noaniq to'liq tahlilga, oddiy post "Oddiy postlar"
+ro'yxatiga (sababi bilan). Kirish: manba turi (brend / bloger / ommaviy kanal), caption, muqova OCR, videoning
+birinchi 30 s nutqi va qoidalar topgan belgilar. LLM keltirgan dalil iqtiboslari kirish matnida tekshiriladi:
+topilmasa post "noaniq" (tahlilga boradi).
+
+| 40 ta Instagram posti (alifshop.uz, uzum.market, anorbank, 2 bloger; qo'lda belgilangan) | reklama: precision / recall / F1 | Reklama "oddiy" deb tashlangan |
+|---|---|---|
+| **DeepSeek** (`deepseek-flash`) | **1,00 / 0,94 / 0,97** | **0** |
+| Faqat qoidalar (LLM'siz) | 1,00 / 0,56 / 0,72 | 14 |
+
+Belgilar: `data/eval/post_turi.csv`; qayta o'lchash: `python -I scripts/eval_post_turi.py --llm deepseek`.
+To'plam kichik va reklamaga og'gan (32 reklama, 2 noaniq, 6 oddiy): brend akkauntlarida deyarli hamma post
+o'z mahsuloti reklamasi. Inspektor tuzatishlari (`monitoring/tur_tuzatishlar.jsonl`) keyingi to'plam bo'ladi.
+
 ## Ishga tushirish
 
 ```bat
