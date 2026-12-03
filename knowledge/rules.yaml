@@ -1297,3 +1297,59 @@ rules:
         - {text: "Aksiya 31.12.2026 gacha! Barcha tariflarga 50% chegirma", reference_date: "2026-12-01"}
         - {text: "Qabul 30-noyabrgacha davom etadi", reference_date: "2026-12-01"}
         - {text: "Aksiya 30.11.2026 gacha! Barcha tariflarga 50% chegirma", reference_date: "2026-11-20"}
+
+  # ============ Televideniye efiri: vaqtga bog'liq taqiqlar (docs/18) ============
+  # manba_turi efir vaqtidan (app/tv.py): tv_kunduz 07:00-22:00, tv_kechqurun 22:00-23:00, tv_tun 23:00-07:00
+
+  - id: R-TV-PIVO
+    title: "Pivo yoki vino reklamasi televideniyeda ruxsat etilmagan vaqtda (07:00–23:00)"
+    articles: [39]
+    level: QIZIL
+    sanction: [S50]
+    detectors: [rules, ocr]
+    source_types: [tv_kunduz, tv_kechqurun]
+    requires_ad: true
+    citations:
+      - {article: 39, parts: ["Pivoni, tabiiy va ko'piklanadigan vinolarni reklama qilishga quyidagi hollarda yo'l qo'yiladi:", "televideniye va radio orqali mahalliy vaqt bilan soat 23.00 dan soat 07.00 ga qadar"]}
+    explanation: "Pivo yoki vino reklamasi televideniyeda 23:00–07:00 dan tashqari vaqtda efirga chiqqan: «{matn}». 39-moddaga ko'ra televideniyeda faqat soat 23.00 dan 07.00 gacha ruxsat etiladi."
+    recommendation: "Kanaldan efir jurnalini (reklama qachon chiqqanini) so'rang. Klip va efir vaqti dalil sifatida saqlanadi."
+    question: "Reklama aynan shu vaqtda efirga chiqqanmi (kanal efir jurnali bilan solishtiring)?"
+    signals:
+      - name: pivo_vino
+        stems: [pivo, "пиво", "пива", heineken, tuborg, carlsberg, baltika, sarbast, bavaria, "stella artois", "corona extra", budweiser, hoegaarden, kozel, krusovice, efes]
+        words: [beer, vino, vinosi, vinolar, "вино", shampan, shampanskoye, "шампанское"]
+    examples:
+      positive:
+        - {text: "Реклама. Холодное пиво ДемоПиво! Освежает в жаркий день.", source_type: tv_kunduz}
+        - {text: "Reklama. Sovuq pivo DemoPivo, do'konlarda!", source_type: tv_kechqurun}
+      negative:
+        - {text: "Реклама. Холодное пиво ДемоПиво! Освежает в жаркий день.", source_type: tv_tun}
+        - {text: "Реклама. Vinograd sharbati, 100% tabiiy.", source_type: tv_kunduz}
+        - {text: "Reklama. Sovuq pivo DemoPivo, do'konlarda!"}
+
+  - id: R-TV-ENERGETIK
+    title: "Energetik ichimlik reklamasi televideniyeda taqiqlangan vaqtda (07:00–22:00)"
+    articles: [37]
+    level: QIZIL
+    sanction: [S50]
+    detectors: [rules, ocr]
+    source_types: [tv_kunduz]
+    requires_ad: true
+    citations:
+      - {article: 37, parts: ["Quyidagilar taqiqlanadi:", "soat 7.00 dan soat 22.00 ga qadar energetik ichimliklarni televideniye va radio orqali reklama qilish"]}
+    explanation: "Energetik ichimlik reklamasi televideniyeda soat 07:00–22:00 oralig'ida efirga chiqqan: «{matn}». 37-modda buni taqiqlaydi."
+    recommendation: "Kanaldan efir jurnalini so'rang. Klip va efir vaqti dalil sifatida saqlanadi."
+    question: "Reklama aynan shu vaqtda efirga chiqqanmi (kanal efir jurnali bilan solishtiring)?"
+    signals:
+      - name: energetik
+        stems: [energetik, "energy drink", "energeticheskiy napit", "энергетический напиток", "red bull", redbull, "adrenaline rush", "flash up", "monster energy", "gorilla energy", "hell energy", "non stop energy"]
+        exclude_token: ['energetika\w*', 'energetik\w*\s*vazir\w*']
+        exclude_context: ['energetika\w*', 'elektr\w*\s+(?:stansiya|stantsiya|energiya)\w*', '\bmvt\b', '\bgvt\b', 'issiqlik\s+elektr']
+    examples:
+      positive:
+        - {text: "Реклама. Энергетический напиток ДемоПауэр! Заряд энергии на весь день.", source_type: tv_kunduz}
+        - {text: "Reklama. Energetik ichimlik DemoPower — kun bo'yi tetiklik.", source_type: tv_kunduz}
+      negative:
+        - {text: "Reklama. Energetik ichimlik DemoPower — kun bo'yi tetiklik.", source_type: tv_kechqurun}
+        - {text: "Reklama. Energetik ichimlik DemoPower — kun bo'yi tetiklik.", source_type: tv_tun}
+        - {text: "Energetika vazirligi yangi elektr stansiyasini ochdi.", source_type: tv_kunduz}

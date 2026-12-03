@@ -72,6 +72,12 @@ def main(argv: list[str] | None = None) -> int:
         for f in mon.feeds:
             print(f"[kuzatuv] {f.platform} ({f.source.name}): {', '.join(f.channels)}; har {mon.interval_min:g} daqiqada"
                   + (f" ({f.note})" if f.note else ""), flush=True)
+    from app.tv import attach as attach_tv
+
+    tv = attach_tv(app)  # live TV channels (docs/18): /api/tv/*, active channels resume
+    for c in tv.channels_list():
+        if c.get("faol"):
+            print(f"[tv] {c['nom']}: {c['manba']}", flush=True)
     if not os.environ.get("ADMIN_TOKEN"):
         print("[kuzatuv] ADMIN_TOKEN yo'q: qarorlar va manbalarni kalitsiz o'zgartirish mumkin (faqat shu kompyuter, "
               "audit log yoziladi)", flush=True)

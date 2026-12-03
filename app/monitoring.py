@@ -1404,6 +1404,11 @@ class Monitor:
 
     # -- queue (shapes of web/src/lib/kuzatuv.ts) --
     def source_row(self, ch: str, platform: str = "telegram") -> dict:
+        if platform == "tv":  # live TV channel (app/tv.py): name and source from the TV registry
+            info = getattr(getattr(self.svc, "_tv", None), "channels", {}).get(ch, {})
+            return {"id": f"tv-{ch}", "platforma": "tv", "nomi": info.get("nom") or ch, "handle": info.get("nom") or ch,
+                    "havola": None, "auditoriya": None, "tur": "telekanal", "oxirgi_tekshiruv": "",
+                    "faol": bool(info.get("faol")), "tekshirilgan": 0, "qoidabuzarlik": 0}
         key = ch if platform == "telegram" else f"ig:{ch}"
         m = self.meta.get(key, {})
         since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30)).isoformat()
