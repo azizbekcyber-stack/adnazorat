@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { SeverityIcon } from '../components/SeverityBadge'
 import { Creative } from '../components/Creative'
 import { SourceManager } from '../components/SourceManager'
+import { TvChannels } from '../components/TvChannels'
 import { PlatformIcon } from '../components/Platform'
 import { KindBadge, KindReason, KindButtons } from '../components/PostKind'
 import { EmptyState, Card, INPUT, Button, ErrorBlock, Loading } from '../components/ui'
@@ -109,6 +110,7 @@ export function MonitoringPage({ section }: { section?: 'bildirishnomalar' | 'ma
       ) : (
         <div className="space-y-5">
           <SourceManager sources={sources} sample={sample} />
+          <TvChannels />
           <SourceList sources={sources} />
         </div>
       )}

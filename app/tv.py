@@ -158,6 +158,18 @@ class TvMonitor:
         self._audit(amal="kanal_toxtatildi", kanal=cid, kim=who)
         return True
 
+    def enable(self, cid: str, who: str = "admin") -> bool:
+        """Turn a stopped channel back on (the demo starts it right before showing it)."""
+        with self.lock:
+            ch = self.channels.get(cid)
+            if ch is None:
+                return False
+            ch["faol"] = True
+            self._save()
+        self._audit(amal="kanal_yoqildi", kanal=cid, kim=who)
+        self.start(cid)
+        return True
+
     def row(self, cid: str) -> dict:
         ch = self.channels[cid]
         st = self.state.get(cid, {})
@@ -481,6 +493,14 @@ def build_router(svc, admin):
         if not tv().remove(cid, who):
             raise HTTPException(404, "Kanal topilmadi")
         return {"ok": True}
+
+    @router.post("/channels/{cid}/start")
+    def tv_channel_start(cid: str, request: Request) -> dict:
+        """To'xtatilgan kanalni qayta yoqish (ADMIN_TOKEN)."""
+        who, _ = admin(request)
+        if not tv().enable(cid, who):
+            raise HTTPException(404, "Kanal topilmadi")
+        return tv().row(cid)
 
     @router.get("/clips")
     def tv_clips(kanal: str | None = None, limit: int = 100) -> dict:

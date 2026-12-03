@@ -155,6 +155,8 @@ class TestApi(unittest.TestCase):
                 self.assertEqual(r.status_code, 422)
                 self.assertEqual(c.get("/api/tv/clips/zzz").status_code, 404)
                 self.assertEqual(c.delete("/api/tv/clips/abcdef123456").status_code, 401)
+                self.assertEqual(c.post("/api/tv/channels/yoq/start").status_code, 401)
+                self.assertEqual(c.post("/api/tv/channels/yoq/start", headers={"X-Admin-Token": "k" * 20}).status_code, 404)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
