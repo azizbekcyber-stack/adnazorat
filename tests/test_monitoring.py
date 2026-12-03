@@ -211,6 +211,27 @@ class TestSourceChoice(Base):
             self.assertEqual(channels_from_env(), ["savdo_demo", "bozor_demo", "yangilik_demo"])
 
 
+class TestAlertsReadOnce(Base):
+    """T4 (docs/17): the alert list reads the alert files once (before: once more for every alert)."""
+
+    def test_alert_files_read_once_and_repeat_counts_stay(self):
+        import datetime as dt
+
+        m = self.monitor(FakeSource(POSTS))
+        m.poll_once()
+        first = sorted((m.dir / "alerts").glob("*.json"))[0]  # one alert five minutes earlier: a repeat follows
+        a = json.loads(first.read_text(encoding="utf-8"))
+        a["yaratilgan"] = (dt.datetime.fromisoformat(a["yaratilgan"]) - dt.timedelta(minutes=5)).isoformat()
+        first.write_text(json.dumps(a), encoding="utf-8")
+        single = {a["id"]: m.alert(a["id"])["takroriy"] for a in m._alerts_raw()}  # the one-alert path
+        self.assertGreaterEqual(len(single), 2)
+        self.assertGreater(max(single.values()), 0)  # the same channel again: a repeat count
+        with mock.patch.object(m, "_alerts_raw", wraps=m._alerts_raw) as reads:
+            rows = m.alerts()["bildirishnomalar"]
+        self.assertEqual(reads.call_count, 1)
+        self.assertEqual({r["id"]: r["takroriy"] for r in rows}, single)
+
+
 class TestViews(unittest.TestCase):
     def test_views(self):
         from app.monitoring import _views

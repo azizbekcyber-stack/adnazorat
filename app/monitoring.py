@@ -1468,12 +1468,13 @@ class Monitor:
                 continue
         return out
 
-    def _full(self, a: dict, report: dict | None = None) -> dict:
+    def _full(self, a: dict, report: dict | None = None, earlier: int | None = None) -> dict:
         rep = report or self.svc.load(a["hisobot_id"])
         since = a["yaratilgan"]
         pl = a.get("platforma", "telegram")
-        earlier = sum(1 for x in self._alerts_raw() if x["kanal"] == a["kanal"] and x.get("platforma", "telegram") == pl
-                      and x["yaratilgan"] < since)
+        if earlier is None:  # one alert: one pass over the files (alerts() counts all of them at once)
+            earlier = sum(1 for x in self._alerts_raw() if x["kanal"] == a["kanal"]
+                          and x.get("platforma", "telegram") == pl and x["yaratilgan"] < since)
         return {"id": a["id"], "yaratilgan": a["yaratilgan"], "holat": a["holat"], "oqilgan": a["oqilgan"],
                 "izoh": a["izoh"], "manba": self.source_row(a["kanal"], pl), "material": a["material"],
                 "takroriy": earlier, "post_sanasi": a.get("post_sanasi"), "saralash": a.get("saralash", []),
@@ -1483,8 +1484,8 @@ class Monitor:
                 "demo": bool(a.get("demo") or (rep.get("dalil") or {}).get("demo")),
                 "tahlil_rejimi": mode_label(rep), "hisobot": rep}
 
-    def row(self, a: dict) -> dict:
-        full = self._full(a)
+    def row(self, a: dict, earlier: int | None = None) -> dict:
+        full = self._full(a, earlier=earlier)
         h = full.pop("hisobot")
         tops = sorted(h.get("topilmalar", []), key=lambda f: (LEVEL_ORDER.get(f["daraja"], 3), len(f["moddalar"])))
         parts = list(dict.fromkeys(p["matn"] for f in tops for p in f.get("parchalar", [])))[:4]
@@ -1496,10 +1497,19 @@ class Monitor:
 
     def alerts(self, holat: str | None = None, daraja: str | None = None, limit: int = 200,
                platforma: str | None = None) -> dict:
+        from bisect import bisect_left
+
+        raw = self._alerts_raw()  # read once (docs/17, T4: before, every row read every file again)
+        times: dict[tuple, list[str]] = {}
+        for x in raw:
+            times.setdefault((x.get("kanal"), x.get("platforma", "telegram")), []).append(x.get("yaratilgan") or "")
+        for v in times.values():
+            v.sort()
         rows = []
-        for a in self._alerts_raw():
+        for a in raw:
             try:
-                rows.append(self.row(a))
+                same = times[(a.get("kanal"), a.get("platforma", "telegram"))]
+                rows.append(self.row(a, earlier=bisect_left(same, a.get("yaratilgan") or "")))
             except Exception:  # noqa: BLE001 - a report file was removed: skip the alert
                 continue
         if holat == "faol":
