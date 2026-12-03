@@ -21,6 +21,7 @@ import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import Any, Callable
 
@@ -41,6 +42,32 @@ IG_PRIVATE = ("Bu akkaunt Business yoki Creator emas: Instagram API orqali uning
               "Videoni yuklab olib, Tekshirish → Video bo'limida tekshiring.")
 IG_POST_NOT_FOUND = ("Post akkauntning oxirgi {n} ta media'si ichida topilmadi (eski post yoki boshqa akkaunt). "
                      "Videoni yuklab olib, Tekshirish → Video bo'limida tekshiring.")
+
+
+class PostSlots:
+    """The shared worker slots for every post analysis (the monitor, link checks, bulk checks): at most `n` at a
+    time; a waiting priority-0 post (the monitor's new post) goes before any priority-1 post (checks)."""
+
+    def __init__(self, n: int = WORKERS):
+        self.n, self.busy = n, 0
+        self.cond = threading.Condition()
+        self.waiting = {0: 0, 1: 0}
+
+    @contextmanager
+    def slot(self, priority: int = 1):
+        priority = 0 if priority <= 0 else 1
+        with self.cond:
+            self.waiting[priority] += 1
+            while self.busy >= self.n or (priority == 1 and self.waiting[0] > 0):
+                self.cond.wait()
+            self.waiting[priority] -= 1
+            self.busy += 1
+        try:
+            yield
+        finally:
+            with self.cond:
+                self.busy -= 1
+                self.cond.notify_all()
 
 
 class LinkError(ValueError):
@@ -93,12 +120,14 @@ class LinkChecker:
     """Runs link checks in the background (the service's job store) and keeps the finished "Tekshiruv" records."""
 
     def __init__(self, svc: Any, folder: Path, ig_source_factory: Callable[[int], Any] | None = None,
-                 tg_source_factory: Callable[[int], Any] | None = None):
+                 tg_source_factory: Callable[[int], Any] | None = None,
+                 tg_bulk_factory: Callable[[], tuple[Any, str | None]] | None = None):
         self.svc = svc
         self.dir = Path(folder)
         self.dir.mkdir(parents=True, exist_ok=True)
         self.ig_source_factory = ig_source_factory or self._ig_source
         self.tg_source_factory = tg_source_factory or self._tg_source
+        self.tg_bulk_factory = tg_bulk_factory or self._tg_bulk_source
         self.lock = threading.Lock()
         self.cache_path = self.dir / "postlar_kesh.json"
 
@@ -233,21 +262,10 @@ class LinkChecker:
                     return
                 post.setdefault("platforma", link["platforma"])
                 post["_feed"] = feed
-                row["holat"] = "ishlamoqda"
-                progress(i, "video yuklanmoqda…" if post.get("video_bor") else "post yuklanmoqda…")
-                src.load_media(post)
-                progress(i, "tasniflanmoqda…")
-                tasnif, _kirish = mon._classify(post)
-                res = {"tur": tasnif["turi"], "sabab": tasnif.get("sabab"), "reklama_shakli": tasnif.get("reklama_shakli"),
-                       "hisobot": None, "daraja": None, "sarlavha": None,
-                       "material_turi": post.get("material_turi"), "matn_boshi": (post.get("matn") or "")[:160]}
-                if tasnif["turi"] != "oddiy":
-                    progress(i, "tahlil qilinmoqda…")
-                    post["_tasnif"] = tasnif
-                    rep = mon._analyze(post)
-                    tops = sorted(rep.get("topilmalar", []), key=lambda f: {"QIZIL": 0, "SARIQ": 1}.get(f["daraja"], 2))
-                    res.update({"hisobot": rep["id"], "daraja": rep["daraja"],
-                                "sarlavha": tops[0]["nomi"] if tops else None})
+                slots = getattr(self.svc, "post_slots", None)
+                with slots.slot(1) if slots else nullcontext():  # the monitor's new posts go first
+                    row["holat"] = "ishlamoqda"
+                    res = self._check_post(mon, src, post, lambda t: progress(i, t))
                 row.update({**res, "holat": "tayyor"})
                 with self.lock:
                     cache[key] = res
@@ -275,6 +293,24 @@ class LinkChecker:
             return reg.source_type(platform, name) if reg is not None else "bloger"
         except Exception:  # noqa: BLE001 - no monitor: a blogger by default
             return "bloger"
+
+    @staticmethod
+    def _check_post(mon, src, post: dict, progress: Callable[[str], None]) -> dict:
+        """Link check of one post, the monitor's way without an alert: media -> classification -> analysis."""
+        progress("video yuklanmoqda…" if post.get("video_bor") else "post yuklanmoqda…")
+        src.load_media(post)
+        progress("tasniflanmoqda…")
+        tasnif, _kirish = mon._classify(post)
+        res = {"tur": tasnif["turi"], "sabab": tasnif.get("sabab"), "reklama_shakli": tasnif.get("reklama_shakli"),
+               "hisobot": None, "daraja": None, "sarlavha": None,
+               "material_turi": post.get("material_turi"), "matn_boshi": (post.get("matn") or "")[:160]}
+        if tasnif["turi"] != "oddiy":
+            progress("tahlil qilinmoqda…")
+            post["_tasnif"] = tasnif
+            rep = mon._analyze(post)
+            tops = sorted(rep.get("topilmalar", []), key=lambda f: {"QIZIL": 0, "SARIQ": 1}.get(f["daraja"], 2))
+            res.update({"hisobot": rep["id"], "daraja": rep["daraja"], "sarlavha": tops[0]["nomi"] if tops else None})
+        return res
 
     # -- records --
     def _record(self, job: dict, seconds: float) -> dict:
@@ -309,7 +345,7 @@ class LinkChecker:
         if p.exists():
             return {**json.loads(p.read_text(encoding="utf-8")), "holat": "tayyor"}
         job = self.svc.jobs.get(cid)
-        return job if job and job.get("tur") == "havola" else None
+        return job if job and job.get("tur") in ("havola", "ommaviy") else None
 
     def list(self, limit: int = 50) -> list[dict]:
         out = []
@@ -320,8 +356,10 @@ class LinkChecker:
                 r = json.loads(p.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError):
                 continue
-            out.append({k: r.get(k) for k in ("id", "havola", "platforma", "manba", "havola_turi", "n", "tugagan",
-                                              "vaqt_s", "sanoqlar")})
+            out.append({k: r.get(k) for k in ("id", "tur", "havola", "platforma", "manba", "havola_turi", "n", "tugagan",
+                                              "vaqt_s", "sanoqlar", "rejim")}
+                       | ({"manbalar_soni": len(r["manbalar"]), "manbalar_nomi": [m["manba"] for m in r["manbalar"]][:5]}
+                          if r.get("tur") == "ommaviy_tekshiruv" else {}))
             if len(out) >= limit:
                 break
         return out
@@ -346,3 +384,348 @@ def _now() -> str:
     import datetime as dt
 
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+# ================================================================================================ bulk checks
+# The monitored sources, many at once (the Manbalar page): the same jobs, threads, slots, records and PDF as the link
+# check, but every post goes the monitor's full way (Monitor._handle): alerts in the inspector queue, marked
+# "Ommaviy tekshiruv #id", the monitor's seen.json (a post seen or analysed before is counted, never re-analysed).
+
+BULK_N = (5, 10, 100)
+BULK_MAX_SOURCES = 50
+IG_PAGE = 50
+IG_RANGE_ESTIMATE_CAP = 1000  # an Instagram date range is counted by paging timestamps, at most this many
+TG_WEB_CAP = 300  # without a Telethon login: t.me/s paging, at most this many posts per channel
+TG_WEB_NOTE = (f"Telegram: Telethon sessiyasi yo'q, ochiq t.me/s sahifalari orqali (sekinroq, ko'pi bilan "
+               f"{TG_WEB_CAP} ta oxirgi post; sana oralig'i shu ichida)")
+
+
+def bulk_mode(rejim: str, n: Any = None, dan: str | None = None, gacha: str | None = None) -> dict:
+    """5 / 10 / 100 / Hammasi / Sana oralig'i (dan-gacha, YYYY-MM-DD). LinkError for anything else."""
+    import datetime as dt
+
+    if rejim == "n":
+        try:
+            n = int(n)
+        except (TypeError, ValueError):
+            n = None
+        if n not in BULK_N:
+            raise LinkError("Postlar soni: 5, 10 yoki 100 (yoki Hammasi / Sana oralig'i)")
+        return {"rejim": "n", "n": n, "dan": None, "gacha": None}
+    if rejim == "hammasi":
+        return {"rejim": "hammasi", "n": None, "dan": None, "gacha": None}
+    if rejim == "oraliq":
+        try:
+            a = dt.date.fromisoformat(dan or "")
+            b = dt.date.fromisoformat(gacha or "")
+        except ValueError:
+            raise LinkError("Sana oralig'i: dan va gacha YYYY-MM-DD ko'rinishida") from None
+        if a > b:
+            raise LinkError("Sana oralig'i: «dan» «gacha»dan keyin bo'lmasin")
+        if a > dt.date.today():
+            raise LinkError("Sana oralig'i kelajakda")
+        return {"rejim": "oraliq", "n": None, "dan": a.isoformat(), "gacha": b.isoformat()}
+    raise LinkError("Rejim: n, hammasi yoki oraliq")
+
+
+def _in_range(post: dict, mode: dict) -> str:
+    """-> "ha" (inside), "yangi" (after gacha: skip), "eski" (before dan: stop, posts come newest first)."""
+    day = str(post.get("sana") or "")[:10]
+    if mode.get("gacha") and day > mode["gacha"]:
+        return "yangi"
+    if mode.get("dan") and day < mode["dan"]:
+        return "eski"
+    return "ha"
+
+
+class _TgWebRange:
+    """Telegram without a login: the public t.me/s pages (newest first), filtered by date, at most TG_WEB_CAP."""
+
+    name = "web"
+
+    def __init__(self):
+        from .monitoring import WebSource
+
+        self.web = WebSource(limit=TG_WEB_CAP)
+
+    def fetch_range(self, channel: str, limit: int | None = None, since: str | None = None,
+                    until: str | None = None) -> list[dict]:
+        from . import telegram
+
+        cap = min(limit or TG_WEB_CAP, TG_WEB_CAP)
+        raw = telegram.fetch_recent(channel, cap if not (since or until) else TG_WEB_CAP,
+                                    max_pages=TG_WEB_CAP // 20 + 2)
+        self.web.limit = len(raw) or 1
+        posts = sorted(self.web.fetch(channel, 0), key=lambda p: p["id"], reverse=True)
+        out = []
+        for p in posts:
+            r = _in_range(p, {"dan": since, "gacha": until})
+            if r == "yangi":
+                continue
+            if r == "eski":
+                break
+            out.append(p)
+            if limit and len(out) >= limit:
+                break
+        return out
+
+    def count(self, channel: str) -> int | None:
+        from . import telegram
+
+        got = telegram.fetch_recent(channel, 1, max_pages=1)
+        return int(got[0]["id"]) if got else None  # ids are sequential: about the number of posts
+
+    def load_media(self, post: dict) -> None:
+        self.web.load_media(post)
+
+
+def _bulk_methods(cls):
+    """Bulk-check methods of LinkChecker (kept together below the link check)."""
+
+    def _tg_bulk_source(self) -> tuple[Any, str | None]:
+        import os
+
+        from .monitoring import SourceError, TelethonSource
+
+        try:
+            return TelethonSource(os.environ.get("TG_API_ID", ""), os.environ.get("TG_API_HASH", ""),
+                                  os.environ.get("TG_SESSION") or str(Path(self.svc.data_dir) / "monitoring" / "kuzatuv"),
+                                  limit=TG_WEB_CAP), None
+        except (SourceError, Exception):  # noqa: BLE001 - no login: the public pages
+            return _TgWebRange(), TG_WEB_NOTE
+
+    def bulk_sources(self, ids: list[str]) -> list[dict]:
+        reg = self.svc.get_monitor().registry
+        if reg is None:
+            raise LinkError("Kuzatuvchi qat'iy ro'yxat rejimida: manbalar registri yo'q")
+        ids = list(dict.fromkeys(ids or []))
+        if not ids:
+            raise LinkError("Kamida bitta manba tanlang")
+        if len(ids) > BULK_MAX_SOURCES:
+            raise LinkError(f"Bir tekshiruvda ko'pi bilan {BULK_MAX_SOURCES} ta manba")
+        out = []
+        for sid in ids:
+            item = reg.get(sid)
+            if item is None:
+                raise LinkError(f"Manba topilmadi: {sid}")
+            out.append(item)
+        return out
+
+    def _per_post(self) -> tuple[float, float]:
+        e = self.estimate("instagram", 1)
+        return e["vaqt_s"] * WORKERS, e["narx_usd"]
+
+    def bulk_estimate(self, ids: list[str], mode: dict) -> dict:
+        """Before starting: per source and in total the posts, the time and the cost (also the posts seen before:
+        counted, not analysed again)."""
+        mon = self.svc.get_monitor()
+        per_s, per_usd = self._per_post()
+        rows, notes = [], []
+        for item in self.bulk_sources(ids):
+            pl, name = item["platforma"], item["username"]
+            row = {"id": item["id"], "manba": name, "nomi": item.get("nom") or name, "platforma": pl,
+                   "jami_media": None, "postlar": None, "taxmin": False, "izoh": None,
+                   "avval_korilgan": len(mon.seen.get(name if pl == "telegram" else f"ig:{name}", []))}
+            try:
+                if pl == "instagram":
+                    src = self.ig_source_factory(IG_PAGE)
+                    row["jami_media"] = src.media_count(name)
+                    if mode["rejim"] == "oraliq":
+                        cnt, after, capped = 0, None, False
+                        while True:
+                            page, after = src.fetch_page(name, after, IG_PAGE)
+                            stop = False
+                            for p in page:
+                                r = _in_range(p, mode)
+                                if r == "eski":
+                                    stop = True
+                                    break
+                                cnt += r == "ha"
+                            if cnt >= IG_RANGE_ESTIMATE_CAP:
+                                capped = True
+                                break
+                            if stop or not after:
+                                break
+                        row["postlar"], row["taxmin"] = cnt, capped
+                else:
+                    src, note = self.tg_bulk_factory()
+                    row["jami_media"] = src.count(name)
+                    row["taxmin"] = note is not None
+                    if note:
+                        row["izoh"] = note
+                        notes.append(note)
+                    if mode["rejim"] == "oraliq":
+                        row["postlar"] = TG_WEB_CAP if note else row["jami_media"]
+                        row["taxmin"] = True
+            except Exception as e:  # noqa: BLE001 - the source is shown with its error
+                row["izoh"] = f"Hisoblab bo'lmadi: {_ig_error(e) if pl == 'instagram' else e}"[:240]
+            total = row["jami_media"]
+            if mode["rejim"] == "n":
+                row["postlar"] = min(mode["n"], total) if total is not None else mode["n"]
+            elif mode["rejim"] == "hammasi":
+                row["postlar"] = min(total, TG_WEB_CAP) if (total is not None and pl == "telegram" and row["izoh"]) \
+                    else total
+            n = row["postlar"] or 0
+            row["vaqt_s"] = round(per_s * n / WORKERS)
+            row["narx_usd"] = round(per_usd * n, 3)
+            rows.append(row)
+        posts = sum(r["postlar"] or 0 for r in rows)
+        total = {"postlar": posts, "vaqt_s": sum(r["vaqt_s"] for r in rows),
+                 "narx_usd": round(sum(r["narx_usd"] for r in rows), 3),
+                 "avval_korilgan": sum(r["avval_korilgan"] for r in rows)}
+        return {"rejim": mode, "manbalar": rows, "jami": total,
+                "tasdiq_kerak": mode["rejim"] == "hammasi" or posts > 100, "izohlar": sorted(set(notes))}
+
+    def start_bulk(self, ids: list[str], mode: dict, who: str = "admin") -> dict:
+        items = self.bulk_sources(ids)
+        job = {"id": uuid.uuid4().hex[:12], "tur": "ommaviy", "holat": "kutilmoqda", "bosqich": "boshlanmoqda…",
+               "rejim": mode, "kim": who, "boshlangan": _now(), "tugagan": None, "xato": None,
+               "toxtatilmoqda": False, "log": [],
+               "manbalar": [{"id": i["id"], "manba": i["username"], "nomi": i.get("nom") or i["username"],
+                             "platforma": i["platforma"], "holat": "navbatda", "jami": 0, "tayyor": 0,
+                             "sanoqlar": _zero_counts(), "bildirishnomalar": [], "izoh": None, "xato": None}
+                            for i in items]}
+        self.svc.jobs[job["id"]] = job
+        threading.Thread(target=self._run_bulk, args=(job,), name=f"ommaviy-{job['id']}", daemon=True).start()
+        return job
+
+    def stop(self, cid: str) -> bool:
+        """"To'xtatish": the posts being analysed now finish, nothing new starts."""
+        job = self.svc.jobs.get(cid)
+        if not job or job.get("holat") not in ("kutilmoqda", "ishlamoqda"):
+            return False
+        job["toxtatilmoqda"] = True
+        return True
+
+    def _bulk_fetch(self, job: dict, s: dict) -> tuple[list[dict], Any]:
+        mode, name = job["rejim"], s["manba"]
+        limit = mode["n"] if mode["rejim"] == "n" else None
+
+        def log(text: str) -> None:
+            job["log"] = (job["log"] + [f"{_now()} {name}: {text}"])[-50:]
+
+        if s["platforma"] == "instagram":
+            src = self.ig_source_factory(IG_PAGE)
+            out, after = [], None
+            while not job["toxtatilmoqda"]:
+                try:
+                    page, after = src.fetch_page(name, after, IG_PAGE, log)
+                except Exception as e:  # noqa: BLE001
+                    raise _ig_error(e) from None
+                stop = False
+                for p in page:
+                    r = _in_range(p, mode)
+                    if r == "yangi":
+                        continue
+                    if r == "eski":
+                        stop = True
+                        break
+                    out.append(p)
+                    if limit and len(out) >= limit:
+                        stop = True
+                        break
+                s["jami"] = len(out)
+                if stop or not after:
+                    break
+            return out, src
+        src, note = self.tg_bulk_factory()
+        if note:
+            s["izoh"] = note
+        posts = src.fetch_range(name, limit, mode.get("dan"), mode.get("gacha"))
+        return sorted(posts, key=lambda p: int(p["id"]), reverse=True), src
+
+    def _run_bulk(self, job: dict) -> None:
+        from .monitoring import Feed
+
+        job["holat"] = "ishlamoqda"
+        t0 = time.perf_counter()
+        mon = self.svc.get_monitor()
+        cache = self._load_cache()
+        for s in job["manbalar"]:
+            if job["toxtatilmoqda"]:
+                s["holat"] = "toxtatildi"
+                continue
+            s["holat"] = "postlar olinmoqda"
+            job["bosqich"] = f"{s['manba']}: postlar olinmoqda…"
+            try:
+                posts, src = self._bulk_fetch(job, s)
+            except Exception as e:  # noqa: BLE001 - one source does not stop the others
+                s.update({"holat": "xato", "xato": str(e)[:300]})
+                continue
+            s.update({"holat": "ishlamoqda", "jami": len(posts)})
+            feed = Feed(s["platforma"], src, [s["manba"]])
+            key = feed.key(s["manba"])
+            meta = mon.meta.setdefault(key, {"tekshirilgan": [], "qoidabuzarlik": []})
+            c = s["sanoqlar"]
+
+            def one(post: dict) -> None:
+                if job["toxtatilmoqda"]:
+                    return
+                try:
+                    if mon.is_seen(key, post["id"]):  # the monitor or an earlier check: counted, not re-analysed
+                        c["avval_korilgan"] += 1
+                        return
+                    hit = next((v for k, v in cache.items()
+                                if k.startswith(f"{s['platforma']}/{s['manba']}/{post['id']}/")), None)
+                    if hit:  # analysed by a link check: no second analysis; its alert if it is a violation
+                        c["avval_korilgan"] += 1
+                        if hit.get("tur") == "reklama" and hit.get("daraja") in ("QIZIL", "SARIQ") and hit.get("hisobot"):
+                            rep = self.svc.load(hit["hisobot"])
+                            aid = mon._alert({**post, "platforma": s["platforma"], "_ommaviy": job["id"]}, rep,
+                                             ["ommaviy tekshiruv (havola tekshiruvi natijasi)"])
+                            s["bildirishnomalar"].append(aid)
+                            c[hit["daraja"]] += 1
+                        mon.mark_seen(key, post["id"])
+                        return
+                    post.update({"platforma": s["platforma"], "_feed": feed, "_ommaviy": job["id"]})
+                    counts = {k: 0 for k in ("yangi_postlar", "saralashdan_otdi", "tahlil", "bildirishnoma", "xato")}
+                    row = mon._handle(post, meta, counts, priority=1)
+                    mon.mark_seen(key, post["id"])
+                    if row.get("xato"):
+                        c["xato"] += 1
+                        return
+                    c["tekshirildi"] += 1
+                    t = (row.get("tasnif") or {}).get("turi")
+                    if t in ("reklama", "noaniq", "oddiy"):
+                        c[t] += 1
+                    if row.get("daraja") in ("QIZIL", "SARIQ") and row.get("bildirishnoma"):
+                        c[row["daraja"]] += 1
+                        s["bildirishnomalar"].append(row["bildirishnoma"])
+                except Exception as e:  # noqa: BLE001 - one post does not stop the batch
+                    c["xato"] += 1
+                    job["log"] = (job["log"] + [f"{_now()} {s['manba']}/{post.get('id')}: {type(e).__name__}: {e}"])[-50:]
+                finally:
+                    with self.lock:
+                        s["tayyor"] += 1
+                    job["bosqich"] = f"{s['manba']}: {s['tayyor']}/{s['jami']}"
+
+            with ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="ommaviy-post") as pool:
+                list(pool.map(one, posts))
+            mon._save("manbalar.json", mon.meta)
+            s["holat"] = "toxtatildi" if job["toxtatilmoqda"] and s["tayyor"] < s["jami"] else "tayyor"
+        record = self._bulk_record(job, time.perf_counter() - t0)
+        self._save(record)
+        job.update({"holat": "tayyor", "bosqich": "to'xtatildi" if job["toxtatilmoqda"] else "tayyor",
+                    "tugagan": record["tugagan"], "natija": record["id"]})
+
+    def _bulk_record(self, job: dict, seconds: float) -> dict:
+        total = _zero_counts()
+        for s in job["manbalar"]:
+            for k in total:
+                total[k] += s["sanoqlar"][k]
+            total["xato"] += 1 if s["holat"] == "xato" else 0
+        return {"id": job["id"], "tur": "ommaviy_tekshiruv", "rejim": job["rejim"], "kim": job["kim"],
+                "manbalar": job["manbalar"], "sanoqlar": total, "toxtatildi": job["toxtatilmoqda"],
+                "boshlangan": job["boshlangan"], "tugagan": _now(), "vaqt_s": round(seconds, 1), "log": job["log"]}
+
+    for f in (_tg_bulk_source, bulk_sources, _per_post, bulk_estimate, start_bulk, stop, _bulk_fetch, _run_bulk,
+              _bulk_record):
+        setattr(cls, f.__name__, f)
+    return cls
+
+
+def _zero_counts() -> dict:
+    return {k: 0 for k in ("tekshirildi", "reklama", "noaniq", "oddiy", "QIZIL", "SARIQ", "xato", "avval_korilgan")}
+
+
+_bulk_methods(LinkChecker)

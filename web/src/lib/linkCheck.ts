@@ -2,6 +2,7 @@
 // Server: app/link_check.py (GET /api/links/estimate, POST /api/links/check, GET /api/links/checks[/{id}]).
 import { json, request } from './api'
 import type { Severity } from './types'
+import type { BulkCounts, BulkSourceState } from './bulkCheck'
 
 export type LinkKind = 'tg_post' | 'tg_kanal' | 'ig_akkaunt' | 'ig_post'
 
@@ -85,7 +86,7 @@ export interface LinkCheckCounts {
 /** Ketayotgan vazifa yoki tayyor "Tekshiruv" yozuvi (bir xil id). */
 export interface LinkCheck {
   id: string
-  tur: 'havola' | 'tekshiruv'
+  tur: 'havola' | 'tekshiruv' | 'ommaviy' | 'ommaviy_tekshiruv' // ommaviy: kuzatuvdagi manbalar
   holat: 'kutilmoqda' | 'ishlamoqda' | 'tayyor' | 'xato'
   bosqich?: string
   havola: string
@@ -102,6 +103,14 @@ export interface LinkCheck {
   tugagan?: string
   vaqt_s?: number
   sanoqlar?: LinkCheckCounts
+  // ommaviy tekshiruvda:
+  manbalar?: BulkSourceState[]
+  rejim?: { rejim: string; n?: number | null; dan?: string | null; gacha?: string | null }
+  kim?: string
+  toxtatilmoqda?: boolean
+  toxtatildi?: boolean
+  log?: string[]
+  bulkCounts?: BulkCounts
 }
 
 export type AccountKind = 'bloger' | 'brend'
@@ -117,8 +126,8 @@ export const getLinkCheck = (id: string) => request<LinkCheck>(`/api/links/check
 
 export type LinkCheckSummary = Pick<
   LinkCheck,
-  'id' | 'havola' | 'platforma' | 'manba' | 'havola_turi' | 'n' | 'tugagan' | 'vaqt_s' | 'sanoqlar'
->
+  'id' | 'tur' | 'havola' | 'platforma' | 'manba' | 'havola_turi' | 'n' | 'tugagan' | 'vaqt_s' | 'sanoqlar' | 'rejim'
+> & { manbalar_soni?: number; manbalar_nomi?: string[] }
 
 export async function listLinkChecks(): Promise<LinkCheckSummary[]> {
   try {

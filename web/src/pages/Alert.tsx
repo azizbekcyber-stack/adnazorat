@@ -119,6 +119,11 @@ function AlertView({ id }: { id: string }) {
               DEMO: namunaviy manba, haqiqiy qoidabuzarlik emas
             </span>
           )}
+          {b.ommaviy && (
+            <Link to={`/tekshiruv/${b.ommaviy}`} className="rounded bg-slate-800 px-1.5 py-0.5 text-xs font-semibold text-white hover:bg-slate-700">
+              Ommaviy tekshiruv #{b.ommaviy}
+            </Link>
+          )}
         </p>
         {b.tasnif && <ClassificationBlock b={b} sample={sample} setB={setB} />}
         <DecisionPanel b={b} sample={sample} setB={setB} />

@@ -227,8 +227,64 @@ class TelethonSource:
     def fetch(self, channel: str, after_id: int) -> list[dict]:
         return self._run(self._fetch(channel, after_id))
 
-    def load_media(self, post: dict) -> None:  # media comes with the message
-        pass
+    async def _fetch_range(self, channel: str, limit: int | None, since: str | None, until: str | None) -> list[dict]:
+        """iter_messages newest first: from `until` (offset_date) back to `since`, at most `limit`. Text only here;
+        the media of a post is downloaded later (load_media), so a big range does not download everything at once."""
+        import datetime as _dt
+
+        c = self._client()
+        await c.connect()
+        out = []
+        try:
+            ent = await c.get_entity(channel)
+            self.titles[channel] = getattr(ent, "title", None) or channel
+            offset = _dt.datetime.fromisoformat(until + "T23:59:59+00:00") if until else None
+            async for m in c.iter_messages(ent, limit=limit, offset_date=offset):
+                if since and m.date and m.date.date().isoformat() < since:
+                    break
+                out.append({"kanal": channel, "id": m.id, "sana": m.date.isoformat() if m.date else _now(),
+                            "matn": m.message or "", "havola": f"https://t.me/{channel}/{m.id}",
+                            "korishlar": getattr(m, "views", None), "kanal_nomi": self.titles[channel],
+                            "video_bor": bool(m.video or m.gif), "_tg_media": bool(m.video or m.gif or m.photo)})
+        finally:
+            await c.disconnect()
+        return out
+
+    def fetch_range(self, channel: str, limit: int | None = None, since: str | None = None,
+                    until: str | None = None) -> list[dict]:
+        return self._run(self._fetch_range(channel, limit, since, until))
+
+    async def _count(self, channel: str) -> int | None:
+        c = self._client()
+        await c.connect()
+        try:
+            msgs = await c.get_messages(await c.get_entity(channel), limit=0)
+            return getattr(msgs, "total", None)
+        finally:
+            await c.disconnect()
+
+    def count(self, channel: str) -> int | None:
+        return self._run(self._count(channel))
+
+    async def _load(self, post: dict) -> None:
+        c = self._client()
+        await c.connect()
+        try:
+            m = await c.get_messages(post["kanal"], ids=int(post["id"]))
+            if m is None:
+                return
+            if m.video or m.gif:
+                size = getattr(m.document, "size", 0) or 0
+                if size <= 100 * 1024 * 1024:
+                    post["video"], post["video_ext"] = await m.download_media(file=bytes), ".mp4"
+            elif m.photo:
+                post["rasm"], post["rasm_ext"] = await m.download_media(file=bytes), ".jpg"
+        finally:
+            await c.disconnect()
+
+    def load_media(self, post: dict) -> None:  # fetch(): media comes with the message; fetch_range(): here
+        if post.pop("_tg_media", False):
+            self._run(self._load(post))
 
 
 class DemoSource:
@@ -348,6 +404,50 @@ class InstagramSource:
             self.followers[username] = int(bd["followers_count"])
         media = (bd.get("media") or {}).get("data") or []
         return sorted((_ig_post(username, m) for m in media if m.get("id")), key=lambda p: p["sana"])
+
+    RATE_LIMIT_CODES = (4, 17, 32, 613, 80001, 80002)
+    RATE_LIMIT_WAITS = (30.0, 60.0, 120.0)  # Graph API "too many calls": wait and try again
+
+    def _get_with_retry(self, fields: str, log: Callable[[str], None] | None = None) -> dict:
+        """One Business Discovery call; HTTP 429 or a rate-limit code -> wait (RATE_LIMIT_WAITS) and retry, the
+        reason in the log. SourceError after the last try or on any other error."""
+        for attempt in range(len(self.RATE_LIMIT_WAITS) + 1):
+            try:
+                r = self.client.get(f"{self.base}/{self.user_id}", params={"fields": fields, "access_token": self.token})
+            except Exception as e:  # noqa: BLE001 - the message may contain the URL with the token
+                raise SourceError(self._safe(f"Instagram API'ga ulanib bo'lmadi: {type(e).__name__}")) from None
+            try:
+                data = r.json()
+            except ValueError:
+                data = {}
+            err = (data.get("error") or {}) if isinstance(data, dict) else {}
+            if r.status_code == 200 and not err:
+                return data
+            limited = r.status_code == 429 or err.get("code") in self.RATE_LIMIT_CODES
+            if limited and attempt < len(self.RATE_LIMIT_WAITS):
+                wait = self.RATE_LIMIT_WAITS[attempt]
+                if log:
+                    log(f"Instagram API cheklovi (HTTP {r.status_code}, kod {err.get('code')}: "
+                        f"{self._safe(str(err.get('message') or ''))[:80]}): {wait:.0f} s kutib qayta urinish")
+                self._sleep(wait)
+                continue
+            raise SourceError(self._safe(f"Instagram API xatosi {r.status_code}: {err.get('message') or 'javob yo`q'}"
+                                         f" (kod {err.get('code')})"))
+        raise SourceError("Instagram API cheklovi: qayta urinishlar tugadi")
+
+    def media_count(self, username: str) -> int | None:
+        data = self._get_with_retry(f"business_discovery.username({username}){{media_count}}")
+        return (data.get("business_discovery") or {}).get("media_count")
+
+    def fetch_page(self, username: str, after: str | None = None, limit: int = 50,
+                   log: Callable[[str], None] | None = None) -> tuple[list[dict], str | None]:
+        """One page of media, newest first, and the cursor of the next page (None: the end)."""
+        media = f"media{'.after(' + after + ')' if after else ''}.limit({limit}){{{IG_FIELDS}}}"
+        data = self._get_with_retry(f"business_discovery.username({username}){{{media}}}", log)
+        m = (data.get("business_discovery") or {}).get("media") or {}
+        posts = [_ig_post(username, x) for x in m.get("data") or [] if x.get("id")]
+        nxt = ((m.get("paging") or {}).get("cursors") or {}).get("after") if (m.get("paging") or {}).get("next") else None
+        return posts, nxt
 
     def verify(self, username: str) -> dict:
         """Before adding: is it a Business/Creator account? -> {"nomi", "obunachilar"}. IgNotBusiness otherwise."""
@@ -711,7 +811,8 @@ class Monitor:
         self._thread: threading.Thread | None = None
         self._poll_thread: threading.Thread | None = None
         self._cancel = threading.Event()
-        self._tur_lock = threading.Lock()  # alert / oddiy_postlar.jsonl rewrites by the inspector  # stop_poll(): the running check stops after the current post
+        self._tur_lock = threading.Lock()
+        self._seen_lock = threading.Lock()  # alert / oddiy_postlar.jsonl rewrites by the inspector  # stop_poll(): the running check stops after the current post
 
     # -- feeds (fixed, or rebuilt from the registry) --
     @property
@@ -904,16 +1005,34 @@ class Monitor:
             counts["yangi_postlar"] += 1
             self._handle(post, m, counts)
             seen.add(str(post["id"]))
-            new = [*seen_list, post["id"]]
-            seen_list = new
-            self.seen[key] = new[-5000:]
-            self._save("seen.json", self.seen)  # after each post: a crash never analyses it twice
+            self.mark_seen(key, post["id"])  # after each post: a crash never analyses it twice
         self._save("manbalar.json", self.meta)
+
+    def mark_seen(self, key: str, post_id: Any) -> None:
+        """A post is analysed: never again (the monitor and bulk checks share seen.json)."""
+        with self._seen_lock:
+            lst = self.seen.get(key, [])
+            if str(post_id) not in {str(x) for x in lst}:
+                self.seen[key] = [*lst, post_id][-5000:]
+            self._save("seen.json", self.seen)
+
+    def is_seen(self, key: str, post_id: Any) -> bool:
+        with self._seen_lock:
+            return str(post_id) in {str(x) for x in self.seen.get(key, [])}
 
     def _error(self, text: str) -> None:
         self.status["xatolar"] = (self.status["xatolar"] + [f"{_now()} {text}"])[-20:]
 
-    def _handle(self, post: dict, meta: dict, counts: dict) -> None:
+    def _handle(self, post: dict, meta: dict, counts: dict, priority: int = 0) -> dict:
+        """One post through the shared worker slots (svc.post_slots, 2 at a time): the monitor's new posts
+        (priority 0) go before bulk and link checks (priority 1). -> the log row."""
+        slots = getattr(self.svc, "post_slots", None)
+        if slots is None:
+            return self._handle_post(post, meta, counts)
+        with slots.slot(priority):
+            return self._handle_post(post, meta, counts)
+
+    def _handle_post(self, post: dict, meta: dict, counts: dict) -> dict:
         """Media -> post classification (app/post_turi.py). reklama: full analysis, an alert if QIZIL/SARIQ;
         noaniq: analysed, no alert (no commercial evidence: never a hidden-ad accusation), listed with its report;
         oddiy: not analysed, listed with its reason (tasnif_postlar.jsonl). The old keyword filter's reasons stay in
@@ -942,7 +1061,7 @@ class Monitor:
                 counts["oddiy"] = counts.get("oddiy", 0) + 1
                 self._save_ordinary(post, tasnif, kirish)
                 self._log(row)
-                return
+                return row
             counts["saralashdan_otdi"] += 1
             post["_tasnif"] = tasnif
             rep = self._analyze(post)
@@ -962,6 +1081,7 @@ class Monitor:
             counts["xato"] += 1
             self._error(f"{post.get('platforma', 'telegram')}/{post['kanal']}/{post['id']}: {row['xato']}")
         self._log(row)
+        return row
 
     # -- post classification (app/post_turi.py) --
     def _source_type(self, post: dict) -> str:
@@ -1239,7 +1359,8 @@ class Monitor:
                  "demo": bool(post.get("demo")),
                  "material": material, "hisobot_id": rep["id"], "saralash": reasons,
                  "tasnif": {k: (post.get("_tasnif") or {}).get(k) for k in TASNIF_KEYS + ("inspektor_turi",)}
-                 if post.get("_tasnif") else None}
+                 if post.get("_tasnif") else None,
+                 "ommaviy": post.get("_ommaviy")}  # "Ommaviy tekshiruv #id": the bulk check that found it
         self._save(f"alerts/{aid}.json", alert)
         return aid
 
@@ -1358,6 +1479,7 @@ class Monitor:
                 "takroriy": earlier, "post_sanasi": a.get("post_sanasi"), "saralash": a.get("saralash", []),
                 "video_qolda": bool(a.get("video_qolda")),
                 "tasnif": a.get("tasnif"), "kanal": a["kanal"], "post_id": str(a.get("post_id")),
+                "ommaviy": a.get("ommaviy"),
                 "demo": bool(a.get("demo") or (rep.get("dalil") or {}).get("demo")),
                 "tahlil_rejimi": mode_label(rep), "hisobot": rep}
 

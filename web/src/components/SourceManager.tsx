@@ -16,6 +16,7 @@ import {
 } from '../lib/monitoring'
 import { PlatformIcon } from './Platform'
 import { ScanButton } from './ScanButton'
+import { BulkCheckDialog } from './BulkCheckDialog'
 import { Card, INPUT, Button } from './ui'
 
 type Pf = 'telegram' | 'instagram'
@@ -31,6 +32,8 @@ export function SourceManager({ sources, sample }: { sources: MonitoringSource[]
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<{ text: string; warn?: string | null } | null>(null)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [bulkIds, setBulkIds] = useState<string[] | null>(null) // ommaviy tekshiruv oynasi
 
   if (sample) {
     return (
@@ -219,11 +222,37 @@ export function SourceManager({ sources, sample }: { sources: MonitoringSource[]
       )}
       {error && <div className="rounded-lg bg-qizil-bg px-3 py-2 text-sm text-qizil">{error}</div>}
 
+      {bulkIds && <BulkCheckDialog ids={bulkIds} onClose={() => setBulkIds(null)} />}
+
+      {order.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+          <span className="text-sm text-slate-500">
+            Manbalarni belgilab, oxirgi postlarini birdan tekshiring: topilmalar bildirishnoma navbatiga tushadi.
+          </span>
+          <Button
+            variant="ikkinchi"
+            disabled={selected.size === 0}
+            onClick={() => setBulkIds(order.filter((m) => selected.has(m.id)).map((m) => m.id))}
+          >
+            Tanlanganlarni tekshirish ({selected.size})
+          </Button>
+        </div>
+      )}
+
       {order.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="text-xs tracking-wide text-slate-500 uppercase">
               <tr className="border-b border-slate-200">
+                <th className="w-8 py-2 pr-2">
+                  <input
+                    type="checkbox"
+                    aria-label="Hammasini tanlash"
+                    checked={selected.size > 0 && selected.size === order.length}
+                    onChange={(e) => setSelected(e.target.checked ? new Set(order.map((m) => m.id)) : new Set())}
+                    className="size-4 accent-brand"
+                  />
+                </th>
                 <th className="py-2 pr-3 font-semibold">Manba</th>
                 <th className="hidden py-2 pr-3 font-semibold md:table-cell">Holat</th>
                 <th className="hidden py-2 pr-3 font-semibold md:table-cell">Turi</th>
@@ -237,6 +266,20 @@ export function SourceManager({ sources, sample }: { sources: MonitoringSource[]
             <tbody className="divide-y divide-slate-100">
               {order.map((m) => (
                 <tr key={m.id} className={m.faol ? '' : 'text-slate-400'}>
+                  <td className="py-2 pr-2 align-top md:align-middle">
+                    <input
+                      type="checkbox"
+                      aria-label={`${m.nomi}: tanlash`}
+                      checked={selected.has(m.id)}
+                      onChange={(e) => {
+                        const next = new Set(selected)
+                        if (e.target.checked) next.add(m.id)
+                        else next.delete(m.id)
+                        setSelected(next)
+                      }}
+                      className="size-4 accent-brand"
+                    />
+                  </td>
                   <td className="py-2 pr-3">
                     <div className="flex items-start gap-2">
                       <PlatformIcon platform={m.platforma} className="mt-0.5 size-4 shrink-0" />
@@ -314,7 +357,10 @@ export function SourceManager({ sources, sample }: { sources: MonitoringSource[]
                     {m.oxirgi_xato ?? <span className="text-slate-400">—</span>}
                   </td>
                   <td className="hidden py-2 pr-3 text-right tabular-nums md:table-cell">{m.bildirishnomalar ?? 0}</td>
-                  <td className="py-2 text-right align-top md:align-middle">
+                  <td className="py-2 text-right align-top whitespace-nowrap md:align-middle">
+                    <Button variant="oddiy" className="px-2.5! py-1!" onClick={() => setBulkIds([m.id])}>
+                      Tekshirish
+                    </Button>
                     <Button
                       variant={m.faol ? 'oddiy' : 'ikkinchi'}
                       className="px-2.5! py-1!"

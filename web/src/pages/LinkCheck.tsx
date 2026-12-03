@@ -10,6 +10,7 @@ import { relativeTime } from '../lib/format'
 import { getLinkCheck, LINK_KIND, linkCheckPdf, type LinkCheck, type LinkCheckRow } from '../lib/linkCheck'
 import { maskNumbers } from '../lib/mask'
 import { addSource, PLATFORM } from '../lib/monitoring'
+import { BulkView } from '../components/BulkView'
 
 const KIND_LABEL: Record<string, string> = { reklama: 'Reklama', noaniq: 'Noaniq', oddiy: 'Oddiy post' }
 const KIND_CLASS: Record<string, string> = {
@@ -55,7 +56,9 @@ function LinkCheckView({ id }: { id: string }) {
       <Link to="/tekshirish" className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900">
         ← Tekshirish
       </Link>
-      {c.holat === 'xato' ? (
+      {c.tur === 'ommaviy' || c.tur === 'ommaviy_tekshiruv' ? (
+        <BulkView c={c} />
+      ) : c.holat === 'xato' ? (
         <Card className="space-y-3">
           <h1 className="text-xl font-bold">Havolani tekshirib bo'lmadi</h1>
           <p className="text-sm text-slate-500 break-all">{c.havola}</p>

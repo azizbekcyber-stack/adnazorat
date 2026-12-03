@@ -428,6 +428,11 @@ function AlertCard({ q }: { q: AlertRow }) {
             {q.demo && (
               <span className="shrink-0 rounded bg-violet-700 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white">DEMO</span>
             )}
+            {q.ommaviy && (
+              <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-white" title={`Ommaviy tekshiruv #${q.ommaviy}`}>
+                Ommaviy
+              </span>
+            )}
             <span className="ml-auto shrink-0 text-xs text-slate-500">{relativeTime(q.yaratilgan)}</span>
           </div>
 

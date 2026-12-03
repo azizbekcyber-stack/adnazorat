@@ -8,6 +8,7 @@ import { INPUT_KIND, DECISION_STATUS, time } from '../lib/format'
 import type { Meta } from '../lib/mock'
 import type { HistoryRow } from '../lib/types'
 import { LINK_KIND, listLinkChecks, type LinkCheckSummary } from '../lib/linkCheck'
+import { modeLabel } from '../lib/bulkCheck'
 import { relativeTime } from '../lib/format'
 
 const LIMIT = 25
@@ -261,10 +262,21 @@ function LinkChecks() {
         {rows.map((r) => (
           <li key={r.id}>
             <Link to={`/tekshiruv/${r.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-sm hover:bg-slate-50">
-              <span className="font-semibold text-slate-900">{r.manba}</span>
-              <span className="text-slate-500">
-                {r.havola_turi ? LINK_KIND[r.havola_turi] : ''} · oxirgi {r.n} ta
-              </span>
+              {r.tur === 'ommaviy_tekshiruv' ? (
+                <>
+                  <span className="font-semibold text-slate-900">Ommaviy tekshiruv #{r.id}</span>
+                  <span className="text-slate-500">
+                    {r.manbalar_soni} ta manba ({(r.manbalar_nomi ?? []).join(', ')}) · {modeLabel(r.rejim)}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="font-semibold text-slate-900">{r.manba}</span>
+                  <span className="text-slate-500">
+                    {r.havola_turi ? LINK_KIND[r.havola_turi] : ''} · oxirgi {r.n} ta
+                  </span>
+                </>
+              )}
               {r.sanoqlar && (
                 <span className="text-slate-600">
                   {r.sanoqlar.tekshirildi} tekshirildi · {r.sanoqlar.reklama} reklama

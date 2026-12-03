@@ -114,6 +114,7 @@ export interface Alert {
   demo?: boolean // demo manbadan (DEMO_KANAL / DEMO_INSTAGRAM): haqiqiy qoidabuzarlik emas
   tahlil_rejimi?: string // "Claude" | "Lokal: <model>" | "Qoidalar" | "Qoidalar (zaxira)"
   tasnif?: Classification | null // kuzatuv posti tasnifi (eski bildirishnomalarda yo'q)
+  ommaviy?: string | null // ommaviy tekshiruv id'si: shu tekshiruv topgan bildirishnoma
   kanal?: string // manba username (inspektor tur tuzatishi uchun)
   post_id?: string
 }

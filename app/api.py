@@ -125,6 +125,14 @@ class TextRequest(BaseModel):
     majburiy: bool = Field(True, description="Reklamaga o'xshamasa ham tekshirish (inspektor materiali)")
 
 
+class BulkCheckRequest(BaseModel):
+    manbalar: list[str] = Field(..., min_length=1, max_length=50, description="Registrdagi manba id'lari (ig-..., tg-...)")
+    rejim: str = Field(..., pattern="^(n|hammasi|oraliq)$", description="n (5/10/100) | hammasi | oraliq (dan-gacha)")
+    n: int | None = Field(None, description="rejim=n: 5, 10 yoki 100")
+    dan: str | None = Field(None, description="rejim=oraliq: YYYY-MM-DD")
+    gacha: str | None = Field(None, description="rejim=oraliq: YYYY-MM-DD")
+
+
 class LinkCheckRequest(BaseModel):
     havola: str = Field(..., min_length=2, max_length=500, description="Kanal, akkaunt yoki post havolasi (@kanal ham)")
     n: int = Field(10, ge=1, le=30, description="Sahifa yoki kanal uchun oxirgi N ta post (5/10/20/30)")
@@ -246,6 +254,10 @@ class Service:
         self.ocr_lock = threading.Lock()
         self.store_lock = threading.Lock()
         self.jobs: dict[str, dict] = {}
+        from .link_check import PostSlots
+
+        # one worker pool for every post analysis: the monitor (first), link checks and bulk checks, 2 at a time
+        self.post_slots = PostSlots(int(os.environ.get("POST_ISHCHILAR", "2") or 2))
         self.executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="kanal")
         self.video_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="video")
         self.video_lock = threading.Lock()  # one video at a time (ffmpeg, Whisper and OCR are CPU-heavy)
@@ -1258,7 +1270,82 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             raise HTTPException(404, "Tekshiruv topilmadi")
         return r
 
+    # ------------------------------------------------------------ bulk checks of the monitored sources (Manbalar)
+    def _bulk_mode(req: BulkCheckRequest) -> dict:
+        from .link_check import LinkError, bulk_mode
+
+        try:
+            return bulk_mode(req.rejim, req.n, req.dan, req.gacha)
+        except LinkError as e:
+            raise HTTPException(422, str(e)) from e
+
+    @app.post("/api/monitoring/bulk/estimate", tags=["kuzatuv"])
+    def bulk_estimate(req: BulkCheckRequest) -> dict:
+        """Boshlashdan oldin: har manba va jami postlar soni (Instagram media_count, Telegram taxmin), vaqt, narx;
+        avval ko'rilganlar (qayta tahlil qilinmaydi). tasdiq_kerak: Hammasi yoki jami 100 dan ko'p."""
+        from .link_check import LinkError
+
+        try:
+            return svc.link_checker.bulk_estimate(req.manbalar, _bulk_mode(req))
+        except LinkError as e:
+            raise HTTPException(422, str(e)) from e
+
+    @app.post("/api/monitoring/bulk", tags=["kuzatuv"], status_code=202)
+    def bulk_start(req: BulkCheckRequest, request: Request) -> dict:
+        """Ommaviy tekshiruv (ADMIN_TOKEN): tanlangan manbalarning postlari kuzatuvchi yo'lidan o'tadi, topilmalar
+        bildirishnoma navbatiga ("Ommaviy tekshiruv #id" belgisi bilan). Audit logga: kim, manbalar, postlar, narx."""
+        from .link_check import LinkError
+
+        who, ip = admin(request)
+        mode = _bulk_mode(req)
+        lc = svc.link_checker
+        try:
+            est = lc.bulk_estimate(req.manbalar, mode)
+            job = lc.start_bulk(req.manbalar, mode, who)
+        except LinkError as e:
+            raise HTTPException(422, str(e)) from e
+        reg = svc.get_monitor().registry
+        if reg is not None:
+            reg.audit("ommaviy_tekshiruv", job["id"], who, None,
+                      {"manbalar": req.manbalar, "rejim": mode, "postlar": est["jami"]["postlar"],
+                       "taxminiy_narx_usd": est["jami"]["narx_usd"]}, ip)
+        return job
+
+    @app.post("/api/links/checks/{cid}/stop", tags=["havola"])
+    def check_stop(cid: str) -> dict:
+        """To'xtatish: ishlanayotgan postlar tugaydi, yangisi boshlanmaydi (havola va ommaviy tekshiruv)."""
+        if not svc.link_checker.stop(cid):
+            raise HTTPException(409, "Tekshiruv ketmayapti")
+        return {"toxtatilmoqda": True}
+
+    def _bulk_html(r: dict) -> str:
+        def e(x: Any) -> str:
+            return "" if x is None else _mx(x)
+
+        cols = ("tekshirildi", "reklama", "noaniq", "oddiy", "QIZIL", "SARIQ", "xato", "avval_korilgan")
+        head = "".join(f"<th>{c.replace('_', ' ')}</th>" for c in cols)
+        rows = "".join(f"<tr><td>{e(m['nomi'])} ({e(m['platforma'])})</td><td>{e(m['holat'])}</td>"
+                       + "".join(f"<td>{e(m['sanoqlar'].get(c, 0))}</td>" for c in cols)
+                       + f"<td>{e(m.get('xato') or m.get('izoh') or '')}</td></tr>" for m in r.get("manbalar", []))
+        t = r.get("sanoqlar") or {}
+        total = "<tr><td><b>Jami</b></td><td></td>" + "".join(f"<td><b>{e(t.get(c, 0))}</b></td>" for c in cols) + "<td></td></tr>"
+        mode = r.get("rejim") or {}
+        desc = {"n": f"oxirgi {mode.get('n')} ta", "hammasi": "hammasi",
+                "oraliq": f"{mode.get('dan')} – {mode.get('gacha')}"}.get(mode.get("rejim"), "")
+        return (f"<!doctype html><html lang=\"uz\"><head><meta charset=\"utf-8\"><title>Ommaviy tekshiruv {e(r.get('id'))}</title>"
+                "<style>body{font-family:Arial,sans-serif;margin:24px;font-size:12px;color:#1a1a1a}"
+                "table{border-collapse:collapse;width:100%;margin:10px 0}td,th{border:1px solid #ccc;padding:4px 6px;"
+                "text-align:left;vertical-align:top}small{color:#555}</style></head><body>"
+                f"<h1 style=\"font-size:18px\">Ommaviy tekshiruv #{e(r.get('id'))}</h1>"
+                f"<p><small>{len(r.get('manbalar', []))} ta manba · {desc} · {e(r.get('kim'))} · {e(r.get('tugagan'))} · "
+                f"{e(r.get('vaqt_s'))} s{' · TO‘XTATILDI' if r.get('toxtatildi') else ''}</small></p>"
+                f"<table><tr><th>Manba</th><th>Holat</th>{head}<th>Izoh</th></tr>{rows}{total}</table>"
+                "<p><small>Topilmalar bildirishnoma navbatida («Ommaviy tekshiruv» belgisi bilan). Bu yuridik xulosa "
+                "emas.</small></p></body></html>")
+
     def _link_check_html(r: dict) -> str:
+        if r.get("tur") == "ommaviy_tekshiruv":
+            return _bulk_html(r)
         def e(x: Any) -> str:
             return "" if x is None else _mx(x)
 
@@ -1284,7 +1371,7 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
     @app.get("/api/links/checks/{cid}/html", tags=["havola"], response_class=HTMLResponse)
     def link_check_html(cid: str) -> HTMLResponse:
         r = svc.link_checker.get(cid)
-        if r is None or r.get("tur") != "tekshiruv":
+        if r is None or r.get("tur") not in ("tekshiruv", "ommaviy_tekshiruv"):
             raise HTTPException(404, "Tayyor tekshiruv topilmadi")
         return HTMLResponse(_link_check_html(r))
 
@@ -1292,7 +1379,7 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
     def link_check_pdf(cid: str) -> Response:
         """Umumiy PDF: faqat sanoqlar va ro'yxat (oddiy shablon)."""
         r = svc.link_checker.get(cid)
-        if r is None or r.get("tur") != "tekshiruv":
+        if r is None or r.get("tur") not in ("tekshiruv", "ommaviy_tekshiruv"):
             raise HTTPException(404, "Tayyor tekshiruv topilmadi")
         return Response(html_to_pdf(_link_check_html(r)), media_type="application/pdf",
                         headers={"Content-Disposition": f'attachment; filename="tekshiruv_{cid}.pdf"'})
