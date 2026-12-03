@@ -367,7 +367,7 @@ class Bot:
                                         timeout=300.0))
 
     def answer(self, chat: int, r: httpx.Response) -> None:
-        rep, err = self.report_or_error(r)
+        rep, err = self.report_or_error(r, SHORT_DETAIL)  # e.g. 502 "Post olinmadi"
         if err:
             self.send(chat, err)
             return
@@ -380,7 +380,7 @@ class Bot:
             return
         r = self.call_api("POST", "/api/channels/scan", json={"kanal": name, "limit": 40})
         if r.status_code not in (200, 202):
-            _, err = self.report_or_error(r)
+            _, err = self.report_or_error(r, SHORT_DETAIL)
             self.send(chat, err or ERROR)
             return
         job = r.json()

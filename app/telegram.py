@@ -69,6 +69,12 @@ def parse_page(html: str, channel_hint: str | None = None) -> list[dict]:
         text = _text_with_breaks(msg.css_first("div.tgme_widget_message_text"))
         t = msg.css_first("a.tgme_widget_message_date time")
         date = (t.attributes.get("datetime") or "") if t else ""
+        album = []  # (message id, image url) of each photo of an album: one t.me/s post, id of its first photo
+        for a in msg.css("a.tgme_widget_message_photo_wrap[href]"):
+            m_id = re.search(r"/(\d+)(?:\?|$)", a.attributes.get("href") or "")
+            m_url = _URL_IN_STYLE.search(a.attributes.get("style") or "")
+            if m_id and m_url:
+                album.append((int(m_id.group(1)), m_url.group(1)))
         photos = []
         for a in msg.css("a.tgme_widget_message_photo_wrap, i.tgme_widget_message_video_thumb, "
                          "a.tgme_widget_message_link_preview i.link_preview_image"):
@@ -101,6 +107,7 @@ def parse_page(html: str, channel_hint: str | None = None) -> list[dict]:
             "korishlar": views.text(strip=True) if views else "",
             "forward": fwd.text(strip=True) if fwd else "",
             "havola_preview": preview,
+            "albom": album if len(album) > 1 else [],
         })
     return posts
 
@@ -152,6 +159,11 @@ def fetch_post(url: str) -> dict | None:
         return None
     for p in parse_page(html, channel):
         if p["id"] == pid:
+            return p
+        ids = dict(p.get("albom") or [])
+        if pid in ids:  # a link to one photo of an album (Telegram's "copy link" often gives the last one)
+            first = ids[pid]
+            p["rasm_urllar"] = [first] + [u for u in p["rasm_urllar"] if u != first]  # that photo is analysed
             return p
     return None
 

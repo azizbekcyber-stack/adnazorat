@@ -538,3 +538,17 @@ class TestBotProfile(unittest.TestCase):
         bot = Bot(TOKEN, {42}, client=httpx.Client(transport=httpx.MockTransport(world)), citizens=True)
         bot.handle(_msg("/start", user=7))
         self.assertTrue(world.sent_texts()[0].startswith("Assalomu alaykum! AdNazorat"))
+
+
+class TestBotShowsApiReason(unittest.TestCase):
+    def test_502_post_not_fetched_is_explained(self):
+        class NoPost(FakeWorld):
+            def __call__(self, request):
+                if request.url.path == "/api/analyze/url":
+                    self.calls.append(request)
+                    return httpx.Response(502, json={"detail": "Post olinmadi: kanal ochiq emas"})
+                return super().__call__(request)
+
+        world = NoPost()
+        _bot(world).handle(_msg("https://t.me/texnomart/18376"))
+        self.assertEqual(world.sent_texts(), ["Post olinmadi: kanal ochiq emas"])
