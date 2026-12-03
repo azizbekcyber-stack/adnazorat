@@ -393,7 +393,10 @@ class TestBotSurvives(unittest.TestCase):
             bot.handle(_msg("matn"))
             self.assertEqual(world.sent_texts()[-1], ERROR)  # a short answer, no traceback
             bot.handle({"update_id": 9, "message": {}})  # a strange update (no chat): KeyError, caught
-            with mock.patch.object(bot, "poll_once", side_effect=RuntimeError(f"bot{TOKEN} ishlamadi")),                     mock.patch("app.bot.time.sleep") as pause:
+            with (
+                mock.patch.object(bot, "poll_once", side_effect=RuntimeError(f"bot{TOKEN} ishlamadi")),
+                mock.patch("app.bot.time.sleep") as pause,
+            ):
                 bot.step()  # the loop goes on after a pause
         pause.assert_called_once()
         self.assertEqual(len(logs.output), 3)

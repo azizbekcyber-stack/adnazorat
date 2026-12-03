@@ -505,5 +505,82 @@ class TestDemoTranscript(unittest.TestCase):
                 va.DEMO_DIR = old
 
 
+class TestCt2Backend(unittest.TestCase):
+    """T6 (docs/11): rubaiSTT in CTranslate2 int8 when there is no MPS; transformers on MPS or when CT2 fails."""
+
+    def test_folder_setting(self):
+        import os
+        from unittest import mock
+
+        from app import video_ads as va
+
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "model.bin").write_bytes(b"x")
+            with mock.patch.dict(os.environ, {"AI17_ASR_UZ_CT2": d}):
+                self.assertEqual(va.ct2_folder(), Path(d))
+            with mock.patch.dict(os.environ, {"AI17_ASR_UZ_CT2": "0"}):
+                self.assertIsNone(va.ct2_folder())  # turned off
+            with mock.patch.dict(os.environ, {"AI17_ASR_UZ_CT2": str(Path(d) / "yoq")}):
+                self.assertIsNone(va.ct2_folder())  # no model.bin there
+            home = Path(d) / "adnazorat" / "rubaistt_ct2_int8"
+            home.mkdir(parents=True)
+            (home / "model.bin").write_bytes(b"x")
+            with mock.patch.dict(os.environ, {"AI17_ASR_UZ_CT2": "", "LOCALAPPDATA": d}):
+                self.assertEqual(va.ct2_folder(), home)  # the default place on this laptop
+
+    def test_choice_by_device(self):
+        from unittest import mock
+
+        from app import video_ads as va
+
+        uz = va.asr_config()["uz"]
+        with (
+            mock.patch.object(va, "ct2_folder", return_value=Path("ct2")),
+            mock.patch.object(va, "transcribe_ct2", return_value={"manba": "ct2"}) as ct2,
+            mock.patch.object(va, "transcribe_hf", return_value={"manba": "hf"}),
+        ):
+            with mock.patch.object(va, "mps_available", return_value=False):
+                self.assertEqual(va._run_backend(uz, [0.0], "uz")["manba"], "ct2")
+            with mock.patch.object(va, "mps_available", return_value=True):
+                self.assertEqual(va._run_backend(uz, [0.0], "uz")["manba"], "hf")  # an Apple GPU: transformers
+            ct2.side_effect = RuntimeError("model.bin buzilgan")
+            with mock.patch.object(va, "mps_available", return_value=False):
+                out = va._run_backend(uz, [0.0], "uz")
+            self.assertEqual(out["manba"], "hf")  # CT2 failed: the old path
+            self.assertIn("buzilgan", out["ct2_xato"])
+        with (
+            mock.patch.object(va, "ct2_folder", return_value=None),
+            mock.patch.object(va, "transcribe_hf", return_value={"manba": "hf"}),
+        ):
+            self.assertEqual(va._run_backend(uz, [0.0], "uz")["manba"], "hf")  # no folder: as before
+
+    def test_ct2_windows_and_settings(self):
+        from unittest import mock
+
+        import numpy as np
+
+        from app import video_ads as va
+
+        calls = []
+
+        class Part:
+            def __init__(self, text):
+                self.text = text
+
+        class FakeModel:
+            def transcribe(self, chunk, **kw):
+                calls.append((len(chunk), kw))
+                return iter([Part(" salom "), Part("dunyo")]), None
+
+        audio = np.full(16000 * 32, 0.1, dtype=np.float32)  # 32 s: windows of 15, 15 and 2 s
+        with mock.patch.object(va, "get_ct2_asr", return_value=FakeModel()):
+            out = va.transcribe_ct2(audio, Path("rubaistt_ct2_int8"))
+        self.assertEqual([round(n / 16000) for n, _ in calls], [15, 15, 2])
+        self.assertEqual(calls[0][1], {"language": "uz", "task": "transcribe", "vad_filter": False, "temperature": 0,
+                                       "max_new_tokens": 220, "beam_size": 1, "without_timestamps": True,
+                                       "condition_on_previous_text": False})
+        self.assertEqual(out["segmentlar"][0], {"boshlanish": 0.0, "tugash": 15.0, "matn": "salom dunyo"})
+        self.assertIn("CTranslate2 int8", out["manba"])
+
 if __name__ == "__main__":
     unittest.main()

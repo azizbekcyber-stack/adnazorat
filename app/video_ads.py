@@ -27,6 +27,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import wave
@@ -178,6 +179,8 @@ def extract_frames(path: str | Path, out_dir: Path, every_s: float = EVERY_S, sc
 #   AI17_ASR_TIL_STANDART  default "uz"
 #   AI17_WHISPER  faster-whisper model size, default "small"
 #   AI17_ASR_QURILMA  "mps" | "cpu" (default: mps if available)
+#   AI17_ASR_UZ_CT2  rubaiSTT converted to CTranslate2 int8 (folder); default %LOCALAPPDATA%\adnazorat\rubaistt_ct2_int8
+#                    if it is there; "0" turns it off. Used without MPS, ~2.2x faster on CPU (docs/11, T6)
 #   AI17_ASR_DOWNLOAD=1  allow downloading models (default: local cache only, so a slow network never hangs a demo)
 
 
@@ -304,9 +307,73 @@ def detect_language(audio, cfg: dict, til: str | None = None) -> tuple[str, str]
     return "uz", f"whisper: {lang} ({prob:.2f}), ru {p_ru:.2f} < {RU_MIN_PROB} -> uz"
 
 
+CT2_SETTINGS = {"temperature": 0, "max_new_tokens": 220, "beam_size": 1, "without_timestamps": True,
+                "condition_on_previous_text": False}  # the same greedy decoding as the transformers path
+_ct2: dict[str, Any] = {}
+_ct2_lock = threading.Lock()
+
+
+def ct2_folder() -> Path | None:
+    """The CTranslate2 int8 conversion of rubaiSTT, if it is there (a folder with model.bin), else None."""
+    raw = os.environ.get("AI17_ASR_UZ_CT2", "").strip()
+    if raw.lower() in ("0", "off", "yoq", "yo'q"):
+        return None
+    if not raw and os.environ.get("LOCALAPPDATA"):
+        raw = str(Path(os.environ["LOCALAPPDATA"]) / "adnazorat" / "rubaistt_ct2_int8")
+    folder = Path(raw) if raw else None
+    return folder if folder is not None and (folder / "model.bin").is_file() else None
+
+
+def mps_available() -> bool:
+    if sys.platform != "darwin":  # Apple GPUs only: no torch import elsewhere
+        return False
+    try:
+        import torch
+
+        return bool(torch.backends.mps.is_available())
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def get_ct2_asr(folder: Path):
+    with _ct2_lock:
+        if str(folder) not in _ct2:
+            from faster_whisper import WhisperModel
+
+            _ct2[str(folder)] = WhisperModel(str(folder), device="cpu", compute_type="int8")
+        return _ct2[str(folder)]
+
+
+def transcribe_ct2(audio, folder: Path, language: str = "uz") -> dict:
+    """rubaiSTT in CTranslate2 int8 on the CPU: the same 15 s windows and greedy settings as transcribe_hf."""
+    model = get_ct2_asr(folder)
+    step = int(HF_CHUNK_S * 16000)
+    segs = []
+    for i in range(0, len(audio), step):
+        chunk = audio[i:i + step]
+        if chunk.size < 1600 or float(abs(chunk).max()) < 0.01:  # too short or silence
+            continue
+        parts, _ = model.transcribe(chunk, language=language, task="transcribe", vad_filter=False, **CT2_SETTINGS)
+        text = " ".join(x.text.strip() for x in parts).strip()
+        if text:
+            segs.append({"boshlanish": round(i / 16000, 2), "tugash": round(min(len(audio), i + step) / 16000, 2),
+                         "matn": text})
+    return {"til": language, "segmentlar": segs, "manba": f"rubaiSTT CTranslate2 int8 (cpu, {folder.name})"}
+
+
 def _run_backend(name: str, audio, lang: str) -> dict:
+    """The Uzbek model by device (docs/11, T6): MPS -> transformers; otherwise the CTranslate2 folder if there is
+    one, and transformers if that fails. `manba` in the result says which path ran."""
     if name == "whisper":
         return transcribe_whisper(audio, lang)
+    folder = ct2_folder() if name == asr_config()["uz"] else None
+    if folder is not None and not mps_available():
+        try:
+            return transcribe_ct2(audio, folder, lang)
+        except Exception as e:  # noqa: BLE001 - the old path stays as the fallback
+            out = transcribe_hf(audio, name, lang)
+            out["ct2_xato"] = f"{type(e).__name__}: {str(e)[:120]}"
+            return out
     return transcribe_hf(audio, name, lang)
 
 
