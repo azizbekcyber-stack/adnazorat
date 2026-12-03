@@ -98,6 +98,26 @@ def parse_time(s: Any) -> float | None:
         return None
 
 
+def remux_webm(data: bytes) -> tuple[bytes, bool]:
+    """A browser recording (MediaRecorder) is a WebM without the duration in its header: rewrap it with FFmpeg
+    (-c copy: no re-encoding) so that the duration is written. -> (the fixed bytes, changed?). FFmpeg failing or the
+    result still without a duration: the original bytes."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as d:
+        src, out = Path(d) / "in.webm", Path(d) / "out.webm"
+        src.write_bytes(data)
+        r = _run([_bin("ffmpeg"), "-y", "-v", "error", "-i", str(src), "-c", "copy", str(out)], 120)
+        if r.returncode != 0 or not out.exists() or out.stat().st_size == 0:
+            return data, False
+        q = _run([_bin("ffprobe"), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(out)], 60)
+        try:
+            ok = float((q.stdout or b"").decode().strip() or "nan") > 0
+        except ValueError:
+            ok = False
+        return (out.read_bytes(), True) if ok else (data, False)
+
+
 def probe(path: str | Path) -> dict:
     r = _run([_bin("ffprobe"), "-v", "error", "-print_format", "json", "-show_format", "-show_streams", str(path)], 60)
     try:

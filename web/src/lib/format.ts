@@ -78,6 +78,7 @@ export function percent(x: number | null | undefined, fraction = 0): string {
 
 /** Soniya -> "1:05" */
 export function duration(s: number): string {
+  if (!Number.isFinite(s) || s < 0) return 'aniqlanmadi' // e.g. a browser recording without duration metadata
   const m = Math.floor(s / 60)
   return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 }

@@ -611,6 +611,16 @@ class Service:
         llm "noaniq" / "none": no LLM search for ad segments (the whole video is one segment)."""
         from .video_ads import VideoAdsPipeline
 
+        rewrapped = None
+        if ext == ".webm":  # a browser screen recording: no duration in the header until rewrapped
+            from .video_ads import remux_webm
+
+            fixed, changed = remux_webm(data)
+            if changed:
+                rewrapped = {"asl_sha256": _sha256(data), "asl_bayt": len(data),
+                             "sabab": "WebM sarlavhasida davomiylik yo'q (brauzer yozuvi): FFmpeg bilan qayta o'raldi "
+                                      "(-c copy, qayta kodlanmagan); tahlil va dalil paketi shu fayldan"}
+                data = fixed
         path, digest = self.save_upload(data, ext)
         full = llm == "full"
         pipe = VideoAdsPipeline(engine=self.engine, model=self.model, resolver=self._resolver_for(llm),
@@ -636,6 +646,8 @@ class Service:
         dalil = {"sha256": digest, "fayl": path.name, "havola": havola, "olingan_vaqt": _now(), "fayl_nomi": fayl_nomi,
                  "izoh_matn": izoh_matn or ""}
         dalil.update(dalil_extra or {})
+        if rewrapped:
+            dalil["qayta_oralgan"] = rewrapped
         report = self.build_report(result, "video", dalil, llm or None)
         if native:
             t = time.perf_counter()

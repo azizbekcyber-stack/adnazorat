@@ -8,7 +8,14 @@ export const MAX_RECORD_S = 180
 
 const MIMES = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
 
-export function ScreenRecorder({ onDone, highlight = false }: { onDone: (f: File) => void; highlight?: boolean }) {
+/** onDone(file, seconds): the length from the recorder's own clock (a MediaRecorder WebM has no duration in it). */
+export function ScreenRecorder({
+  onDone,
+  highlight = false,
+}: {
+  onDone: (f: File, seconds: number) => void
+  highlight?: boolean
+}) {
   const [state, setState] = useState<'idle' | 'recording'>('idle')
   const [seconds, setSeconds] = useState(0)
   const [note, setNote] = useState<string | null>(null)
@@ -46,6 +53,7 @@ export function ScreenRecorder({ onDone, highlight = false }: { onDone: (f: File
     const mime = MIMES.find((m) => MediaRecorder.isTypeSupported(m)) ?? ''
     const r = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 2_500_000 } : undefined)
     const chunks: Blob[] = []
+    let started = Date.now()
     r.ondataavailable = (e) => e.data.size && chunks.push(e.data)
     r.onstop = () => {
       stream.getTracks().forEach((t) => t.stop())
@@ -54,11 +62,13 @@ export function ScreenRecorder({ onDone, highlight = false }: { onDone: (f: File
       const type = (r.mimeType || mime || 'video/webm').split(';')[0]
       const ext = type === 'video/mp4' ? 'mp4' : 'webm'
       const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)
-      if (chunks.length) onDone(new File(chunks, `ekran_yozuvi_${stamp}.${ext}`, { type }))
+      const secs = Math.round((Date.now() - started) / 100) / 10
+      if (chunks.length) onDone(new File(chunks, `ekran_yozuvi_${stamp}.${ext}`, { type }), secs)
     }
     stream.getVideoTracks()[0]?.addEventListener('ended', () => r.state === 'recording' && r.stop()) // "Ulashishni to'xtatish"
     rec.current = r
     r.start(1000)
+    started = Date.now()
     setSeconds(0)
     setState('recording')
     const t0 = Date.now()

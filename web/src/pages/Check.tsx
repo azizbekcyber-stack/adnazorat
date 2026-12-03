@@ -1,6 +1,6 @@
 // Tekshirish formasi: matn, rasm, video yoki havola (Telegram/Instagram post, kanal yoki akkaunt: oxirgi N post).
 // Bitta post -> Natija ekrani; kanal yoki akkaunt -> Tekshiruv ekrani (/tekshiruv/:id, jarayon jonli).
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { SeverityBadge } from '../components/SeverityBadge'
 import { FilePicker } from '../components/FilePicker'
@@ -62,6 +62,27 @@ export function CheckPage() {
   const detected = detectLink(link)
   const many = detected?.kind === 'tg_kanal' || detected?.kind === 'ig_akkaunt'
   const needsAccount = detected?.kind === 'ig_post' && !detected.name
+  const recorded = useRef<File | null>(null)
+
+  /** The video's length for the 3-minute check. A recording: the recorder's clock (already set). A file without
+   *  duration metadata (Infinity / NaN): seek far ahead so the browser computes it; still unknown -> no client
+   *  check, the server measures it after rewrapping. */
+  function readLength(el: HTMLVideoElement) {
+    if (video && video === recorded.current) return
+    if (Number.isFinite(el.duration) && el.duration > 0) {
+      setVideoLength(el.duration)
+      return
+    }
+    setVideoLength(null)
+    const done = () => {
+      el.removeEventListener('durationchange', done)
+      if (Number.isFinite(el.duration) && el.duration > 0) setVideoLength(el.duration)
+      el.currentTime = 0
+    }
+    el.addEventListener('durationchange', done)
+    el.currentTime = 1e101
+  }
+
   const [q, setQ] = useState<Extra>(() => ({
     havola: sp.get('havola') || undefined,
     kanal: sp.get('kanal') || undefined,
@@ -230,7 +251,14 @@ export function CheckPage() {
                   bildirishnomaga biriktiriladi va dalil paketi shu yozuvdan yaratiladi.
                 </p>
               )}
-              <ScreenRecorder highlight={sp.get('yozish') === '1'} onDone={(f) => (setVideo(f), setVideoLength(null))} />
+              <ScreenRecorder
+                highlight={sp.get('yozish') === '1'}
+                onDone={(f, secs) => {
+                  recorded.current = f
+                  setVideo(f)
+                  setVideoLength(secs) // the recorder's clock: the file itself has no duration
+                }}
+              />
               <FilePicker
                 accept={VIDEO_TYPES.join(',')}
                 file={video}
@@ -250,7 +278,7 @@ export function CheckPage() {
                     src={url}
                     controls
                     className="mx-auto max-h-96"
-                    onLoadedMetadata={(e) => setVideoLength(e.currentTarget.duration)}
+                    onLoadedMetadata={(e) => readLength(e.currentTarget)}
                   />
                 )}
               />

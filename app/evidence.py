@@ -107,6 +107,8 @@ def build(svc: Any, alert: dict, report: dict, root: Path) -> dict:
     size = src.stat().st_size
     original = {"nom": src.name, "sha256": sha256_file(src), "bayt": size,
                 "saqlandi": size <= max_original_mb() * 1024 * 1024}
+    if (report.get("dalil") or {}).get("qayta_oralgan"):  # a browser recording rewrapped by FFmpeg (no re-encoding)
+        original["qayta_oralgan"] = report["dalil"]["qayta_oralgan"]
     if original["saqlandi"]:
         shutil.copyfile(src, tmp / f"asl_video{src.suffix}")
     else:
