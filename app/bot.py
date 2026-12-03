@@ -9,6 +9,7 @@ history and PDFs stay in the API, so the bot, the web UI and the history page sh
   * Input: text -> analyze/text; photo or image document (caption = izoh_matn) -> analyze/image; video (Bot API
     limit 20 MB) -> analyze/video; a t.me post link or a post forwarded from a channel -> analyze/url;
     /kanal <nom> -> channels/scan (polled); /start, /yordam.
+  * Profile (name, descriptions, command menus, no groups) is set on every start: app/bot_profile.py.
   * Answer: level with a colour sign, category, up to 3 findings (name, article, short quote, question for the
     inspector), total sanction, the disclaimer and a "PDF hisobot" button.
   * Material sent to the bot passes through Telegram's servers: fine for the demo; the committee would use an internal
@@ -61,6 +62,7 @@ HELP = ("Reklamani \"Reklama to'g'risida\"gi Qonun (O'RQ-776) bo'yicha tekshiram
         "Natija yuridik xulosa emas: topilmalarni inspektor tasdiqlaydi.")
 DISCLAIMER = "Bu yuridik xulosa emas, topilmalarni inspektor tasdiqlaydi."
 ERROR = "Tekshirib bo'lmadi. Birozdan keyin qayta urinib ko'ring."
+CITIZEN_HELLO = "Assalomu alaykum! AdNazorat: reklamani qonun bo'yicha tekshiruvchi bot.\n\n"
 CITIZEN_HELP = ("Reklama haqida shikoyat qilish uchun yuboring:\n"
                 "• reklama rasmini yoki skrinshotini;\n"
                 "• videoni (20 MB gacha);\n"
@@ -315,7 +317,7 @@ class Bot:
             self.send(chat, f"Sizga ruxsat yo'q. ID: {user}\nUni liderga yuboring, ro'yxatga qo'shadi.")
             return
         if text.startswith("/start"):
-            self.send(chat, f"Assalomu alaykum! ID: {user}\n\n{HELP}")
+            self.send(chat, f"Assalomu alaykum! AdNazorat, inspektor rejimi. ID: {user}\n\n{HELP}")
             return
         if text.startswith(("/yordam", "/help")):
             self.send(chat, HELP)
@@ -409,7 +411,7 @@ class Bot:
         caption = msg.get("caption") or ""
         if text.startswith(("/start", "/yordam", "/help")):
             self.waiting.pop(user, None)
-            self.send(chat, CITIZEN_HELP)
+            self.send(chat, (CITIZEN_HELLO if text.startswith("/start") else "") + CITIZEN_HELP)
             return
         if text.startswith("/bekor"):
             self.send(chat, "Bekor qilindi." if self.waiting.pop(user, None) else CITIZEN_HELP)
@@ -599,8 +601,19 @@ class Bot:
         mode = ("OCHIQ REJIM: ruxsat ro'yxatidan tashqaridagi har kim fuqaro (shikoyat darvozasi)" if self.citizens
                 else "yopiq rejim: faqat ruxsat ro'yxati")
         log.info("bot ishga tushdi; %s; API %s; inspektorlar: %d", mode, self.api, len(self.allowed))
+        self.profile()
         while True:
             self.step()
+
+    def profile(self) -> None:
+        """Name, descriptions, command menus and settings (app/bot_profile.py); never stops the bot."""
+        from .bot_profile import apply_profile
+
+        try:
+            changed = apply_profile(self)
+            log.info("profil: %s", ", ".join(changed) if changed else "o'zgarish yo'q")
+        except Exception:  # noqa: BLE001 - the profile is decoration
+            log.warning("profil qo'yilmadi: %s", self._hide(traceback.format_exc()))
 
     def step(self) -> None:
         """One long poll and the outbox. Errors are logged and the loop goes on (docs/17, X6)."""

@@ -387,3 +387,77 @@ class TestBotSurvives(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestBotProfile(unittest.TestCase):
+    """app/bot_profile.py: the profile is set through the Bot API, within Telegram's limits, and never breaks the bot."""
+
+    def test_texts_fit_telegram_limits(self):
+        from app import bot_profile as p
+
+        self.assertLessEqual(len(p.NAME), 64)
+        self.assertLessEqual(len(p.SHORT_DESCRIPTION), 120)
+        self.assertLessEqual(len(p.DESCRIPTION), 512)
+        for c in p.CITIZEN_COMMANDS + p.INSPECTOR_COMMANDS:
+            self.assertRegex(c["command"], r"^[a-z0-9_]{1,32}$")
+            self.assertLessEqual(len(c["description"]), 256)
+        self.assertNotIn("kanal", [c["command"] for c in p.CITIZEN_COMMANDS])  # inspector-only command
+        self.assertTrue(p.AVATAR.exists())
+        self.assertEqual(p.AVATAR.read_bytes()[:2], b"\xff\xd8")  # setMyProfilePhoto takes a static JPG
+
+    def test_apply_sets_texts_menus_and_no_groups(self):
+        from app.bot_profile import apply_profile
+
+        world = FakeWorld()
+        done = apply_profile(_bot(world, allowed=(42, 43)))
+        self.assertIn("nom", done)
+        self.assertEqual(json.loads(world.telegram("setMyName")[0].content), {"name": "AdNazorat"})
+        self.assertEqual(json.loads(world.telegram("setMySettings")[0].content), {"can_join_groups": False})
+        scopes = [json.loads(c.content)["scope"] for c in world.telegram("setMyCommands")]
+        self.assertEqual(scopes, [{"type": "all_private_chats"}, {"type": "chat", "chat_id": 42},
+                                  {"type": "chat", "chat_id": 43}])
+
+    def test_unchanged_text_is_not_sent_again(self):
+        from app.bot_profile import NAME, apply_profile
+
+        class Same(FakeWorld):
+            def __call__(self, request):
+                if str(request.url).endswith("/getMyName"):
+                    self.calls.append(request)
+                    return httpx.Response(200, json={"ok": True, "result": {"name": NAME}})
+                return super().__call__(request)
+
+        world = Same()
+        apply_profile(_bot(world))
+        self.assertEqual(world.telegram("setMyName"), [])
+
+    def test_errors_are_logged_not_raised(self):
+        class Refuses(FakeWorld):
+            def __call__(self, request):
+                self.calls.append(request)
+                return httpx.Response(400, json={"ok": False, "description": "Bad Request: chat not found"})
+
+        world = Refuses()
+        bot = _bot(world)
+        bot.profile()  # no exception
+        from app.bot_profile import apply_profile
+
+        self.assertEqual(apply_profile(bot), [])
+
+    def test_photo_upload_is_multipart_static_jpg(self):
+        from app.bot_profile import upload_photo
+
+        world = FakeWorld()
+        upload_photo(_bot(world))
+        call = world.telegram("setMyProfilePhoto")[0]
+        self.assertIn(b'"type": "static"', call.content)
+        self.assertIn(b"attach://rasm", call.content)
+        self.assertIn(b'name="rasm"', call.content)
+
+    def test_citizen_start_greets(self):
+        world = FakeWorld()
+        from app.bot import Bot
+
+        bot = Bot(TOKEN, {42}, client=httpx.Client(transport=httpx.MockTransport(world)), citizens=True)
+        bot.handle(_msg("/start", user=7))
+        self.assertTrue(world.sent_texts()[0].startswith("Assalomu alaykum! AdNazorat"))
