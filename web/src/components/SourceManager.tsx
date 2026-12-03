@@ -146,18 +146,15 @@ export function SourceManager({ sources, sample }: { sources: MonitoringSource[]
         </div>
         <div className="flex flex-wrap items-start gap-2">
           <ScanButton />
-          <Button variant="oddiy" onClick={() => setKeyOpen((x) => !x)}>
-            {admin.name ? `Inspektor: ${admin.name}` : admin.key ? 'Admin kaliti kiritilgan' : 'Ism (audit uchun)'}
-          </Button>
         </div>
       </div>
 
       {keyOpen && (
         <form
-          className="grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-[1fr_1fr_auto]"
+          className="grid gap-2 rounded-lg bg-amber-50 p-3 sm:grid-cols-[1fr_auto]"
           onSubmit={(e) => {
             e.preventDefault()
-            saveAdmin(admin.key, admin.name)
+            saveAdmin(admin.key, getAdmin().name) // the name is set in the header (👤)
             setKeyOpen(false)
           }}
         >
@@ -168,12 +165,6 @@ export function SourceManager({ sources, sample }: { sources: MonitoringSource[]
             value={admin.key}
             onChange={(e) => setAdmin({ ...admin, key: e.target.value })}
             autoComplete="off"
-          />
-          <input
-            className={INPUT}
-            placeholder="Ism (audit uchun)"
-            value={admin.name}
-            onChange={(e) => setAdmin({ ...admin, name: e.target.value })}
           />
           <Button type="submit" variant="ikkinchi">
             Saqlash

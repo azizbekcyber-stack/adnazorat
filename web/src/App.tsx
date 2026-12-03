@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router'
 import { NotificationBell } from './components/NotificationBell'
+import { UserBadge } from './components/UserBadge'
 import { health } from './lib/api'
 import { LLM_MODE } from './lib/format'
 import type { Health } from './lib/types'
@@ -41,6 +42,7 @@ export default function App() {
           </NavLink>
           <Menu />
           <div className="ml-auto flex shrink-0 items-center gap-3 md:ml-0">
+            <UserBadge />
             <NotificationBell />
             <ServerStatus />
           </div>

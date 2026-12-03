@@ -1358,7 +1358,9 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
     def health() -> dict:
         return {"holat": "ok", "versiya": VERSION, "qoidalar": len(svc.engine.rules), "rejim": svc.mode_info(),
                 "ocr": "yuklangan" if svc._ocr is not None else "birinchi rasmda yuklanadi",
-                "pdf": find_browser() is not None, "web": has_web()}
+                "pdf": find_browser() is not None, "web": has_web(),
+                # presentation mode (.env TAQDIMOT=1): the UI hides source names, @usernames and avatars
+                "taqdimot": os.environ.get("TAQDIMOT", "0") == "1"}
 
     @app.get("/api/meta", tags=["tizim"])
     def meta() -> dict:
@@ -2128,7 +2130,7 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         problems = evidence.verify(mon.evidence_dir, aid)
         if problems:
             raise HTTPException(409, "Dalil paketi butun emas: " + "; ".join(problems))
-        who = unquote(request.headers.get("X-Admin-Ism") or "") or "inspektor"
+        who = unquote(request.headers.get("X-Admin-Ism") or "") or "admin"
         mon._audit_alert("dalil_paketi_yuklab_olindi", aid, who[:80], request.client.host if request.client else None,
                          None, {"manifest_sha256": (a.get("dalil_paketi") or {}).get("manifest_sha256")})
         return Response(evidence.zip_bytes(mon.evidence_dir, aid), media_type="application/zip",

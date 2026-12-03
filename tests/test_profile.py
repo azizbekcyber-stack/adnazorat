@@ -95,6 +95,14 @@ class TestProfile(unittest.TestCase):
         hist = self.c.get("/api/monitoring/sources/ig-bloger1/profil").json()["tarix"]
         self.assertTrue(any(h["amal"] == "ozgartirildi" for h in hist))
 
+    def test_presentation_mode_only_from_env(self):
+        import os
+        from unittest import mock
+
+        self.assertFalse(self.c.get("/api/health").json()["taqdimot"])  # off by default
+        with mock.patch.dict(os.environ, {"TAQDIMOT": "1"}):
+            self.assertTrue(self.c.get("/api/health").json()["taqdimot"])
+
     def test_native_f_reads_the_brands(self):
         from app.native_ad import history_texts
 

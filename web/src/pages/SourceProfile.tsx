@@ -32,7 +32,7 @@ function ProfileView({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('postlar')
   const [filter, setFilter] = useState<Filter>('hammasi')
-  const [hidden, setHidden] = usePresentation()
+  const hidden = usePresentation() // .env TAQDIMOT=1 (no switch in the UI)
 
   const load = (refresh = false) =>
     getProfile(id, refresh)
@@ -57,10 +57,6 @@ function ProfileView({ id }: { id: string }) {
         <Link to="/manbalar" className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900">
           ← Manbalar
         </Link>
-        <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-600">
-          <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} className="size-4 accent-brand" />
-          Taqdimot rejimi (ism va avatar yashirin)
-        </label>
       </div>
 
       <Header d={d} hidden={hidden} onChanged={() => load()} />

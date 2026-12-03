@@ -575,6 +575,8 @@ export function getAdmin(): { key: string; name: string } {
   }
 }
 
+export const ADMIN_EVENT = 'ai17-admin'
+
 export function saveAdmin(key: string, name: string) {
   try {
     localStorage.setItem(ADMIN_KEY, key)
@@ -582,6 +584,7 @@ export function saveAdmin(key: string, name: string) {
   } catch {
     /* saqlanmasa ham shu sessiyada ishlaydi */
   }
+  window.dispatchEvent(new Event(ADMIN_EVENT))
 }
 
 export interface SourceResponse {

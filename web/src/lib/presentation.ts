@@ -1,33 +1,26 @@
-// Taqdimot rejimi: ekranni ko'rsatishda (hakamlar, ekran yozuvi) shaxsiy ma'lumot yashiriladi: manba ismi,
-// @username va avatar (xiralashtiriladi). Sozlama brauzerda saqlanadi.
+// Taqdimot rejimi: serverdagi .env TAQDIMOT=1 bo'lsagina (UI'da tugma yo'q, standart o'chiq). Yoqilganda manba
+// ismi, @username va avatar yashiriladi (xiralashtiriladi). Server /api/health da "taqdimot" ni beradi.
 import { useEffect, useState } from 'react'
+import { request } from './api'
 
-const KEY = 'ai17_taqdimot'
-const EVENT = 'ai17-taqdimot'
+let cached: Promise<boolean> | null = null
 
-export function isPresentation(): boolean {
-  try {
-    return localStorage.getItem(KEY) === '1'
-  } catch {
-    return false
-  }
+function load(): Promise<boolean> {
+  cached ??= request<{ taqdimot?: boolean }>('/api/health').then(
+    (h) => !!h.taqdimot,
+    () => false,
+  )
+  return cached
 }
 
-export function setPresentation(on: boolean) {
-  try {
-    localStorage.setItem(KEY, on ? '1' : '0')
-  } catch {
-    /* saqlanmasa ham shu sahifada ishlaydi */
-  }
-  window.dispatchEvent(new Event(EVENT))
-}
-
-export function usePresentation(): [boolean, (on: boolean) => void] {
-  const [on, setOn] = useState(isPresentation)
+export function usePresentation(): boolean {
+  const [on, setOn] = useState(false)
   useEffect(() => {
-    const sync = () => setOn(isPresentation())
-    window.addEventListener(EVENT, sync)
-    return () => window.removeEventListener(EVENT, sync)
+    let alive = true
+    load().then((v) => alive && setOn(v))
+    return () => {
+      alive = false
+    }
   }, [])
-  return [on, setPresentation]
+  return on
 }
