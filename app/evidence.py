@@ -46,6 +46,16 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def violation_intervals(report: dict) -> list[list[float]]:
+    """The QIZIL/SARIQ findings' quote intervals (oraliqlar_s; an older report: its oraliq_s), merged. Empty when
+    the report has no per-finding times (violation_range's fallbacks then give one range)."""
+    from .video_ads import merge_intervals
+
+    found = [f for f in report.get("topilmalar") or [] if f.get("daraja") in ("QIZIL", "SARIQ")]
+    spans = [x for f in found for x in (f.get("oraliqlar_s") or ([f["oraliq_s"]] if f.get("oraliq_s") else []))]
+    return merge_intervals(spans) if spans else []
+
+
 def violation_range(report: dict) -> tuple[float, float] | None:
     """The time range of the QIZIL/SARIQ findings' own evidence (finding oraliq_s; else the ad segments that hold
     findings; else the findings' times +-5 s; a likely hidden ad: its signals' frame and speech times). None: no
@@ -138,10 +148,11 @@ def build(svc: Any, alert: dict, report: dict, root: Path) -> dict:
         "asl_havola": d.get("havola") or (alert.get("material") or {}).get("havola"),
         "post_sanasi": alert.get("post_sanasi") or d.get("post_sanasi"),
         "olingan_vaqt_utc": d.get("olingan_vaqt"), "paket_yaratildi_utc": _now(),
-        "oraliq_s": [a, b], "klip_oraliq_s": [round(ca, 2), round(cb, 2)], "chet_s": PAD_S,
+        "oraliq_s": [a, b], "oraliqlar_s": violation_intervals(report) or [[a, b]],
+        "klip_oraliq_s": [round(ca, 2), round(cb, 2)], "chet_s": PAD_S,
         "toifa": alert.get("toifa"),
         "topilmalar": [{"qoida_id": f["qoida_id"], "daraja": f["daraja"], "moddalar": f.get("moddalar"),
-                        "oraliq_s": f.get("oraliq_s"), "vaqt_s": f.get("vaqt_s")}
+                        "oraliq_s": f.get("oraliq_s"), "oraliqlar_s": f.get("oraliqlar_s"), "vaqt_s": f.get("vaqt_s")}
                        for f in report.get("topilmalar") or [] if f.get("daraja") in ("QIZIL", "SARIQ")],
         "asl_video": original, "fayllar": files,
     }
@@ -184,6 +195,6 @@ def summary(m: dict | None) -> dict | None:
     """What the alert card shows: the range, the files with their hashes, the original's state."""
     if not m:
         return None
-    return {"oraliq_s": m["oraliq_s"], "klip_oraliq_s": m["klip_oraliq_s"], "yaratildi": m["paket_yaratildi_utc"],
+    return {"oraliq_s": m["oraliq_s"], "oraliqlar_s": m.get("oraliqlar_s") or [m["oraliq_s"]], "klip_oraliq_s": m["klip_oraliq_s"], "yaratildi": m["paket_yaratildi_utc"],
             "olingan_vaqt_utc": m.get("olingan_vaqt_utc"), "asl_video": m["asl_video"],
             "fayllar": [{"nom": f["nom"], "sha256": f["sha256"], "bayt": f["bayt"]} for f in m["fayllar"]]}

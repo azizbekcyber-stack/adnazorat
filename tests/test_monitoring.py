@@ -253,6 +253,21 @@ class TestAlertNullLists(Base):
         t = _tasnif_card({"turi": "reklama", "dalil": None})
         self.assertEqual((t["dalil"], t["belgilar"], t["tijoriy_dalil"]), ([], [], []))
 
+class TestStateChangeAudited(Base):
+    """An inspector's confirm / reject goes to the audit log (who, IP, before -> after); marking read does not."""
+
+    def test_confirm_written_to_audit(self):
+        m = self.monitor(FakeSource(POSTS))
+        m.poll_once()
+        aid = m._alerts_raw()[0]["id"]
+        m.update(aid, oqilgan=True, who="Ali", ip="10.0.0.5")
+        m.update(aid, holat="tasdiqlangan", who="Ali", ip="10.0.0.5")
+        rows = [json.loads(x) for x in (m.dir / "audit.jsonl").read_text(encoding="utf-8").splitlines()]
+        rows = [r for r in rows if r["manba"] == f"bildirishnoma/{aid}"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["kim"], rows[0]["ip"], rows[0]["amal"]), ("Ali", "10.0.0.5", "holat_ozgardi"))
+        self.assertEqual((rows[0]["oldin"]["holat"], rows[0]["keyin"]["holat"]), ("yangi", "tasdiqlangan"))
+
 class TestViews(unittest.TestCase):
     def test_views(self):
         from app.monitoring import _views

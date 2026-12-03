@@ -39,8 +39,9 @@ from .law import ROOT
 from .video import VIDEO_NOTE, VideoError
 
 PIPELINE_VERSION = "va3"  # the ad-segment search (prompt A) cache
-RESULT_VERSION = "va5"  # the final result cache: va4 = claim check per finding + per-finding time ranges;
-# va5 = frames OCR'd also flipped (mirror / selfie text), native-integration signals
+RESULT_VERSION = "va7"  # the final result cache: va4 = claim check per finding + per-finding time ranges;
+# va5 = frames OCR'd also flipped (mirror / selfie text), native-integration signals; va6 = R-SHAXS-ROZILIK not for the account owner;
+# va7 = per-quote time intervals (oraliqlar_s)
 LLM_MODES = ("claude", "claude_only", "local", "deepseek")
 MAX_SECONDS = 180.0  # inspector videos (docs/17, X9); a citizen's video: 60 s (app/complaints.py)
 MAX_FRAMES = 12
@@ -770,6 +771,30 @@ def finding_span(finding, parts: list[dict]) -> tuple[float, float] | None:
     return (round(min(starts), 2), round(max(ends), 2)) if starts else None
 
 
+MERGE_GAP_S = 3.0  # quotes closer than this make one interval
+
+
+def merge_intervals(spans, gap: float = MERGE_GAP_S) -> list[list[float]]:
+    out: list[list[float]] = []
+    for a, b in sorted([float(x[0]), float(x[1])] for x in spans):
+        if out and a <= out[-1][1] + gap:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return [[round(a, 2), round(b, 2)] for a, b in out]
+
+
+def finding_intervals(finding, parts: list[dict]) -> list[list[float]]:
+    """Every quote's own time (speech segment / screen-text frames), merged when closer than MERGE_GAP_S: a finding
+    quoted at 0:05 and at 2:15 is two short intervals, not "0:05-2:15"."""
+    spans = []
+    for s in finding.spans + finding.evidence:
+        for p in parts:
+            if p["a"] < s.end and s.start < p["b"] and p.get("tugash_s") is not None:
+                spans.append((p["vaqt_s"], p["tugash_s"]))
+    return merge_intervals(spans)
+
+
 def finding_times(finding, parts: list[dict], frames: list[dict]) -> tuple[float | None, list[dict], list[str]]:
     """Spans -> earliest time, frames (OCR boxes, or the nearest frame for speech) and sources."""
     per_frame: dict[int, dict] = {}
@@ -1080,6 +1105,7 @@ class VideoAdsPipeline:
 
     def _analyze(self, info, frames, transcript, lines, segments, seg_source, caption, analyze_kw, notes,
                  owner: list[str] | None = None, ident: bool | None = None) -> dict:
+        from .owner_match import drop_owner_person
         from .rules import _rank
 
         engine = self.engine
@@ -1120,6 +1146,7 @@ class VideoAdsPipeline:
                                  "bazada yo'q (modda bazada yo'q).")
                 elif not any(f.rule_id == hf.rule_id for f in res.findings):
                     engine.add_finding(res, hf)
+            drop_owner_person(engine, res, owner or [])  # the owner on her own page: no consent question (16-m.)
             header = f"[{mmss(seg['boshlanish_s'])}–{mmss(seg['tugash_s'])}] "
             texts.append(header + text)
             base = offset + len(header)
@@ -1136,7 +1163,8 @@ class VideoAdsPipeline:
                         s["start"] += base
                         s["end"] += base
                 d.update({"vaqt_s": t, "qism": qi, "kadrlar": kadrlar, "manba": kinds or ["video"],
-                          "oraliq_s": list(finding_span(f, parts) or ()) or None})
+                          "oraliq_s": list(finding_span(f, parts) or ()) or None,
+                          "oraliqlar_s": finding_intervals(f, parts) or None})
                 ids.append(len(all_findings))
                 all_findings.append(d)
             offset += len(header) + len(text) + 2

@@ -9,6 +9,7 @@ some findings fall is kept, with a note of what fell.
 Checked:
   * the classification (when stored): own product of the account owner, commercial evidence for a blogger's
     "reklama" (app/post_turi.own_product / require_evidence). No longer "reklama" -> the alert falls.
+  * R-SHAXS-ROZILIK: not when the person shown is the account owner (name / username, phonetic + translit match).
   * R-IDENT (hidden ad): with a classification -> ident_applies(); without one (an alert from before the
     classification) -> commercial evidence in the report's text and the advertiser is not the account owner.
 """
@@ -19,8 +20,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-RULES_VERSION = "v6 (2026-12-03)"  # v5: R-IDENT needs commercial evidence, not the owner's own product; noaniq: no
-# alert. v6: a brand's own account: a "noaniq" post is its own ad (reklama / oz_mahsuloti)
+RULES_VERSION = "v7 (2026-12-03)"  # v5: R-IDENT needs commercial evidence, not the owner's own product; noaniq: no
+# alert. v6: a brand's own account: a "noaniq" post is its own ad (reklama / oz_mahsuloti). v7: R-SHAXS-ROZILIK
+# is not applied when the person shown is the account owner (app/owner_match)
 PREVIOUS_RULES = "v4"  # a report from before the version was stored in it (report["qoidalar_versiyasi"])
 
 
@@ -29,6 +31,7 @@ def rules_version(report: dict) -> str:
 OPEN_STATES = ("yangi", "korilmoqda")  # not decided by an inspector yet
 CANCELLED = "bekor_qilindi"
 HIDDEN_AD = "R-IDENT"
+NATIVE = "yashirin_reklama_ehtimoli"  # app/native_ad.CATEGORY
 
 
 def _now() -> str:
@@ -48,11 +51,12 @@ def judge(alert: dict, report: dict, owner: list[str], source_type: str | None =
     if t and t.get("turi"):
         st = source_type or t.get("manba_turi") or "bloger"
         t2 = brand_rule(require_evidence(own_product(dict(t), owner), st, t.get("belgilar") or []), st)
-        if t2["turi"] != "reklama":
+        if t2["turi"] not in ("reklama", NATIVE):  # NATIVE: a likely hidden ad, an alert by design (no level)
             return {"turadi": False, "olib_tashlanadi": [f["qoida_id"] for f in report.get("topilmalar", [])],
                     "sabab": f"post tasnifi endi «{t2['turi']}»: {t2.get('sabab') or ''}".strip()}
+    native = bool(t2) and t2["turi"] == NATIVE
     findings = report.get("topilmalar", [])
-    if any(f["qoida_id"] == HIDDEN_AD for f in findings):
+    if any(f["qoida_id"] == HIDDEN_AD for f in findings) and not native:
         if t2 is not None:
             ok = bool(ident_applies(st, t2))
             why = "yashirin reklama shartlari yo'q (tijoriy dalil, boshqa brend homiyligi, belgisiz)"
@@ -66,8 +70,15 @@ def judge(alert: dict, report: dict, owner: list[str], source_type: str | None =
         if not ok:
             fall.append(HIDDEN_AD)
             reasons.append(f"{HIDDEN_AD}: {why}")
+    from .owner_match import PERSON_RULE, finding_is_owner
+
+    for f in findings:
+        hit = finding_is_owner(f, owner)
+        if hit and PERSON_RULE not in fall:
+            fall.append(PERSON_RULE)
+            reasons.append(f"{PERSON_RULE}: tasvirlangan shaxs («{hit}») akkaunt egasining o'zi")
     rest = [f for f in findings if f["qoida_id"] not in fall and f.get("daraja") in ("QIZIL", "SARIQ")]
-    if not rest:
+    if not rest and not native:
         return {"turadi": False, "olib_tashlanadi": fall, "sabab": "; ".join(reasons) or "qoidabuzarlik qolmadi"}
     return {"turadi": True, "olib_tashlanadi": fall, "sabab": "; ".join(reasons)}
 
@@ -113,7 +124,9 @@ def reevaluate(monitor: Any, svc: Any, dry_run: bool = False, who: str = "tizim"
                 monitor._save(f"alerts/{a['id']}.json", a)
                 _audit(monitor, "tizim_bekor_qildi", a["id"], who, before,
                        {"holat": CANCELLED, "sabab": a["tizim_sababi"], "olib_tashlandi": v["olib_tashlanadi"]})
-        elif v["olib_tashlanadi"] and not dry_run:
+        elif v["olib_tashlanadi"] and not dry_run and ((a.get("qayta_baholash") or {}).get("versiya"),
+                                                       (a.get("qayta_baholash") or {}).get("olib_tashlandi")) \
+                != (RULES_VERSION, v["olib_tashlanadi"]):  # already noted with this version: no second audit row
             a["qayta_baholash"] = {"versiya": RULES_VERSION, "olib_tashlandi": v["olib_tashlanadi"],
                                    "sabab": v["sabab"], "vaqt": _now()}
             monitor._save(f"alerts/{a['id']}.json", a)

@@ -681,6 +681,7 @@ export interface EvidencePackage {
   yaratildi?: string
   xato?: string
   oraliq_s?: [number, number]
+  oraliqlar_s?: [number, number][] // each quote's interval (an older package: just oraliq_s)
   klip_oraliq_s?: [number, number]
   manifest_sha256?: string
   olingan_vaqt_utc?: string | null

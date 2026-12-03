@@ -108,18 +108,24 @@ async function main() {
     await sleep(50)
     await cdp.send('Page.navigate', { url: `${WEB}/#${p.url}` })
     // wait until the page shows content and stays the same for a moment (data loaded)
+    // a slow page (server warming up) gets up to 30 s and is reported as a warning, not as a broken page
     let last = -1
     let text = ''
-    for (let i = 0; i < 40; i++) {
+    const t0 = Date.now()
+    for (let i = 0; i < 120; i++) {
       await sleep(250)
       const r = await cdp.send('Runtime.evaluate', {
         expression: "(document.querySelector('main')?.innerText || '').trim()",
         returnByValue: true,
       })
       text = r.result?.result?.value ?? ''
-      if (text.length > 40 && text.length === last && !/Yuklanmoqda|yuklanmoqda…/.test(text)) break
+      const loading = /Yuklanmoqda|yuklanmoqda…/.test(text)
+      if (text.length > 40 && text.length === last && !loading) break
+      if (i >= 39 && !loading && text.length === last) break // stable after 10 s
       last = text.length
     }
+    const took = (Date.now() - t0) / 1000
+    if (took > 10 && text.length >= 20) cur.ogohlantirishlar.push(`sekin yuklandi (${took.toFixed(1)} s)`)
     if (text.includes("Sahifani ko'rsatishda xato")) cur.xatolar.push('xato chegarasi ko\'rindi: ' + text.slice(0, 160))
     if (text.length < 20) cur.xatolar.push(`bo'sh sahifa (${text.length} belgi)`)
     cur.matn = text.length

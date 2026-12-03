@@ -55,7 +55,8 @@ export interface Finding {
   rasmdagi_joylar?: Box[]
   kadrlar?: { indeks: number; vaqt_s: number; joylar: Box[] }[] // faqat videoda
   vaqt_s?: number | null // video: topilma videoning qaysi soniyasida
-  oraliq_s?: [number, number] | null // video: topilma dalillarining vaqt oralig'i
+  oraliq_s?: [number, number] | null // video: topilma dalillarining vaqt oralig'i (birinchi iqtibosdan oxirgisigacha)
+  oraliqlar_s?: [number, number][] | null // har iqtibosning o'z oralig'i (3 s dan yaqinlari birlashtirilgan)
   qism?: number | null // video: reklama qismi indeksi
   manba?: string[] // video: nutq | kadr | izoh
   signal: string

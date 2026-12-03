@@ -271,6 +271,17 @@ def _tasnif_card(t: dict) -> dict:
     return out
 
 
+def _effective_report(alert: dict, rep: dict) -> dict:
+    """An alert re-evaluated without the LLM (app/reevaluate): the findings that still stand, the level from them.
+    The card and every count use this; the report file itself is kept as it was (history)."""
+    dropped = set((alert.get("qayta_baholash") or {}).get("olib_tashlandi") or [])
+    if not dropped:
+        return rep
+    kept = [f for f in rep.get("topilmalar", []) if f["qoida_id"] not in dropped]
+    return {**rep, "topilmalar": kept,
+            "daraja": min((f["daraja"] for f in kept), key=lambda d: LEVEL_ORDER.get(d, 3), default="YASHIL")}
+
+
 def likely_hidden_ad(report: dict) -> bool:
     return (report.get("yashirin_reklama") or {}).get("xulosa") == NATIVE
 
@@ -1628,26 +1639,27 @@ class Monitor:
             extra["video_qolda"] = (VIDEO_QOLDA_XATO if post.get("media_url") else VIDEO_QOLDA_API)
         if post.get("yuklash_xatosi"):
             extra["yuklash_xatosi"] = post["yuklash_xatosi"]
+        feed = post.get("_feed")
+        owner = [x for x in (post["kanal"], post.get("kanal_nomi"),
+                             (self.meta.get(feed.key(post["kanal"])) or {}).get("nomi") if feed else None) if x]
         if post.get("video"):
             from .video import VideoError
 
             pl = post.get("platforma", "telegram")
             til = self.registry.language(pl, post["kanal"]) if self.registry is not None else "aralash"
-            feed = post.get("_feed")
-            owner = [post["kanal"], post.get("kanal_nomi"),
-                     (self.meta.get(feed.key(post["kanal"])) or {}).get("nomi") if feed else None]
             try:
                 return svc.analyze_video(post["video"], post.get("video_ext") or ".mp4", izoh_matn=post.get("matn") or "",
                                          fayl_nomi=f"{post['kanal']}_{post['id']}{post.get('video_ext') or '.mp4'}",
-                                         dalil_extra=extra, til=til, egasi=[x for x in owner if x], ident=ident,
+                                         dalil_extra=extra, til=til, egasi=owner, ident=ident,
                                          native=(tasnif or {}).get("turi") != "reklama", **kw)
             except VideoError as e:  # too long / broken: the text and thumbnail are still checked
                 extra["video_xato"] = str(e)
         if post.get("rasm"):
             return svc.analyze_image(post["rasm"], post.get("rasm_ext") or ".jpg", izoh_matn=post.get("matn") or "",
-                                     kirish_turi="havola", dalil_extra=extra, ident=ident, reklama_beruvchi=who, **kw)
+                                     kirish_turi="havola", dalil_extra=extra, ident=ident, reklama_beruvchi=who,
+                                     egasi=owner, **kw)
         return svc.analyze_text(post.get("matn") or "", kirish_turi="havola", dalil_extra=extra, ident=ident,
-                                reklama_beruvchi=who, **kw)
+                                reklama_beruvchi=who, egasi=owner, **kw)
 
     def _material(self, post: dict, rep: dict) -> dict:
         """The alert card's material (frame, video length, the ad segment's start) from the post and its report."""
@@ -2097,7 +2109,7 @@ class Monitor:
         pairs = []
         for a in self._alerts_raw() if raw is None else raw:
             try:
-                pairs.append((a, self.svc.load(a["hisobot_id"])))
+                pairs.append((a, _effective_report(a, self.svc.load(a["hisobot_id"]))))
             except Exception:  # noqa: BLE001 - a report file was removed: the alert is not shown, not counted
                 continue
         reports = [r for r in (self.svc.summary(p) for p in (self.svc.data_dir / "reports").glob("*.json")) if r]
@@ -2200,7 +2212,7 @@ class Monitor:
 
     def _full(self, a: dict, report: dict | None = None, earlier: int | None = None,
               counts: dict | None = None) -> dict:
-        rep = report or self.svc.load(a["hisobot_id"])
+        rep = _effective_report(a, report or self.svc.load(a["hisobot_id"]))
         if a.get("tasnif"):  # older / rule-made alerts stored null lists: the card always gets lists
             a = {**a, "tasnif": {**a["tasnif"], **{k: list(a["tasnif"].get(k) or []) for k in LIST_KEYS}}}
         since = a["yaratilgan"]
@@ -2287,12 +2299,15 @@ class Monitor:
             return None
         return self._full(json.loads(p.read_text(encoding="utf-8")))
 
-    def update(self, aid: str, holat: str | None = None, oqilgan: bool | None = None, izoh: str | None = None) -> dict | None:
+    def update(self, aid: str, holat: str | None = None, oqilgan: bool | None = None, izoh: str | None = None,
+               who: str = "admin", ip: str | None = None) -> dict | None:
+        """The inspector's decision. A change of state or note goes to the audit log (who, IP, before -> after)."""
         with self.lock:
             p = self.dir / "alerts" / f"{aid}.json"
             if not re.fullmatch(r"[0-9a-f]{12}", aid or "") or not p.exists():
                 return None
             a = json.loads(p.read_text(encoding="utf-8"))
+            before = {k: a.get(k) for k in ("holat", "oqilgan", "izoh")}
             if holat is not None:
                 if holat not in STATES:
                     raise ValueError(f"holat: {', '.join(STATES)}")
@@ -2305,6 +2320,9 @@ class Monitor:
                 a["izoh"] = izoh.strip() or None
             a["ozgartirilgan"] = _now()
             self._save(f"alerts/{aid}.json", a)
+            after = {k: a.get(k) for k in ("holat", "oqilgan", "izoh")}
+            if before["holat"] != after["holat"] or before["izoh"] != after["izoh"]:  # "read" alone: not audited
+                self._audit_alert("holat_ozgardi", aid, who, ip, before, after)
             return self._full(a)
 
 

@@ -544,8 +544,10 @@ class Service:
 
     def analyze_text(self, text: str, *, kanal=None, manba_turi=None, sana=None, havola=None, majburiy=True,
                      kirish_turi="matn", dalil_extra: dict | None = None, llm: str = "full",
-                     ident: bool | None = None, reklama_beruvchi: str | None = None) -> dict:
-        """ident: the monitor's post classification decides R-IDENT (app/post_turi.apply_ident); None: rules."""
+                     ident: bool | None = None, reklama_beruvchi: str | None = None,
+                     egasi: list[str] | None = None) -> dict:
+        """ident: the monitor's post classification decides R-IDENT (app/post_turi.apply_ident); None: rules.
+        egasi: the account's names: R-SHAXS-ROZILIK about the owner herself is dropped (app/owner_match)."""
         res = self.engine.analyze(text, source_type=manba_turi, channel=kanal or havola,
                                   extra_categories=self._extra(text), force=majburiy, reference_date=sana,
                                   reference_source="post sanasi" if sana else None)
@@ -556,6 +558,9 @@ class Service:
         from .post_turi import apply_ident
 
         ident_izoh = apply_ident(self.engine, res, ident, reklama_beruvchi)
+        from .owner_match import drop_owner_person
+
+        drop_owner_person(self.engine, res, [x for x in (egasi or [kanal]) if x])
         dalil = {"sha256": _sha256(text.encode("utf-8")), "havola": havola, "olingan_vaqt": _now()}
         if ident_izoh:
             dalil["ident_izoh"] = ident_izoh
@@ -566,7 +571,8 @@ class Service:
 
     def analyze_image(self, data: bytes, ext: str, *, izoh_matn="", kanal=None, manba_turi=None, sana=None,
                       havola=None, majburiy=True, kirish_turi="rasm", dalil_extra: dict | None = None,
-                      llm: str = "full", ident: bool | None = None, reklama_beruvchi: str | None = None) -> dict:
+                      llm: str = "full", ident: bool | None = None, reklama_beruvchi: str | None = None,
+                      egasi: list[str] | None = None) -> dict:
         from .ocr import analyze_image
 
         path, digest = self.save_upload(data, ext)
@@ -580,6 +586,9 @@ class Service:
         from .post_turi import apply_ident
 
         ident_izoh = apply_ident(self.engine, a.result, ident, reklama_beruvchi)
+        from .owner_match import drop_owner_person
+
+        drop_owner_person(self.engine, a.result, [x for x in (egasi or [kanal]) if x])
         dalil = {"sha256": digest, "fayl": path.name, "havola": havola, "olingan_vaqt": _now(),
                  "izoh_matn": izoh_matn or ""}
         if ident_izoh:
@@ -2077,9 +2086,9 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
     @app.post("/api/monitoring/alerts/{aid}", tags=["kuzatuv"])
     def monitoring_alert_update(aid: str, req: AlertUpdate, request: Request) -> dict:
         """Holat: yangi | korilmoqda (ko'rildi) | tasdiqlangan | rad_etilgan; oqilgan; izoh. ADMIN_TOKEN."""
-        admin(request)
+        who, ip = admin(request)
         try:
-            a = svc.get_monitor().update(aid, holat=req.holat, oqilgan=req.oqilgan, izoh=req.izoh)
+            a = svc.get_monitor().update(aid, holat=req.holat, oqilgan=req.oqilgan, izoh=req.izoh, who=who, ip=ip)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         if a is None:

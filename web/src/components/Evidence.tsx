@@ -28,7 +28,11 @@ export function EvidenceCard({ b }: { b: Alert }) {
       ) : p?.oraliq_s ? (
         <div className="mt-2 space-y-1 text-sm text-slate-600">
           <div>
-            Qoidabuzarlik: <b className="font-mono">{duration(p.oraliq_s[0])}–{duration(p.oraliq_s[1])}</b> · klip{' '}
+            Qoidabuzarlik:{' '}
+            <b className="font-mono">
+              {(p.oraliqlar_s ?? [p.oraliq_s]).map(([a, z]) => `${duration(a)}–${duration(z)}`).join(', ')}
+            </b>{' '}
+            · klip{' '}
             <span className="font-mono">
               {duration(p.klip_oraliq_s![0])}–{duration(p.klip_oraliq_s![1])}
             </span>{' '}

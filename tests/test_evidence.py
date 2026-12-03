@@ -204,3 +204,24 @@ class TestOriginalChecks(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestQuoteIntervals(unittest.TestCase):
+    """Time ranges follow the quotes: two quotes far apart are two intervals, not one "0:00-4:00"."""
+
+    def test_merge(self):
+        from app.video_ads import merge_intervals
+
+        self.assertEqual(merge_intervals([(195, 200), (0, 5), (201, 210), (225, 240)]),
+                         [[0.0, 5.0], [195.0, 210.0], [225.0, 240.0]])
+
+    def test_violation_intervals(self):
+        from app.evidence import violation_intervals
+
+        rep = {"topilmalar": [
+            {"daraja": "SARIQ", "oraliq_s": [0, 136.6], "oraliqlar_s": [[0, 4.5], [130.2, 136.6]]},
+            {"daraja": "SARIQ", "oraliq_s": [195, 240], "oraliqlar_s": [[195, 201], [225, 240]]},
+            {"daraja": "SARIQ", "oraliq_s": [60, 70]},  # an older report: its envelope
+            {"daraja": "YASHIL", "oraliqlar_s": [[100, 110]]}]}
+        self.assertEqual(violation_intervals(rep),
+                         [[0.0, 4.5], [60.0, 70.0], [130.2, 136.6], [195.0, 201.0], [225.0, 240.0]])
