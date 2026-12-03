@@ -248,6 +248,11 @@ class AdvertiserReject(BaseModel):
     emas: bool = Field(True, description="true: reklama beruvchi emas; false: qayta tiklash")
 
 
+class OpenCase(BaseModel):
+    hisobot: str = Field(..., pattern=r"^[0-9a-f]{12}$")
+    sabab: str | None = Field(None, max_length=500)
+
+
 class MonitorMode(BaseModel):
     rejim: str = Field(..., description="qolda | avtomatik")
     daqiqa: float | None = Field(None, ge=1, le=1440, description="avtomatik: har necha daqiqada (standart 10)")
@@ -2122,6 +2127,20 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             return tarmoq.reject(svc.get_monitor(), req.beruvchi, req.emas, who, ip)
         except ValueError as e:
             raise HTTPException(404, str(e)) from e
+
+    @app.post("/api/tarmoq/ish-ochish", tags=["tarmoq"])
+    def network_open_case(req: OpenCase, request: Request) -> dict:
+        """Inspektor ishni qo'lda ochadi (ish ochilmagan tahlil qilingan post: masalan belgisiz, tijoriy dalil
+        topilmagan). QIZIL/SARIQ topilma -> oddiy ish, aks holda "yashirin reklama ehtimoli". Hisobot
+        o'zgarmaydi. Audit logga yoziladi. ADMIN_TOKEN, TARMOQ=1."""
+        need("TARMOQ")
+        who, ip = admin(request)
+        from . import tarmoq
+
+        try:
+            return tarmoq.open_case(svc.get_monitor(), req.hisobot, who, ip, req.sabab)
+        except ValueError as e:
+            raise HTTPException(409, str(e)) from e
 
     def creative_state(mon):
         alerts = {a["id"]: a for a in mon._alerts_raw()}

@@ -1,7 +1,7 @@
 // Reklama beruvchi <-> manba tarmog'i (TARMOQ=1): o'z SVG va React kodimiz, kutubxonasiz.
 // Tartib, filtrlar va o'lchamlar: lib/graphLayout.ts (sof, testlangan). Ranglar va shriftlar SVG atributlarida
 // (CSS klasslarisiz): eksport qilingan SVG/PNG ilovadan tashqarida ham xuddi shunday ko'rinadi.
-import { useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { Link } from 'react-router'
 import {
   applyFilters,
@@ -86,12 +86,23 @@ function toGraph(net: Network): GraphIn {
   }
 }
 
-export function NetworkGraph({ net }: { net: Network }) {
+/** focus: shu tugun tanlangan holda ochiladi (reklama beruvchi sahifasidagi kichik tarmoqdan); uning ochiq ishi
+ *  bo'lmasa "Faqat ochiq ishlar" o'chiq holda boshlanadi (aks holda tugun ko'rinmasdi). */
+export function NetworkGraph({ net, focus: initial = null }: { net: Network; focus?: string | null }) {
   const base = useMemo(() => toGraph(net), [net])
-  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS)
+  const [filters, setFilters] = useState<Filters>(() => {
+    const open = base.edges.some((e) => (e.a === initial || e.b === initial) && edgeState(e) !== 'kulrang')
+    return initial && !open ? { ...DEFAULT_FILTERS, onlyOpen: false } : DEFAULT_FILTERS
+  })
   const [query, setQuery] = useState('')
   const [hover, setHover] = useState<Target>(null)
-  const [selected, setSelected] = useState<Target>(null)
+  const [selected, setSelected] = useState<Target>(() =>
+    initial && [...base.left, ...base.right].some((n) => n.id === initial) ? { kind: 'node', id: initial } : null,
+  )
+  const card = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (initial) card.current?.scrollIntoView({ block: 'start' })
+  }, [initial])
   const [tip, setTip] = useState<{ x: number; y: number } | null>(null)
   const box = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
@@ -226,6 +237,7 @@ export function NetworkGraph({ net }: { net: Network }) {
 
   const sel = selected
   return (
+    <div ref={card} className="scroll-mt-20">
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -357,6 +369,7 @@ export function NetworkGraph({ net }: { net: Network }) {
 
       <Legend />
     </Card>
+    </div>
   )
 }
 

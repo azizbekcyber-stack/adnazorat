@@ -182,7 +182,8 @@ def collect(mon: Any, rejected: set[str] | None = None) -> list[dict]:
         r = posts.setdefault(key, {"platforma": pl or "telegram", "kanal": ch, "havola": link, "nomlar": [],
                                    "belgi_bor": None, "reklama_shakli": None, "turi": None, "sana": None,
                                    "qamrov": None, "bildirishnoma": None, "holat": None, "daraja": None,
-                                   "hisobot": None, "matn": "", "nutq": "", "qismlar_soni": 0})
+                                   "hisobot": None, "matn": "", "nutq": "", "qismlar_soni": 0,
+                                   "sabab": None, "post_id": None})
         for k, v in kw.items():
             if v is not None and r.get(k) in (None, "", []):
                 r[k] = v
@@ -214,6 +215,7 @@ def collect(mon: Any, rejected: set[str] | None = None) -> list[dict]:
                                                  else ("tasdiqlangan" if a.get("holat") == "tasdiqlangan" else None))
         r = row(a.get("platforma"), a.get("kanal"), link, belgi_bor=t.get("belgi_bor"),
                 reklama_shakli=t.get("reklama_shakli"), turi=t.get("turi"), sana=a.get("post_sanasi") or a.get("yaratilgan"),
+                sabab=t.get("sabab"), post_id=str(a.get("post_id")) if a.get("post_id") is not None else None,
                 qamrov=(a.get("material") or {}).get("korishlar"), bildirishnoma=a.get("id"), holat=state,
                 daraja=level, hisobot=a.get("hisobot_id"), matn=d.get("izoh_matn") or "",
                 nutq=" ".join(x.get("matn") or "" for x in (((rep.get("video") or {}).get("nutq") or {}).get("segmentlar") or [])))
@@ -230,6 +232,7 @@ def collect(mon: Any, rejected: set[str] | None = None) -> list[dict]:
         t = d.get("post_tasnifi") or {}
         r = row(d.get("platforma"), rep.get("kanal"), d.get("havola") or rid, belgi_bor=t.get("belgi_bor"),
                 reklama_shakli=t.get("reklama_shakli"), turi=t.get("turi"), sana=d.get("post_sanasi") or rep.get("yaratilgan"),
+                sabab=t.get("sabab"),
                 qamrov=d.get("korishlar"), daraja=rep.get("daraja"), hisobot=rid, matn=d.get("izoh_matn") or "",
                 nutq=" ".join(x.get("matn") or "" for x in (((rep.get("video") or {}).get("nutq") or {}).get("segmentlar") or [])))
         segs = (rep.get("video") or {}).get("reklama_qismlari") or []
@@ -248,7 +251,8 @@ def collect(mon: Any, rejected: set[str] | None = None) -> list[dict]:
                 continue
             r = row(x.get("platforma"), x.get("kanal"), x.get("havola") or str(x.get("post_id") or x.get("id")),
                     belgi_bor=t.get("belgi_bor"), reklama_shakli=t.get("reklama_shakli"), turi=t.get("turi"),
-                    sana=x.get("sana"), qamrov=x.get("korishlar"), hisobot=x.get("hisobot"))
+                    sana=x.get("sana"), qamrov=x.get("korishlar"), hisobot=x.get("hisobot"), sabab=t.get("sabab"),
+                    post_id=str(x.get("post_id") or x.get("id") or "") or None)
             names(r, (t.get("reklama_beruvchi"), "tasnif_asl"), ((t.get("arzon_tekshiruv") or {}).get("brend"), "ocr"))
     reg = getattr(mon, "registry", None)
     out = []
@@ -502,8 +506,149 @@ def build(mon: Any) -> dict:
                         for p in posts]}
 
 
+LEVEL_RANK = {"QIZIL": 0, "SARIQ": 1, "YASHIL": 2}
+CARD_STATE = {"qizil": "qizil", "sariq": "sariq", "binafsha": "ehtimol"}
+NO_EVIDENCE_PREFIX = "Tijoriy manfaat dalili yo'q"
+
+
+def _unmarked_pct(posts: list[dict]) -> int | None:
+    """Unmarked share over the posts whose marker is known (None: not known for any: "0%" would be a guess)."""
+    known = [p for p in posts if p.get("belgi_bor") is not None]
+    return round(100 * sum(p.get("belgi_bor") is False for p in known) / len(known)) if known else None
+
+
+def _load_report(mon: Any, rid: str | None) -> dict | None:
+    if not rid:
+        return None
+    try:
+        return mon.svc.load(rid)
+    except Exception:  # noqa: BLE001 - a removed report
+        return None
+
+
+def _post_card(mon: Any, p: dict) -> dict:
+    """A post for the advertiser page grid: cover, state mark, the most important finding (with its article) or why
+    no case was opened, whether the inspector can open one by hand."""
+    rep = _load_report(mon, p.get("hisobot"))
+    kind = (rep or {}).get("kirish_turi")
+    has_file = bool(((rep or {}).get("dalil") or {}).get("fayl"))
+    cover = (f"/api/reports/{p['hisobot']}/kadr/0" if kind == "video" else
+             f"/api/reports/{p['hisobot']}/rasm" if rep and has_file else None)
+    level = (rep or {}).get("daraja") or p.get("daraja")
+    tops = sorted((f for f in (rep or {}).get("topilmalar") or [] if f.get("daraja") in ("QIZIL", "SARIQ")),
+                  key=lambda f: (LEVEL_RANK.get(f["daraja"], 3), f.get("qoida_id") or ""))
+    finding = None
+    if tops:
+        f = tops[0]
+        finding = {"nomi": f.get("nomi"), "daraja": f["daraja"], "moddalar": f.get("moddalar") or [],
+                   "qoida_id": f.get("qoida_id")}
+    reason = None
+    if not p.get("bildirishnoma"):
+        unmarked = p.get("belgi_bor") is False
+        if not rep:
+            reason = "Tahlil qilinmagan (faqat post tasnifi)"
+        elif str(p.get("sabab") or "").startswith(NO_EVIDENCE_PREFIX) or (p.get("turi") == "noaniq" and not tops):
+            reason = ("Belgisiz, lekin tijoriy dalil topilmadi — ish ochilmagan" if unmarked
+                      else "Tijoriy dalil topilmadi — ish ochilmagan")
+        elif tops:
+            reason = "Topilma bor, lekin post «noaniq» deb tasniflangan — ish ochilmagan"
+        else:
+            reason = "Qoidabuzarlik topilmadi"
+    state = CARD_STATE.get(p.get("holat") or "") or ("tasdiqlangan" if p.get("holat") == "tasdiqlangan" else
+                                                      "oddiy" if rep else "tekshirilmagan")
+    return {**{k: p.get(k) for k in ("platforma", "kanal", "havola", "sana", "qamrov", "belgi_bor", "bildirishnoma",
+                                     "hisobot", "turi", "post_id")},
+            "muqova": cover, "video": kind == "video", "holat": state, "daraja": level, "topilma": finding,
+            "sabab": reason, "ish_ochish": bool(rep and not p.get("bildirishnoma")),
+            "ochish": f"/kuzatuv/{p['bildirishnoma']}" if p.get("bildirishnoma") else (
+                f"/natija/{p['hisobot']}" if p.get("hisobot") else None)}
+
+
+def _summary(row: dict, edges: list[dict], posts: list[dict], cards: list[dict]) -> tuple[str, str | None]:
+    """One line about the advertiser and its heaviest open state (qizil / sariq / binafsha / None)."""
+    bloggers = [e for e in edges if e["munosabat"] != "o'z akkaunti"]
+    own = [e for e in edges if e["munosabat"] == "o'z akkaunti"]
+    n = len(posts)
+    known = [p for p in posts if p.get("belgi_bor") is not None]
+    unmarked = sum(p.get("belgi_bor") is False for p in known)
+    q, s_, e = row["ochiq_qizil"], row["ochiq_sariq"], row["binafsha"]
+    risk = "qizil" if q else "sariq" if s_ else "binafsha" if e else None
+    head = []
+    if bloggers:
+        head.append(f"{len(bloggers)} bloger orqali {n} ta post" if len(bloggers) == 1 and not own
+                    else f"{len(bloggers)} bloger, {n} post")
+    if own:
+        head.append(f"o'z akkaunti{'da' if not bloggers else ''} @{own[0]['manba'].split('/', 1)[1]}"
+                    + ("" if bloggers else f": {n} ta post"))
+    if known:
+        if unmarked == len(known) and len(known) > 1:
+            head.append("hammasi belgisiz")
+        elif unmarked == len(known):
+            head.append("belgisiz")
+        elif unmarked:
+            head.append(f"{round(100 * unmarked / len(known))}% belgisiz")
+        else:
+            head.append("hammasi belgili")
+    text = ", ".join(head) if head else f"{n} ta post"
+    opened = [f"{x} ta ochiq {name}" for x, name in ((q, "QIZIL"), (s_, "SARIQ"), (e, "yashirin reklama ehtimoli"))
+              if x]
+    if opened:
+        text += ", " + ", ".join(opened)
+    else:
+        reasons = [c.get("sabab") or "" for c in cards if c.get("sabab")]
+        why = ("tijoriy dalil yetarli emas" if any("tijoriy dalil" in r for r in reasons) else
+               "topilmalar bor, lekin postlar «noaniq» deb tasniflangan" if any("noaniq" in r for r in reasons) else
+               "qoidabuzarlik topilmadi" if any("topilmadi" in r for r in reasons) else
+               "postlar tahlil qilinmagan" if reasons else "ishlar yopilgan")
+        text += f". Ochiq ish yo'q: {why}"
+    if row.get("tasdiqlangan"):
+        text += f"; {row['tasdiqlangan']} ta tasdiqlangan"
+    return text[0].upper() + text[1:] + ("" if text.endswith(".") else "."), risk
+
+
+def _own_account(mon: Any, row: dict, edges: list[dict]) -> dict | None:
+    """The brand's own account: a linked source with the "o'z akkaunti" relation, or an alias that looks like a
+    handle (modaily_cis, alifshop.uz) -> {username, platforma, kuzatuvda, manba_id}."""
+    reg = getattr(mon, "registry", None)
+    for e in edges:
+        if e["munosabat"] == "o'z akkaunti":
+            pl, user = e["manba"].split("/", 1)
+            return {"platforma": pl, "username": user, "kuzatuvda": True,
+                    "manba_id": f"{'ig' if pl == 'instagram' else 'tg'}-{user}"}
+    for a in row["aliaslar"]:
+        h = a["nom"].strip().lstrip("@")
+        if re.fullmatch(r"[A-Za-z0-9_.]{3,30}", h) and ("_" in h or "." in h):
+            pl = "instagram"
+            known = False
+            if reg is not None:
+                try:
+                    known = any(x.get("username") == h for x in reg.active(pl))
+                except Exception:  # noqa: BLE001
+                    known = False
+            return {"platforma": pl, "username": h, "kuzatuvda": known, "manba_id": f"ig-{h}"}
+    return None
+
+
+def _weeks(posts: list[dict]) -> list[dict]:
+    rows: dict[str, dict] = {}
+    for p in posts:
+        try:
+            d = dt.datetime.fromisoformat(str(p.get("sana") or "").replace("Z", "+00:00").replace("+0000", "+00:00"))
+        except ValueError:
+            continue
+        y, w, _ = d.isocalendar()
+        k = f"{y}-W{w:02d}"
+        r = rows.setdefault(k, {"hafta": k, "boshlanish": (d - dt.timedelta(days=d.weekday())).date().isoformat(),
+                                "postlar": 0, "ochiq": 0})
+        r["postlar"] += 1
+        r["ochiq"] += p.get("holat") in ("qizil", "sariq", "binafsha")
+    return [rows[k] for k in sorted(rows)]
+
+
 def profile(mon: Any, bid: str, net: dict | None = None) -> dict | None:
-    """One advertiser: its sources (edges), creatives (KREATIV data, if any), every post, a timeline by month."""
+    """One advertiser's page: category, a one-line summary and its risk, posts with covers and their most important
+    finding (or why no case was opened), the linked sources (avatar, followers, relation), repeated creatives
+    (KREATIV data, >= 2 placements), a weekly timeline, the brand's own account if found."""
     net = net or build(mon)
     row = next((r for r in net["beruvchilar"] if r["id"] == bid), None)
     if row is None:
@@ -511,19 +656,88 @@ def profile(mon: Any, bid: str, net: dict | None = None) -> dict | None:
     edges = sorted((e for e in net["boglanishlar"] if e["beruvchi"] == bid), key=lambda e: (-e["postlar"], e["manba"]))
     posts = sorted((p for p in net["postlar"] if bid in p["beruvchilar"]), key=lambda p: str(p.get("sana") or ""),
                    reverse=True)
-    months = Counter(str(p.get("sana") or "")[:7] for p in posts if p.get("sana"))
-    creatives = []
+    sources = {s_["id"]: s_ for s_ in net["manbalar"]}
+    data = Path(mon.svc.data_dir)
+    for e in edges:  # the source's face: avatar, name, followers, unmarked share
+        info = sources.get(e["manba"]) or {}
+        pl, user = e["manba"].split("/", 1)
+        sid = f"{'ig' if pl == 'instagram' else 'tg'}-{user}"
+        e.update({"manba_id": sid, "platforma": pl, "username": user, "nomi": info.get("nomi") or user,
+                  "obunachilar": info.get("obunachilar"),
+                  "avatar": f"/api/monitoring/sources/{sid}/avatar"
+                  if (Path(mon.dir) / "profillar" / f"{sid}.jpg").exists() else None,
+                  "belgisiz_foiz": _unmarked_pct([p for p in posts if f"{p['platforma']}/{p['kanal']}" == e["manba"]])})
+    cards = [_post_card(mon, p) for p in posts]
+    cats = Counter()
+    durations: dict[str, float] = {}
+    for c in cards:
+        rep = _load_report(mon, c.get("hisobot"))
+        if rep and rep.get("kategoriya") and rep.get("kategoriya") not in ("boshqa", "nomalum"):
+            cats[rep["kategoriya"]] += 1
+        if rep and rep.get("video"):
+            durations[rep["id"]] = (rep.get("video") or {}).get("davomiylik_s")
+    names = {c.id: c.title for c in getattr(mon.svc.engine, "categories", [])}
+    category = None
+    if cats:
+        cid = cats.most_common(1)[0][0]
+        category = {"id": cid, "nomi": names.get(cid, cid)}
+    summary, risk = _summary(row, edges, posts, cards)
+    creatives, total_creatives = [], 0
     try:
         from .kreativ import KreativStore
 
-        keys = {canon(a["nom"]) for a in row["aliaslar"]}
-        for v in KreativStore(Path(mon.svc.data_dir)).all_views():
-            if v.get("reklama_beruvchi") and any(similar(canon(v["reklama_beruvchi"]), k) for k in keys):
-                creatives.append({k: v[k] for k in ("id", "soni", "manbalar", "birinchi", "oxirgi", "jami_qamrov")})
-    except Exception:  # noqa: BLE001 - no creative data
+        store = KreativStore(data)
+        mine = {p.get("hisobot") for p in posts if p.get("hisobot")}
+        for cid, c in store.creatives().items():
+            if not mine & set(c.get("hisobotlar") or []):
+                continue
+            total_creatives += 1
+            v = store.view(cid)
+            if not v or v["soni"] < 2:
+                continue
+            first = v["joylashuvlar"][0]["hisobot"]
+            rep = _load_report(mon, first)
+            creatives.append({**{k: v[k] for k in ("id", "soni", "manbalar", "birinchi", "oxirgi", "jami_qamrov")},
+                              "muqova": f"/api/reports/{first}/kadr/0" if (rep or {}).get("kirish_turi") == "video"
+                              else f"/api/reports/{first}/rasm",
+                              "davomiylik_s": ((rep or {}).get("video") or {}).get("davomiylik_s"),
+                              "blogerlar": sorted({p.get("kanal") for p in v["joylashuvlar"] if p.get("kanal")})})
+    except Exception:  # noqa: BLE001 - no creative data (KREATIV off)
         pass
-    return {**row, "boglanishlar": edges, "postlar_royxati": posts, "kreativlar": creatives,
-            "vaqt_chizigi": [{"oy": m, "postlar": n} for m, n in sorted(months.items())]}
+    dates = sorted(str(p["sana"]) for p in posts if p.get("sana"))
+    return {**row, "kategoriya": category, "xulosa": summary, "xavf": risk, "boglanishlar": edges,
+            "postlar_royxati": cards, "kreativlar": creatives, "kreativlar_jami": total_creatives,
+            "haftalar": _weeks(posts), "birinchi": dates[0] if dates else None, "oxirgi": dates[-1] if dates else None,
+            "oz_akkaunt": _own_account(mon, row, edges)}
+
+
+def open_case(mon: Any, rid: str, who: str = "admin", ip: str | None = None, reason: str | None = None) -> dict:
+    """The inspector opens a case by hand for an analysed post without one (e.g. unmarked, no commercial evidence).
+    QIZIL/SARIQ findings -> an ordinary alert; otherwise a likely hidden ad (the payment fact to establish).
+    The report is not changed. Audited."""
+    rep = mon.svc.load(rid)
+    for a in mon._alerts_raw():
+        if a.get("hisobot_id") == rid and a.get("holat") in ("yangi", "korilmoqda"):
+            raise ValueError("Bu post bo'yicha ochiq ish bor")
+    post = next((p for p in collect(mon) if p.get("hisobot") == rid), None)
+    d = rep.get("dalil") or {}
+    tasnif = dict(d.get("post_tasnifi") or {})
+    severe = rep.get("daraja") in ("QIZIL", "SARIQ")
+    tasnif["turi"] = "reklama" if severe else LIKELY
+    tasnif["inspektor_turi"] = tasnif["turi"]
+    p = post or {}
+    item = {"kanal": p.get("kanal") or rep.get("kanal"), "platforma": p.get("platforma") or d.get("platforma") or "telegram",
+            "id": p.get("post_id") or p.get("havola") or d.get("havola") or rid, "sana": p.get("sana") or d.get("post_sanasi"),
+            "havola": p.get("havola") or d.get("havola"), "korishlar": p.get("qamrov"), "_tasnif": tasnif}
+    aid = mon._alert(item, rep, ["Inspektor qo'lda ochdi"])
+    a = mon._load(f"alerts/{aid}.json", {})
+    note = {"kim": who, "vaqt": _now(), "sabab": (reason or "").strip() or None}
+    a["qolda_ochildi"] = note
+    a["izoh"] = "Inspektor qo'lda ochdi" + (f": {note['sabab']}" if note["sabab"] else "")
+    mon._save(f"alerts/{aid}.json", a)
+    mon._audit_alert("ish_qolda_ochildi", aid, who, ip, None, {"hisobot": rid, "toifa": a.get("toifa"),
+                                                                "sabab": note["sabab"], "manba": "reklama beruvchi sahifasi"})
+    return {"id": aid, "toifa": a.get("toifa"), "holat": a["holat"]}
 
 
 def source_brands(mon: Any, platform: str, user: str, net: dict | None = None) -> list[dict]:

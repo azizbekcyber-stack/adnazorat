@@ -65,7 +65,7 @@ class TestBuild(Net):
         self.assertEqual(e["instagram/bloger_a"]["munosabat"], "homiylik")
         p = tarmoq.profile(self.m, top["id"])
         self.assertEqual(len(p["postlar_royxati"]), 3)
-        self.assertEqual(len(p["vaqt_chizigi"]), 3)
+        self.assertEqual(len(p["haftalar"]), 3)
 
     def test_merge_and_split_are_audited_and_stick(self):
         from app import tarmoq
@@ -193,3 +193,66 @@ class TestCleanNames(Base):
         self.assertEqual([r["id"] for r in tarmoq.build(self.m)["beruvchilar"]], [bid])
         rows = [json.loads(x) for x in (self.m.dir / "audit.jsonl").read_text(encoding="utf-8").splitlines()]
         self.assertEqual([r["amal"] for r in rows], ["beruvchi_emas", "beruvchi_tiklandi"])
+
+
+class TestAdvertiserPage(Net):
+    """The advertiser page: summary line, risk, post cards (finding or why no case), open a case by hand."""
+
+    def test_profile_fields(self):
+        from app import tarmoq
+
+        bid = tarmoq.build(self.m)["beruvchilar"][0]["id"]
+        p = tarmoq.profile(self.m, bid)
+        self.assertEqual(p["xavf"], "qizil")
+        self.assertTrue(p["xulosa"].startswith("2 bloger, 3 post"))
+        self.assertIn("1 ta ochiq QIZIL", p["xulosa"])
+        self.assertIn("1 ta tasdiqlangan", p["xulosa"])
+        self.assertEqual({c["holat"] for c in p["postlar_royxati"]}, {"qizil", "sariq", "tasdiqlangan"})
+        self.assertTrue(all(c["ochish"].startswith("/kuzatuv/") and not c["ish_ochish"] for c in p["postlar_royxati"]))
+        e = p["boglanishlar"][0]
+        self.assertEqual((e["manba_id"], e["belgisiz_foiz"]), ("ig-bloger_a", 100))
+        self.assertEqual(p["oz_akkaunt"]["username"], "1xbet_uz")  # a handle-like alias (@1xbet_uz), not monitored
+        self.assertFalse(p["oz_akkaunt"]["kuzatuvda"])
+        self.assertEqual(len(p["haftalar"]), 3)
+
+    def no_evidence_post(self):
+        self.svc.save({"id": "fffffffffff1", "kirish_turi": "havola", "kanal": "bloger_c", "daraja": "YASHIL",
+                       "topilmalar": [], "dalil": {
+                           "manba": "kuzatuv", "platforma": "instagram", "havola": "https://ig/fffffffffff1",
+                           "post_sanasi": "2026-05-01",
+                           "post_tasnifi": {"turi": "noaniq", "reklama_beruvchi": "Gorilla", "belgi_bor": False,
+                                            "sabab": "Tijoriy manfaat dalili yo'q (promokod, havola...)"}}})
+
+    def test_no_case_reason_and_open_by_hand(self):
+        from app import tarmoq
+
+        self.no_evidence_post()
+        bid = next(r["id"] for r in tarmoq.build(self.m)["beruvchilar"] if r["nomi"] == "Gorilla")
+        p = tarmoq.profile(self.m, bid)
+        card = p["postlar_royxati"][0]
+        self.assertEqual(card["sabab"], "Belgisiz, lekin tijoriy dalil topilmadi — ish ochilmagan")
+        self.assertTrue(card["ish_ochish"])
+        self.assertIsNone(p["xavf"])
+        self.assertIn("Ochiq ish yo'q: tijoriy dalil yetarli emas", p["xulosa"])
+        r = tarmoq.open_case(self.m, "fffffffffff1", who="Ali", reason="homiylik ehtimoli")
+        self.assertEqual(r["toifa"], "yashirin_reklama_ehtimoli")  # no QIZIL/SARIQ finding: the payment fact to find
+        a = self.m._load(f"alerts/{r['id']}.json", {})
+        self.assertEqual((a["qolda_ochildi"]["kim"], a["holat"]), ("Ali", "yangi"))
+        rows = [json.loads(x) for x in (self.m.dir / "audit.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual((rows[-1]["amal"], rows[-1]["manba"]), ("ish_qolda_ochildi", f"bildirishnoma/{r['id']}"))
+        p = tarmoq.profile(self.m, bid)
+        self.assertEqual(p["xavf"], "binafsha")
+        self.assertFalse(p["postlar_royxati"][0]["ish_ochish"])
+        with self.assertRaises(ValueError):
+            tarmoq.open_case(self.m, "fffffffffff1")
+
+    def test_api_open_case_flag(self):
+        from fastapi.testclient import TestClient
+
+        self.no_evidence_post()
+        c = TestClient(self.app)
+        with mock.patch.dict(os.environ, {"TARMOQ": ""}):
+            self.assertEqual(c.post("/api/tarmoq/ish-ochish", json={"hisobot": "fffffffffff1"}).status_code, 404)
+        with mock.patch.dict(os.environ, {"TARMOQ": "1"}):
+            self.assertEqual(c.post("/api/tarmoq/ish-ochish", json={"hisobot": "fffffffffff1"}).status_code, 200)
+            self.assertEqual(c.post("/api/tarmoq/ish-ochish", json={"hisobot": "fffffffffff1"}).status_code, 409)

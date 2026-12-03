@@ -121,11 +121,58 @@ export interface CreativeSummary {
   jami_qamrov: number
 }
 
+export type CardState = 'qizil' | 'sariq' | 'ehtimol' | 'tasdiqlangan' | 'oddiy' | 'tekshirilmagan'
+
+/** Reklama beruvchi sahifasidagi post kartasi. */
+export interface AdvertiserPost {
+  platforma: string
+  kanal: string
+  havola: string | null
+  sana: string | null
+  qamrov: number | null
+  belgi_bor: boolean | null
+  bildirishnoma: string | null
+  hisobot: string | null
+  turi: string | null
+  post_id: string | null
+  muqova: string | null
+  video: boolean
+  holat: CardState
+  daraja: string | null
+  topilma: { nomi: string; daraja: string; moddalar: number[]; qoida_id: string } | null
+  sabab: string | null // ish ochilmagan bo'lsa: nega
+  ish_ochish: boolean // inspektor qo'lda ish ocha oladi
+  ochish: string | null
+}
+
+export interface AdvertiserEdge extends NetworkEdge {
+  manba_id: string
+  platforma: string
+  username: string
+  nomi: string
+  obunachilar: number | null
+  avatar: string | null
+  belgisiz_foiz: number | null
+}
+
+export interface CreativeCard extends CreativeSummary {
+  muqova: string
+  davomiylik_s: number | null
+  blogerlar: string[]
+}
+
 export interface AdvertiserProfile extends Advertiser {
-  boglanishlar: NetworkEdge[]
-  postlar_royxati: NetworkPost[]
-  kreativlar: CreativeSummary[]
-  vaqt_chizigi: { oy: string; postlar: number }[]
+  kategoriya: { id: string; nomi: string } | null
+  xulosa: string
+  xavf: 'qizil' | 'sariq' | 'binafsha' | null
+  boglanishlar: AdvertiserEdge[]
+  postlar_royxati: AdvertiserPost[]
+  kreativlar: CreativeCard[] // faqat >= 2 joylashuvli
+  kreativlar_jami: number
+  haftalar: { hafta: string; boshlanish: string; postlar: number; ochiq: number }[]
+  birinchi: string | null
+  oxirgi: string | null
+  oz_akkaunt: { platforma: string; username: string; kuzatuvda: boolean; manba_id: string } | null
 }
 
 export interface Placement {
@@ -177,6 +224,10 @@ export const mergeAdvertisers = (manba: string, ichiga: string) => adminPost('/a
 
 /** "Bu reklama beruvchi emas" (emas=true) yoki qayta tiklash (emas=false). Audit logga yoziladi. */
 export const rejectAdvertiser = (beruvchi: string, emas = true) => adminPost('/api/tarmoq/emas', { beruvchi, emas })
+
+/** Inspektor ishni qo'lda ochadi (audit logga yoziladi). */
+export const openCase = (hisobot: string, sabab?: string) =>
+  adminPost<{ id: string; toifa: string | null; holat: string }>('/api/tarmoq/ish-ochish', { hisobot, sabab })
 
 /** Aliaslarni alohida reklama beruvchiga ajratish (audit logga yoziladi). */
 export const splitAdvertiser = (beruvchi: string, aliaslar: string[]) =>

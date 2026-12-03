@@ -1,6 +1,6 @@
 // Reklama beruvchilar (TARMOQ=1): jadval, reklama beruvchi <-> bloger grafi (kutubxonasiz SVG), qo'lda birlashtirish.
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Button, Card, EmptyState, ErrorBlock, Loading, PageHeader, SectionTitle, Stat } from '../components/ui'
 import { relativeTime, shortNumber } from '../lib/format'
 import { NetworkGraph } from '../components/NetworkGraph'
@@ -10,6 +10,8 @@ export function AdvertisersPage() {
   const [net, setNet] = useState<Network | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
+  const [sp] = useSearchParams()
+  const focus = sp.get('tanlov')
 
   useEffect(() => {
     let alive = true
@@ -36,7 +38,7 @@ export function AdvertisersPage() {
         <>
           <Totals net={net} />
           <AdvertiserTable net={net} />
-          <NetworkGraph net={net} />
+          <NetworkGraph net={net} focus={focus} />
           <MergeForm net={net} onDone={() => setTick((t) => t + 1)} />
           <Rejected net={net} onDone={() => setTick((t) => t + 1)} />
         </>
