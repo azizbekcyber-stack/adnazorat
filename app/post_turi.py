@@ -193,7 +193,7 @@ def classify(backend, source_type: str, caption: str, ocr_text: str = "", transc
     if backend is None:
         out = rules_type(source_type, sigs)
         out.update({"belgilar": sigs, "manba": "qoidalar"})
-        return require_evidence(own_product(out, own), source_type, sigs)
+        return brand_rule(require_evidence(own_product(out, own), source_type, sigs), source_type)
     from .llm import LLMError
 
     user = build_input(source_type, caption, ocr_text, transcript, sigs)
@@ -216,7 +216,7 @@ def classify(backend, source_type: str, caption: str, ocr_text: str = "", transc
     out.update({"belgilar": sigs, "manba": "llm", "llm": stats})
     if problems:
         out["muammolar"] = problems
-    return require_evidence(own_product(out, own), source_type, sigs)
+    return brand_rule(require_evidence(own_product(out, own), source_type, sigs), source_type)
 
 
 def commercial(sigs: list[dict]) -> list[dict]:
@@ -231,6 +231,20 @@ def require_evidence(out: dict, source_type: str, sigs: list[dict]) -> dict:
     if out["turi"] == "reklama" and not ev and source_type != "brend":
         out.update({"turi": "noaniq", "llm_turi": out.get("llm_turi") or "reklama", "sabab": NO_EVIDENCE,
                     "ishonch": min(out.get("ishonch") or 0.0, 0.5)})
+    return out
+
+
+BRAND_REASON = ("Brendning o'z akkaunti: undagi post shu brendning reklamasi (o'z mahsuloti). "
+                "Model javobi «noaniq» edi — asl javob saqlangan.")
+
+
+def brand_rule(out: dict, source_type: str | None) -> dict:
+    """A brand's own account (source type "brend", from the registry or the form): a "noaniq" post is its own ad
+    -> reklama / oz_mahsuloti. The model's original answer is kept in "llm_asl" (shown in the report). Idempotent."""
+    if source_type != "brend" or out.get("turi") != "noaniq":
+        return out
+    out["llm_asl"] = {k: out.get(k) for k in ("turi", "reklama_shakli", "reklama_beruvchi", "sabab", "ishonch")}
+    out.update({"turi": "reklama", "reklama_shakli": "oz_mahsuloti", "sabab": BRAND_REASON, "brend_qoidasi": True})
     return out
 
 

@@ -55,6 +55,17 @@ def _json_files(d: Path) -> list[dict]:
     return out
 
 
+def current_types(mon_dir: Path) -> dict[tuple[str, str, str], str]:
+    """(platform, channel, post id) -> the post's current type in the monitor's list (tasnif_postlar.jsonl): the
+    inspector's correction first, then the stored classification (a rule change, e.g. the brand rule, updates it)."""
+    out = {}
+    for r in _jsonl(Path(mon_dir) / "tasnif_postlar.jsonl"):
+        t = r.get("inspektor_turi") or (r.get("tasnif") or {}).get("turi")
+        if t:
+            out[(r.get("platforma"), r.get("kanal"), str(r.get("post_id")))] = t
+    return out
+
+
 def checked_posts(data_dir: Path) -> list[dict]:
     """-> one row per checked post: {vaqt: datetime, manba: SOURCES, turi: KINDS}."""
     mon, checks = data_dir / "monitoring", data_dir / "tekshiruvlar"
@@ -62,8 +73,7 @@ def checked_posts(data_dir: Path) -> list[dict]:
     bulks = [(r["id"], _time(r.get("boshlangan")), _time(r.get("tugagan")),
               {(s.get("platforma"), s.get("manba")) for s in r.get("manbalar") or []})
              for r in records if r.get("tur") == "ommaviy_tekshiruv"]
-    corrected = {(r.get("platforma"), r.get("kanal"), str(r.get("post_id"))): r.get("inspektor_turi")
-                 for r in _jsonl(mon / "tasnif_postlar.jsonl") if r.get("inspektor_turi")}
+    corrected = current_types(mon)
     rows = []
     for r in _jsonl(mon / "postlar.jsonl"):
         t = _time(r.get("vaqt"))

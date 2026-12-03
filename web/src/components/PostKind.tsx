@@ -3,12 +3,14 @@ import { useState } from 'react'
 import {
   effectiveKind,
   POST_KIND,
+  kindLabel,
   setPostKind,
   AD_FORMAT,
   type Platform,
   type PostKind,
   type Classification,
 } from '../lib/monitoring'
+import type { Severity } from '../lib/types'
 import { Button } from './ui'
 
 const KIND_CLASS: Record<PostKind, string> = {
@@ -17,16 +19,31 @@ const KIND_CLASS: Record<PostKind, string> = {
   oddiy: 'bg-slate-100 text-slate-600 ring-slate-300',
 }
 
-export function KindBadge({ classification, className = '' }: { classification?: Classification | null; className?: string }) {
+export function KindBadge({
+  classification,
+  level,
+  className = '',
+}: {
+  classification?: Classification | null
+  level?: Severity | null // tahlil darajasi: noaniq + QIZIL/SARIQ tushuntiriladi
+  className?: string
+}) {
   const kind = effectiveKind(classification)
   if (!classification || !kind) return null
   const corrected = classification.inspektor_turi && classification.inspektor_turi !== classification.turi
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold ring-1 ${KIND_CLASS[kind]} ${className}`}
-      title={corrected ? `Model: ${POST_KIND[classification.turi]} · inspektor tuzatgan` : classification.sabab}
+      title={
+        corrected
+          ? `Model: ${POST_KIND[classification.turi]} · inspektor tuzatgan`
+          : classification.brend_qoidasi
+            ? `${classification.sabab} (model: ${POST_KIND[classification.llm_asl?.turi ?? 'noaniq']})`
+            : classification.sabab
+      }
     >
-      {POST_KIND[kind]}
+      {kindLabel(kind, level)}
+      {classification.brend_qoidasi && !classification.inspektor_turi && <span className="font-normal opacity-70">· brend</span>}
       {classification.inspektor_turi && <span className="font-normal opacity-70">· inspektor</span>}
     </span>
   )

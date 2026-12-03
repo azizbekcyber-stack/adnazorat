@@ -3,6 +3,7 @@
 // Natija va jarayon Havola tekshiruvi bilan bir xil joyda: GET /api/links/checks/{id} (/tekshiruv/:id sahifasi).
 import { json, request } from './api'
 import { getAdmin } from './monitoring'
+import type { LinkCheckRow } from './linkCheck'
 
 export type BulkMode = { rejim: 'n'; n: 5 | 10 | 100 } | { rejim: 'hammasi' } | { rejim: 'oraliq'; dan: string; gacha: string }
 
@@ -37,7 +38,8 @@ export interface BulkCounts {
   bildirishnoma: number // faqat reklama deb tasniflangan QIZIL/SARIQ postlar (kelishilgan qoida)
   noaniq_sariq_qizil: number // noaniq, lekin tahlilda SARIQ/QIZIL: bildirishnomasiz, Tarix'da
   xato: number
-  avval_korilgan: number
+  avval_korilgan: number // avval tahlil qilingan: saqlangan natijasi bilan boshqa sanoqlarga ham kiradi
+  natijasiz?: number // avval ko'rilgan, natija saqlanmagan: turlarga sanalmaydi
 }
 
 export interface BulkSourceState {
@@ -52,6 +54,7 @@ export interface BulkSourceState {
   bildirishnomalar: string[]
   izoh: string | null
   xato: string | null
+  postlar?: LinkCheckRow[] // har post natijasi (Havola tekshiruvi bilan bir xil shakl)
 }
 
 const body = (ids: string[], m: BulkMode) => ({ manbalar: ids, ...m })

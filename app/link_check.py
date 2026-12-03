@@ -302,6 +302,7 @@ class LinkChecker:
         progress("tasniflanmoqda…")
         tasnif, _kirish = mon._classify(post)
         res = {"tur": tasnif["turi"], "sabab": tasnif.get("sabab"), "reklama_shakli": tasnif.get("reklama_shakli"),
+               "llm_asl": tasnif.get("llm_asl"),
                "hisobot": None, "daraja": None, "sarlavha": None,
                "material_turi": post.get("material_turi"), "matn_boshi": (post.get("matn") or "")[:160]}
         if tasnif["turi"] != "oddiy":
@@ -639,8 +640,10 @@ def _bulk_methods(cls):
 
         job["holat"] = "ishlamoqda"
         t0 = time.perf_counter()
+        from .bulk_results import AlertIndex, PreviousResults, count, new_row, previous_row
+
         mon = self.svc.get_monitor()
-        cache = self._load_cache()
+        previous, alerts = PreviousResults(self, mon), AlertIndex(mon)
         for s in job["manbalar"]:
             if job["toxtatilmoqda"]:
                 s["holat"] = "toxtatildi"
@@ -652,7 +655,7 @@ def _bulk_methods(cls):
             except Exception as e:  # noqa: BLE001 - one source does not stop the others
                 s.update({"holat": "xato", "xato": str(e)[:300]})
                 continue
-            s.update({"holat": "ishlamoqda", "jami": len(posts)})
+            s.update({"holat": "ishlamoqda", "jami": len(posts), "postlar": []})
             feed = Feed(s["platforma"], src, [s["manba"]])
             key = feed.key(s["manba"])
             meta = mon.meta.setdefault(key, {"tekshirilgan": [], "qoidabuzarlik": []})
@@ -662,48 +665,33 @@ def _bulk_methods(cls):
                 if job["toxtatilmoqda"]:
                     return
                 try:
-                    if mon.is_seen(key, post["id"]):  # the monitor or an earlier check: counted, not re-analysed
-                        c["avval_korilgan"] += 1
-                        return
-                    hit = next((v for k, v in cache.items()
-                                if k.startswith(f"{s['platforma']}/{s['manba']}/{post['id']}/")), None)
-                    if hit:  # analysed by a link check: no second analysis; its alert if it is a violation
-                        c["avval_korilgan"] += 1
-                        if hit.get("tur") == "reklama" and hit.get("daraja") in ("QIZIL", "SARIQ") and hit.get("hisobot"):
-                            rep = self.svc.load(hit["hisobot"])
-                            aid = mon._alert({**post, "platforma": s["platforma"], "_ommaviy": job["id"]}, rep,
-                                             ["ommaviy tekshiruv (havola tekshiruvi natijasi)"])
-                            s["bildirishnomalar"].append(aid)
-                            c["bildirishnoma"] += 1
+                    seen = mon.is_seen(key, post["id"])
+                    prev = previous.get(s["platforma"], s["manba"], post["id"])
+                    if seen or prev is not None:  # analysed before: its stored result, counted, not re-analysed
+                        row = previous_row(post, prev)
+                        if row.get("holat") == "tayyor":
+                            row["bildirishnoma"] = alerts.ensure(s["platforma"], s["manba"], row, job["id"],
+                                                                 "ommaviy tekshiruv (avval tahlil qilingan natija)")
                         mon.mark_seen(key, post["id"])
-                        return
-                    post.update({"platforma": s["platforma"], "_feed": feed, "_ommaviy": job["id"]})
-                    counts = {k: 0 for k in ("yangi_postlar", "saralashdan_otdi", "tahlil", "bildirishnoma", "xato")}
-                    row = mon._handle(post, meta, counts, priority=1)
-                    mon.mark_seen(key, post["id"])
-                    if row.get("xato"):
-                        c["xato"] += 1
-                        return
-                    c["tekshirildi"] += 1
-                    t = (row.get("tasnif") or {}).get("turi")
-                    if t in ("reklama", "noaniq", "oddiy"):
-                        c[t] += 1
-                    # the analysis result, whatever the type (the history shows these reports): a noaniq post may be
-                    # SARIQ too, but only a reklama post makes an alert (the agreed rule) -> counted separately
-                    if row.get("daraja") in ("QIZIL", "SARIQ"):
-                        c[row["daraja"]] += 1
-                        if t == "noaniq":
-                            c["noaniq_sariq_qizil"] += 1
-                    if row.get("bildirishnoma"):
-                        c["bildirishnoma"] += 1
-                        s["bildirishnomalar"].append(row["bildirishnoma"])
+                    else:
+                        post.update({"platforma": s["platforma"], "_feed": feed, "_ommaviy": job["id"]})
+                        counts = {k: 0 for k in ("yangi_postlar", "saralashdan_otdi", "tahlil", "bildirishnoma", "xato")}
+                        logged = mon._handle(post, meta, counts, priority=1)
+                        mon.mark_seen(key, post["id"])
+                        row = new_row(self.svc, post, logged)
+                        if row.get("bildirishnoma"):
+                            alerts.ids[(s["platforma"], s["manba"], row["post_id"])] = row["bildirishnoma"]
                 except Exception as e:  # noqa: BLE001 - one post does not stop the batch
-                    c["xato"] += 1
+                    row = {"post_id": str(post.get("id")), "havola": post.get("havola"), "sana": post.get("sana"),
+                           "holat": "xato", "xato": f"{type(e).__name__}: {str(e)[:200]}"}
                     job["log"] = (job["log"] + [f"{_now()} {s['manba']}/{post.get('id')}: {type(e).__name__}: {e}"])[-50:]
-                finally:
-                    with self.lock:
-                        s["tayyor"] += 1
-                    job["bosqich"] = f"{s['manba']}: {s['tayyor']}/{s['jami']}"
+                with self.lock:
+                    s["postlar"].append(row)
+                    count(c, row)
+                    if row.get("bildirishnoma") and row["bildirishnoma"] not in s["bildirishnomalar"]:
+                        s["bildirishnomalar"].append(row["bildirishnoma"])
+                    s["tayyor"] += 1
+                job["bosqich"] = f"{s['manba']}: {s['tayyor']}/{s['jami']}"
 
             with ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="ommaviy-post") as pool:
                 list(pool.map(one, posts))
@@ -715,8 +703,11 @@ def _bulk_methods(cls):
                     "tugagan": record["tugagan"], "natija": record["id"]})
 
     def _bulk_record(self, job: dict, seconds: float) -> dict:
+        from .bulk_results import sort_rows
+
         total = _zero_counts()
         for s in job["manbalar"]:
+            s["postlar"] = sort_rows(s.get("postlar") or [])
             for k in total:
                 total[k] += s["sanoqlar"].get(k, 0)
             total["xato"] += 1 if s["holat"] == "xato" else 0
@@ -731,7 +722,7 @@ def _bulk_methods(cls):
 
 
 COUNT_KEYS = ("tekshirildi", "reklama", "noaniq", "oddiy", "QIZIL", "SARIQ", "bildirishnoma", "noaniq_sariq_qizil",
-              "xato", "avval_korilgan")
+              "xato", "avval_korilgan", "natijasiz")
 
 
 def _zero_counts() -> dict:

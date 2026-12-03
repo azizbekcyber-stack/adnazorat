@@ -59,7 +59,7 @@ export interface LinkCheckRow {
   post_id: string
   havola: string | null
   sana: string | null
-  holat: 'navbatda' | 'ishlamoqda' | 'tayyor' | 'xato'
+  holat: 'navbatda' | 'ishlamoqda' | 'tayyor' | 'xato' | 'natijasiz' // natijasiz: avval ko'rilgan, natija saqlanmagan
   tur?: 'reklama' | 'noaniq' | 'oddiy'
   sabab?: string | null
   reklama_shakli?: string | null
@@ -70,6 +70,10 @@ export interface LinkCheckRow {
   material_turi?: string
   keshdan?: boolean
   xato?: string
+  llm_asl?: { turi: string; sabab?: string | null } | null // qoida o'zgartirgan tasnifda modelning asl javobi
+  bildirishnoma?: string | null // ommaviy tekshiruv: shu postning bildirishnomasi
+  /** Avval tahlil qilingan (kuzatuv, havola yoki ommaviy tekshiruvda): saqlangan natija ko'rsatiladi. */
+  avval?: { sana: string | null; tekshiruv: string | null; tekshiruv_turi: 'havola' | 'ommaviy' | 'kuzatuv' | null } | null
 }
 
 export interface LinkCheckCounts {
@@ -111,6 +115,7 @@ export interface LinkCheck {
   toxtatildi?: boolean
   log?: string[]
   bulkCounts?: BulkCounts
+  qayta_tiklandi?: string // eski ommaviy tekshiruv: postlar ro'yxati saqlangan natijalardan tiklangan
 }
 
 export type AccountKind = 'bloger' | 'brend'

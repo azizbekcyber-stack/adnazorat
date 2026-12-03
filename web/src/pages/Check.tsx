@@ -14,11 +14,13 @@ import {
   detectOnServer,
   estimateLinkCheck,
   LINK_KIND,
+  listLinkChecks,
   N_CHOICES,
   N_DEFAULT,
   startLinkCheck,
   type AccountKind,
   type LinkEstimate,
+  type LinkCheckSummary,
 } from '../lib/linkCheck'
 
 type Tag = 'matn' | 'rasm' | 'video' | 'havola'
@@ -40,7 +42,7 @@ const LOADING_TEXT: Record<Tag, string> = {
 
 export function CheckPage() {
   const navigate = useNavigate()
-  const [tag, setTag] = useState<Tag>('matn')
+  const [tag, setTag] = useState<Tag>('havola')
   const [text, setText] = useState('')
   const [image, setImage] = useState<File | null>(null)
   const [video, setVideo] = useState<File | null>(null)
@@ -134,10 +136,10 @@ export function CheckPage() {
         <div role="tablist" className="grid grid-cols-4 border-b border-slate-200">
           {(
             [
-              ['matn', 'Matn', TextIcon],
-              ['rasm', 'Rasm', ImageIcon],
-              ['video', 'Video', VideoIcon],
               ['havola', 'Havola', LinkIcon],
+              ['video', 'Video', VideoIcon],
+              ['rasm', 'Rasm', ImageIcon],
+              ['matn', 'Matn', TextIcon],
             ] as const
           ).map(([k, name, TabIcon]) => (
             <button
@@ -425,12 +427,41 @@ function ExtraFields({ q, setQ }: { q: Extra; setQ: (q: Extra) => void }) {
   )
 }
 
+// Tablar tartibida: havola, video, rasm, matn.
+const SAMPLE_ORDER: SampleKey[] = ['video_tahlili', 'rasm_tahlili', 'matn_tahlili', 'kanal_bilan', 'aksiya_muddati']
+
 function Samples() {
-  const keys = Object.keys(SAMPLES) as SampleKey[]
+  // Havola misollari: serverdagi haqiqiy havola tekshiruvlari (server yo'q bo'lsa bo'lim ko'rinmaydi)
+  const [links, setLinks] = useState<LinkCheckSummary[]>([])
+  useEffect(() => {
+    listLinkChecks().then((r) => setLinks(r.filter((x) => x.tur === 'tekshiruv' && x.sanoqlar).slice(0, 4)))
+  }, [])
+  const keys = SAMPLE_ORDER.filter((k) => k in SAMPLES)
   return (
     <div>
       <h2 className="mb-3 text-sm font-semibold text-slate-600">Namuna natijalar</h2>
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {links.map((c) => {
+          const s = c.sanoqlar!
+          return (
+            <li key={c.id}>
+              <Link
+                to={`/tekshiruv/${c.id}`}
+                className="flex h-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm transition hover:border-slate-300 hover:shadow-sm"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium text-slate-800">
+                    Havola: {c.manba} · {c.havola_turi ? LINK_KIND[c.havola_turi] : ''}
+                  </span>
+                  <span className="block truncate text-slate-500">
+                    {s.tekshirildi} post · reklama {s.reklama} · noaniq {s.noaniq} · oddiy {s.oddiy}
+                  </span>
+                </span>
+                {s.QIZIL > 0 ? <SeverityBadge severity="QIZIL" /> : s.SARIQ > 0 ? <SeverityBadge severity="SARIQ" /> : <SeverityBadge severity="YASHIL" />}
+              </Link>
+            </li>
+          )
+        })}
         {keys.map((k) => {
           const n = SAMPLES[k]
           return (

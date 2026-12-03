@@ -332,7 +332,7 @@ function PlainPostList({ platform, q, sample }: { platform?: Platform; q?: strin
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               <PlatformIcon platform={r.platforma} className="size-4 text-slate-500" />
               <span className="font-semibold text-slate-900">{r.manba.nomi}</span>
-              <KindBadge classification={{ ...r.tasnif, inspektor_turi: r.inspektor_turi }} />
+              <KindBadge classification={{ ...r.tasnif, inspektor_turi: r.inspektor_turi }} level={r.hisobot?.daraja} />
               {r.demo && <span className="rounded bg-violet-700 px-1.5 py-0.5 text-[10px] font-bold text-white">DEMO</span>}
               <span className="ml-auto text-xs text-slate-500">{relativeTime(r.vaqt)}</span>
             </div>
