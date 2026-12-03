@@ -65,7 +65,7 @@ macros:
   # Superlativ istisnolari (docs/13, 6-bo'lim, 5-band): manbali reyting yoki o'zini o'zi bilan solishtirish
   SUPEXC: '(?:(?:reyting\w*|rating\w*|tadqiqot\w*|issledovan\w*|sorovnoma\w*|opros\w*)\W+(?:\w+\W+){0,4}?(?:\d{4}|forbes|nielsen|gfk|ipsos|statista|kantar|euromonitor)|\b(?:\d{4}|forbes|nielsen|gfk|ipsos|statista|kantar|euromonitor)\W+(?:\w+\W+){0,3}?(?:reyting\w*|rating\w*|tadqiqot\w*|issledovan\w*|sorovnoma\w*|opros\w*)|\b(?:po\s+dannim|po\s+versii|soglasno|manba|istochnik)\b\W+\w+|\b(?:otgan\s+yil\w*|avvalgi\s+(?:model|versiya|avlod)\w*|oldingi\s+(?:model|versiya|avlod)\w*|predidush\w*|proshl\w*\s+(?:god|model|pokolen)\w*))'
   # Tijoriy belgilar: telefon, summa bilan narx, harakatga chaqiriq, chegirma, promokod, do'kon boti
-  COMMERCIAL: '(?:\+?998[\s\-()]*\d{2}[\s\-()]*\d{3}[\s\-]*\d{2}[\s\-]*\d{2}|\b\d{2}[\s\-]\d{3}[\s\-]\d{2}[\s\-]\d{2}\b|\b\d{2}\s?\d{3}[\s\-]\d[\s\-]\d{3}\b|\b(?:narx\w*|sena|seni|tsena\w*|stoimost\w*|price)\W+(?:\w+\W+){0,2}?\d|\b\d{1,3}(?:[ .,]\d{3})+\s?(?:som|sum)\b|\b(?:buyurtma\w*\s+(?:bering|qiling|qilish|uchun|qabul)|buyurtma\s*:|zakazat\w*|zakajite|zakazivayte|zakaz\s+(?:po|cherez|na)|pod\s+zakaz|dostavk\w*|yetkazib\s+(?:beramiz|berish)|sotib\s+(?:oling|olish\s+uchun|olishingiz)|xarid\s+(?:qiling|qilish\s+uchun)|kupite|kupi|oformite|promokod\w*|promo\s?kod\w*|kupon\w*|sotuvda\w*|sotiladi|sotamiz|sotaman|prodayu|prodam|prodayetsya|prodayotsya|zvonite|pishite|chegirma\w*|skidk\w*|rasprodaj\w*|giveaway|rozigrish\w*|yutib\s+oling|yutib\s+olish\s+(?:uchun|imkoniyat\w*)|yutib\s+olishingiz|optom\w*|ulgurji\w*|order\s+now|order\s+online|buy\s+now|shop\s+now|free\s+(?:delivery|shipping)|discount\w*)\b|(?:^|\s)[-−–]\s?\d{1,2}\s?%|@\w+(?:bot|shop|store|market)\b)'
+  COMMERCIAL: '(?:\+?998[\s\-()]*\d{2}[\s\-()]*\d{3}[\s\-]*\d{2}[\s\-]*\d{2}|\b\d{2}[\s\-]\d{3}[\s\-]\d{2}[\s\-]\d{2}\b|\b\d{2}\s?\d{3}[\s\-]\d[\s\-]\d{3}\b|\b(?:narx\w*|sena|seni|tsena\w*|stoimost\w*|price)\W+(?:\w+\W+){0,2}?\d|\b\d{1,3}(?:[ .,]\d{3})+\s?(?:som|sum)\b|\b(?:buyurtma\w*\s+(?:bering|qiling|qilish|uchun|qabul)|buyurtma\s*:|zakazat\w*|zakajite|zakazivayte|zakaz\s+(?:po|cherez|na)|pod\s+zakaz|dostavk\w*|yetkazib\s+(?:beramiz|berish)|sotib\s+(?:oling|olish\s+uchun|olishingiz)|xarid\s+(?:qiling|qilish\s+uchun)|kupite|kupi|oformite|promokod\w*|promo\s?kod\w*|kupon\w*|sotuvda\w*|sotiladi|sotamiz|sotaman|prodayu|prodam|prodayetsya|prodayotsya|zvonite|pishite|chegirma\w*|skidk\w*|rasprodaj\w*|giveaway|rozigrish\w*|yutib\s+oling|yutib\s+olish\s+(?:uchun|imkoniyat\w*)|yutib\s+olishingiz|optom\w*|ulgurji\w*|order\s+now|order\s+online|buy\s+now|shop\s+now|claim\s+(?:now|your)|get\s+(?:a\s+|your\s+)?bonus|sign\s+up\s+now|register\s+now|special\s+offer|limited\s+offer|win\s+cash|free\s+(?:delivery|shipping)|discount\w*)\b|(?:^|\s)[-−–]\s?\d{1,2}\s?%|@\w+(?:bot|shop|store|market)\b)'
   # Mablag' jalb qilishga chaqiriq (investitsiya taklifi; moliyaviy savodxonlik yangiligi emas)
   INVCTA: '\b(?:investitsiya\s+qiling|sarmoya\s+(?:kiriting|qiling)|qoshiling|royxatdan\s+oting|boshlang|daromad\s+oling|pul\s+ishlang|depozit\s+qiling|hisob\s+oching|investiruyte|nachnite|vlojite|zarabativayte|prisoyedinyaytes|registriruytes|otkroyte\s+schet|popolnite|join\s+now|invest\s+now|start\s+(?:now|today))\b'
   # Sotuv konteksti: tijoriy belgilar yoki "bor, yetkazib beramiz" kabi taklif (yangilik va hikoya emas)
@@ -333,6 +333,10 @@ rules:
       - name: kazino_oyinlari
         stems: [slot, ruletka, poker, jekpot, jackpot, djekpot, aviator, "lucky jet", plinko]
         requires_context: ['kazin\w*|casino|stavk\w*|bonus\w*|depozit\w*|promokod\w*|spin\w*|yutuq\w*|yutib|vigr\w*|\bbet\b|registrats\w*|royxatdan']
+      - name: jackpot_win
+        # inglizcha kazino banneri: "JACKPOT ... WIN CASH" (slot + win emas: "time slot")
+        stems: [jackpot, jekpot, djekpot]
+        requires_context: ['\bwin\w*|\bcash\b']
       - name: depozit_bonus
         stems: [frispin, "free spin", freespin, "fri spin", "depozit bonus", "bonus na depozit", "bonus k depozitu", "bonus za depozit", "birinchi depozit", "perviy depozit", "1-depozit"]
     examples:
@@ -341,6 +345,7 @@ rules:
         - "Ставки на спорт в Melbet: бонус до 1 000 000 сум новым игрокам"
         - "Onlayn kazino: 200 frispin va depozit bonus! Slotlarda yutib oling"
         - "Мелбет промокод: 1хbet ҳам бор"
+        - "JACKPOT! Enter and win. WIN CASH. Special for you!"
       negative:
         - "Kredit foiz stavkasi yillik 24%, muddati 36 oy."
         - "Ko'ylak tikish va bichish kurslari: 1 oylik kurs 500 000 so'm"
