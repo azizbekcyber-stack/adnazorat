@@ -66,7 +66,7 @@ export function CheckPage() {
     (tag === 'matn' && text.trim().length > 0 && text.length <= MAX_TEXT) ||
     (tag === 'rasm' && image !== null) ||
     (tag === 'video' && video !== null) ||
-    (tag === 'havola' && detected !== null && (!needsAccount || ACCOUNT_NAME.test(account.trim())))
+    (tag === 'havola' && detected !== null && (!needsAccount || !account.trim() || ACCOUNT_NAME.test(account.trim())))
 
   useEffect(() => {
     if (tag !== 'havola' || !many || !detected) return
@@ -114,7 +114,7 @@ export function CheckPage() {
       else if (detected?.kind === 'tg_post') h = await analyzeUrl(link.trim())
       else {
         // kanal, akkaunt yoki Instagram post: fon vazifasi, jarayon Tekshiruv ekranida
-        const job = await startLinkCheck(link.trim(), many ? n : 1, needsAccount ? account.trim() : undefined, accountKind)
+        const job = await startLinkCheck(link.trim(), many ? n : 1, needsAccount ? account.trim() || undefined : undefined, accountKind)
         navigate(`/tekshiruv/${job.id}`)
         return
       }
@@ -270,7 +270,11 @@ export function CheckPage() {
               </Field>
 
               {needsAccount && (
-                <Field label="Akkaunt nomi" help="Havolada akkaunt yo'q: post shu akkauntning oxirgi 100 ta media'si ichidan qidiriladi">
+                <Field
+                  label="Akkaunt nomi"
+                  optional
+                  help="Bo'sh qolsa, post kuzatuvdagi Instagram akkauntlari ichidan qidiriladi. Boshqa akkauntniki bo'lsa, nomini yozing."
+                >
                   <input value={account} onChange={(e) => setAccount(e.target.value)} placeholder="@akkaunt" className={INPUT} />
                 </Field>
               )}
