@@ -313,6 +313,10 @@ VIDEO_STAGES = {  # the API's video job stages (app/video_ads.py progress) as th
     "reklama qismlari qidirilmoqda": "Reklama qismlari qidirilmoqda", "tahlil": "Qonun qoidalari bilan solishtirilmoqda",
     "keshdan olindi": "Avval tekshirilgan: natija keshdan olindi"}
 JOB_WAIT_S = 600.0
+API_RESTART_WAIT_S = 45.0  # the API restarting (OCR models load) is waited for this long
+API_RETRY_S = 3.0
+API_DOWN = "api_down"
+API_DOWN_TEXT = "⚙️ Server hozir qayta ishga tushmoqda. Bir daqiqadan keyin materialni qayta yuboring."
 
 
 class Progress:
@@ -466,12 +470,28 @@ class Bot:
 
     # ------------------------------------------------------------------ API
     def call_api(self, method: str, path: str, **kw) -> httpx.Response:
+        """A request to the local API. While the API restarts (connection refused) the bot waits up to
+        API_RESTART_WAIT_S and tries again; an analysis cut off by a restart is sent once more (analyses are
+        cached and have no side effects). Still no API -> BotError(API_DOWN), the user is told to resend."""
         if path.startswith("/api/complaints") and self._admin_token:  # the API lets only the bot speak for citizens
             kw["headers"] = {"X-Admin-Token": self._admin_token, **(kw.get("headers") or {})}
-        try:
-            return self.http.request(method, f"{self.api}{path}", **kw)
-        except httpx.HTTPError as e:
-            raise BotError(f"API: {type(e).__name__}") from None
+        deadline = time.monotonic() + API_RESTART_WAIT_S
+        resent = False
+        while True:
+            try:
+                return self.http.request(method, f"{self.api}{path}", **kw)
+            except httpx.ConnectError:  # the request never reached the API: safe to repeat
+                if time.monotonic() >= deadline:
+                    raise BotError(API_DOWN) from None
+                log.warning("API javob bermayapti (qayta ishga tushmoqda?): %s kutiladi", API_RETRY_S)
+            except (httpx.RemoteProtocolError, httpx.ReadError):  # the API went away in the middle of a request
+                if resent or not path.startswith("/api/analyze/"):
+                    raise BotError(API_DOWN) from None
+                resent = True
+                log.warning("API so'rov o'rtasida uzildi: tahlil qayta yuboriladi")
+            except httpx.HTTPError as e:
+                raise BotError(f"API: {type(e).__name__}") from None
+            time.sleep(API_RETRY_S)
 
     def report_or_error(self, r: httpx.Response, statuses: tuple[int, ...] = (400, 404, 413, 415, 422)
                         ) -> tuple[dict | None, str | None]:
@@ -503,7 +523,8 @@ class Bot:
                 self.on_message(update["message"])
         except BotError as e:
             log.warning("xato: %s", self._hide(str(e)))
-            self._apologise(update, "Fayl juda katta: bot 20 MB gacha qabul qiladi." if str(e) == "katta" else ERROR)
+            self._apologise(update, {"katta": "Fayl juda katta: bot 20 MB gacha qabul qiladi.",
+                                     API_DOWN: API_DOWN_TEXT}.get(str(e), ERROR))
         except Exception:  # noqa: BLE001 - a broken answer or a strange update: the next updates still work
             log.error("kutilmagan xato: %s", self._hide(traceback.format_exc()))
             self._apologise(update, ERROR)
@@ -598,7 +619,10 @@ class Bot:
             if job.get("bosqich"):
                 pr.next(VIDEO_STAGES.get(job["bosqich"], str(job["bosqich"]).capitalize()))
             time.sleep(1.5)
-            job = self.call_api("GET", f"/api/vazifa/{job['id']}").json()
+            got = self.call_api("GET", f"/api/vazifa/{job['id']}")
+            if got.status_code == 404:  # the API restarted and the job (kept in memory) is gone
+                return httpx.Response(502, json={"detail": API_DOWN_TEXT})
+            job = got.json()
         if job.get("holat") == "tayyor" and job.get("natija"):
             pr.next("Natija tayyorlanmoqda")
             return httpx.Response(200, json=job["natija"])

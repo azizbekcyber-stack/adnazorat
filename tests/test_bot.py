@@ -754,3 +754,63 @@ class TestProgress(unittest.TestCase):
         call = [c for c in world.api() if c.url.path == "/api/analyze/video"][0]
         self.assertEqual(call.url.params["fon"], "true")
         self.assertIn("QIZIL", world.sent_texts()[-1])
+
+
+class TestApiRestart(unittest.TestCase):
+    """The API restarting while a material is checked: the bot waits and resends instead of "Tekshirib bo'lmadi"."""
+
+    def test_cut_off_analysis_is_resent_after_the_restart(self):
+        from app import bot as botmod
+
+        world = FakeWorld()
+        state = {"n": 0}
+
+        def api(request):
+            if request.url.host == "127.0.0.1":
+                state["n"] += 1
+                if state["n"] == 1:
+                    raise httpx.RemoteProtocolError("Server disconnected", request=request)
+                if state["n"] == 2:
+                    raise httpx.ConnectError("refused", request=request)
+            return world(request)
+
+        b = _bot(world)
+        b.http = httpx.Client(transport=httpx.MockTransport(api))
+        with mock.patch.object(botmod, "API_RETRY_S", 0.0):
+            b.handle(_msg("iPhone 15 Pro atigi 899$!"))
+        self.assertIn("QIZIL", world.sent_texts()[-1])
+
+    def test_no_api_says_so(self):
+        from app import bot as botmod
+
+        world = FakeWorld()
+
+        def api(request):
+            if request.url.host == "127.0.0.1":
+                raise httpx.ConnectError("refused", request=request)
+            return world(request)
+
+        b = _bot(world)
+        b.http = httpx.Client(transport=httpx.MockTransport(api))
+        with mock.patch.object(botmod, "API_RETRY_S", 0.0), mock.patch.object(botmod, "API_RESTART_WAIT_S", 0.05):
+            b.handle(_msg("iPhone 15 Pro atigi 899$!"))
+        self.assertEqual(world.sent_texts()[-1], botmod.API_DOWN_TEXT)
+
+    def test_lost_video_job_is_reported_at_once(self):
+        from app.bot import API_DOWN_TEXT
+
+        world = FakeWorld()
+
+        def api(request):
+            if request.url.path == "/api/analyze/video":
+                return httpx.Response(202, json={"id": "j1", "holat": "ishlamoqda", "bosqich": "nutq o'qilmoqda"})
+            if request.url.path == "/api/vazifa/j1":
+                return httpx.Response(404, json={"detail": "Vazifa topilmadi"})
+            return world(request)
+
+        b = _bot(world)
+        b.http = httpx.Client(transport=httpx.MockTransport(api))
+        t0 = time.monotonic()
+        b.handle(_msg("", video={"file_id": "v", "file_size": 1000, "mime_type": "video/mp4"}))
+        self.assertLess(time.monotonic() - t0, 5)
+        self.assertEqual(world.sent_texts()[-1], API_DOWN_TEXT)
