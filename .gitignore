@@ -47,6 +47,10 @@ __pycache__/
 data/demo/*
 !data/demo/*.transcript.json
 !data/demo/README.md
+# demo videolar jamoa sinovi uchun (sun'iy, to'qima brendlar; kichik fayllar)
+!data/demo/tv_efir_demo.mp4
+!data/demo/demo_vlog_bukmeker.mp4
+!data/demo/demo_kredit_rolik.mp4
 !data/demo/kanal/
 data/demo/kanal/*
 !data/demo/kanal/postlar.json
