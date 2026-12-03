@@ -94,6 +94,7 @@ export interface LinkCheck {
   jarayon?: { jami: number; tayyor: number }
   postlar?: LinkCheckRow[]
   // tayyor yozuvda:
+  manba_turi?: string // tekshiruvda ishlatilgan akkaunt turi (bloger / brend)
   platforma?: 'telegram' | 'instagram'
   manba?: string
   havola_turi?: LinkKind
@@ -103,8 +104,14 @@ export interface LinkCheck {
   sanoqlar?: LinkCheckCounts
 }
 
-export const startLinkCheck = (havola: string, n: number, akkaunt?: string) =>
-  request<LinkCheck>('/api/links/check', json({ havola, n, akkaunt: akkaunt || undefined }))
+export type AccountKind = 'bloger' | 'brend'
+
+/** Server: havola turi va manba kuzatuv registrida bo'lsa uning turi (formadagi "Akkaunt turi" shundan to'ladi). */
+export const detectOnServer = (havola: string) =>
+  request<{ tur: LinkKind; registr_turi: string | null }>(`/api/links/detect?havola=${encodeURIComponent(havola)}`)
+
+export const startLinkCheck = (havola: string, n: number, akkaunt?: string, turi?: AccountKind) =>
+  request<LinkCheck>('/api/links/check', json({ havola, n, akkaunt: akkaunt || undefined, turi }))
 
 export const getLinkCheck = (id: string) => request<LinkCheck>(`/api/links/checks/${encodeURIComponent(id)}`)
 

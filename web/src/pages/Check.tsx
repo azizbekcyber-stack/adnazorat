@@ -11,11 +11,13 @@ import { SAMPLE_PREFIX, SAMPLES, type SampleKey } from '../lib/mock'
 import type { Report } from '../lib/types'
 import {
   detectLink,
+  detectOnServer,
   estimateLinkCheck,
   LINK_KIND,
   N_CHOICES,
   N_DEFAULT,
   startLinkCheck,
+  type AccountKind,
   type LinkEstimate,
 } from '../lib/linkCheck'
 
@@ -48,6 +50,8 @@ export function CheckPage() {
   const [account, setAccount] = useState('')
   const [n, setN] = useState<number>(N_DEFAULT)
   const [estimate, setEstimate] = useState<LinkEstimate | null>(null)
+  const [accountKind, setAccountKind] = useState<AccountKind>('bloger')
+  const [kindFromRegistry, setKindFromRegistry] = useState(false)
   const detected = detectLink(link)
   const many = detected?.kind === 'tg_kanal' || detected?.kind === 'ig_akkaunt'
   const needsAccount = detected?.kind === 'ig_post' && !detected.name
@@ -73,6 +77,27 @@ export function CheckPage() {
     }
   }, [tag, many, detected?.platform, n]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Akkaunt turi: manba kuzatuv registrida bo'lsa, o'shandan (inspektor o'zgartira oladi)
+  const linkKey = detected ? `${detected.platform}/${detected.name ?? ''}` : ''
+  useEffect(() => {
+    if (tag !== 'havola' || !linkKey) return
+    let cancelled = false
+    const t = setTimeout(() => {
+      detectOnServer(link.trim())
+        .then((d) => {
+          if (cancelled) return
+          const known = d.registr_turi === 'brend' || d.registr_turi === 'bloger'
+          setKindFromRegistry(known)
+          if (known) setAccountKind(d.registr_turi as AccountKind)
+        })
+        .catch(() => {})
+    }, 300)
+    return () => {
+      cancelled = true
+      clearTimeout(t)
+    }
+  }, [tag, linkKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
   async function send(e?: FormEvent) {
     e?.preventDefault()
     if (!ready || loading) return
@@ -87,7 +112,7 @@ export function CheckPage() {
       else if (detected?.kind === 'tg_post') h = await analyzeUrl(link.trim())
       else {
         // kanal, akkaunt yoki Instagram post: fon vazifasi, jarayon Tekshiruv ekranida
-        const job = await startLinkCheck(link.trim(), many ? n : 1, needsAccount ? account.trim() : undefined)
+        const job = await startLinkCheck(link.trim(), many ? n : 1, needsAccount ? account.trim() : undefined, accountKind)
         navigate(`/tekshiruv/${job.id}`)
         return
       }
@@ -246,6 +271,37 @@ export function CheckPage() {
                 <Field label="Akkaunt nomi" help="Havolada akkaunt yo'q: post shu akkauntning oxirgi 100 ta media'si ichidan qidiriladi">
                   <input value={account} onChange={(e) => setAccount(e.target.value)} placeholder="@akkaunt" className={INPUT} />
                 </Field>
+              )}
+
+              {detected && detected.kind !== 'tg_post' && (
+                <div className="space-y-2">
+                  <span className="block text-sm font-medium text-slate-700">Akkaunt turi</span>
+                  <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Akkaunt turi">
+                    {(
+                      [
+                        ['bloger', 'Bloger', "boshqa brendlar reklamasi: yashirin reklama tekshiriladi"],
+                        ['brend', 'Brend', "o'z mahsuloti reklamasi: yashirin reklama qo'llanmaydi"],
+                      ] as const
+                    ).map(([k, label, hint]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        title={hint}
+                        onClick={() => {
+                          setAccountKind(k)
+                          setKindFromRegistry(false)
+                        }}
+                        aria-pressed={accountKind === k}
+                        className={`rounded-lg border px-4 py-2 text-sm font-semibold transition ${
+                          accountKind === k ? 'border-brand bg-brand-bg text-brand' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                    {kindFromRegistry && <span className="text-xs text-slate-500">kuzatuv registridan</span>}
+                  </div>
+                </div>
               )}
 
               {many && (

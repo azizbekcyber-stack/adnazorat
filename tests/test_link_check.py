@@ -217,3 +217,68 @@ class TestApi(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestOwnProductNoHiddenAd(Base):
+    """alifshop.uz (N=5): the brand was not in the registry -> "bloger"; the LLM called its own 11.11 reels a
+    sponsorship of "Alif Shop" -> R-IDENT. The advertiser is the account owner: never R-IDENT, any source type."""
+
+    def ig_post(self):
+        return {"platforma": "instagram", "kanal": "brand.uz", "id": "1", "sana": "2026-11-11T06:31:05+0000",
+                "matn": "11.11 aksiyasi! Smartfonlar 20% chegirma bilan, buyurtma Brand Shop ilovasida",
+                "havola": "https://www.instagram.com/reel/AAAAA1/", "media_turi": "IMAGE", "material_turi": "post",
+                "video_bor": False}
+
+    def run_check(self, turi=None):
+        from app.monitoring import Monitor
+        from tests.test_post_turi import FakeBackend, answer
+
+        llm = FakeBackend(answer(reklama_shakli="homiylik_integratsiya", reklama_beruvchi="Brand Shop (brand.uz)",
+                                 dalil=["20% chegirma"], belgi_bor=False))
+        c = self.checker(ig=FakeIg([self.ig_post()]))
+        with mock.patch.object(Monitor, "_llm_backend", return_value=llm):
+            r = self.wait(c, c.start("https://www.instagram.com/brand.uz/", n=5, turi=turi)["id"])
+        row = r["postlar"][0]
+        rep = self.svc.load(row["hisobot"])
+        return r, row, {f["qoida_id"] for f in rep["topilmalar"]}
+
+    def test_unregistered_brand_own_product_has_no_r_ident(self):
+        r, row, ids = self.run_check()
+        self.assertEqual(r["manba_turi"], "bloger")  # not registered, nothing chosen in the form
+        self.assertEqual((row["tur"], row["reklama_shakli"]), ("reklama", "oz_mahsuloti"))
+        self.assertNotIn("R-IDENT", ids)
+
+    def test_brand_chosen_in_the_form(self):
+        r, row, ids = self.run_check(turi="brend")
+        self.assertEqual(r["manba_turi"], "brend")
+        self.assertNotIn("R-IDENT", ids)
+
+    def test_classifier_rule_any_source_type(self):
+        from app.post_turi import classify, ident_applies
+        from tests.test_post_turi import FakeBackend, answer
+
+        b = FakeBackend(answer(reklama_shakli="homiylik_integratsiya", reklama_beruvchi="Alif Shop",
+                               dalil=["20% chegirma"]))
+        for kind in ("bloger", "ommaviy_kanal", "brend"):
+            t = classify(b, kind, "11.11: 20% chegirma, buyurtma ilovada", own=["alifshop.uz", "Alif Shop — Original"])
+            self.assertEqual((t["reklama_shakli"], t["llm_reklama_shakli"]), ("oz_mahsuloti", "homiylik_integratsiya"))
+            self.assertFalse(ident_applies(kind, t))
+        # another brand on a blogger's page stays a sponsorship
+        t = classify(FakeBackend(answer(reklama_shakli="homiylik_integratsiya", reklama_beruvchi="Mega Shop",
+                                        dalil=["20% chegirma"])), "bloger", "20% chegirma", own=["n1zamoff"])
+        self.assertEqual(t["reklama_shakli"], "homiylik_integratsiya")
+        self.assertTrue(ident_applies("bloger", t))
+
+    def test_form_type_validated_and_registry_type_in_detect(self):
+        from fastapi.testclient import TestClient
+
+        from app.link_check import LinkError
+
+        with self.assertRaises(LinkError):
+            self.checker().start("@savdo_demo", turi="kanal")
+        self.svc.get_monitor().registry.add("instagram", "brand.uz", None, "test", turi="brend")
+        api = TestClient(self.app)
+        d = api.get("/api/links/detect", params={"havola": "https://www.instagram.com/brand.uz/"}).json()
+        self.assertEqual(d["registr_turi"], "brend")
+        self.assertIsNone(api.get("/api/links/detect", params={"havola": "@yangi_kanal"}).json()["registr_turi"])
+        self.assertEqual(api.post("/api/links/check", json={"havola": "@yangi_kanal", "turi": "x"}).status_code, 422)

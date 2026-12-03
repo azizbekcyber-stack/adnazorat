@@ -193,7 +193,7 @@ def classify(backend, source_type: str, caption: str, ocr_text: str = "", transc
     if backend is None:
         out = rules_type(source_type, sigs)
         out.update({"belgilar": sigs, "manba": "qoidalar"})
-        return require_evidence(out, source_type, sigs)
+        return require_evidence(own_product(out, own), source_type, sigs)
     from .llm import LLMError
 
     user = build_input(source_type, caption, ocr_text, transcript, sigs)
@@ -216,7 +216,7 @@ def classify(backend, source_type: str, caption: str, ocr_text: str = "", transc
     out.update({"belgilar": sigs, "manba": "llm", "llm": stats})
     if problems:
         out["muammolar"] = problems
-    return require_evidence(out, source_type, sigs)
+    return require_evidence(own_product(out, own), source_type, sigs)
 
 
 def commercial(sigs: list[dict]) -> list[dict]:
@@ -231,6 +231,17 @@ def require_evidence(out: dict, source_type: str, sigs: list[dict]) -> dict:
     if out["turi"] == "reklama" and not ev and source_type != "brend":
         out.update({"turi": "noaniq", "llm_turi": out.get("llm_turi") or "reklama", "sabab": NO_EVIDENCE,
                     "ishonch": min(out.get("ishonch") or 0.0, 0.5)})
+    return out
+
+
+def own_product(out: dict, own: list[str] | None) -> dict:
+    """The advertiser is the account owner (Alif Shop on alifshop.uz) -> its own product, whatever the source type
+    and whatever the LLM called it: never a sponsorship, so never a hidden ad (R-IDENT)."""
+    from .video_ads import advertiser_is_owner
+
+    if out.get("reklama_shakli") in HIDDEN_AD_FORMS and advertiser_is_owner(out.get("reklama_beruvchi"), own or []):
+        out["llm_reklama_shakli"] = out["reklama_shakli"]
+        out["reklama_shakli"] = "oz_mahsuloti"
     return out
 
 

@@ -24,6 +24,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable
 
+CACHE_VERSION = "v2"  # v2: the advertiser = the account owner is never a hidden ad
 N_CHOICES = (5, 10, 20, 30)
 N_DEFAULT, N_MAX = 10, 30
 IG_SEARCH_LIMIT = 100  # a single Instagram post is looked up among the account's last 100 media
@@ -144,7 +145,7 @@ class LinkChecker:
                 "asos": f"oxirgi {len(times)} ta tahlil o'rtachasi" if times else "taxminiy qiymat (tahlil tarixi yo'q)"}
 
     # -- the batch --
-    def start(self, raw: str, n: Any = N_DEFAULT, akkaunt: str | None = None) -> dict:
+    def start(self, raw: str, n: Any = N_DEFAULT, akkaunt: str | None = None, turi: str | None = None) -> dict:
         """-> the job (also the future record's id). LinkError for a bad link or a single Telegram post (that one
         goes the existing /api/analyze/url way)."""
         link = detect(raw)
@@ -155,9 +156,11 @@ class LinkChecker:
             if not re.fullmatch(r"[a-z0-9._]{1,30}", user):
                 raise LinkError("Bu havolada akkaunt nomi yo'q: \"Akkaunt nomi\" maydonini to'ldiring")
             link["username"] = user
+        if turi is not None and turi not in ("brend", "bloger", "ommaviy_kanal"):
+            raise LinkError("Akkaunt turi: brend yoki bloger")
         n = 1 if link["tur"] == "ig_post" else clamp_n(n)
         job = {"id": uuid.uuid4().hex[:12], "tur": "havola", "holat": "kutilmoqda", "bosqich": "postlar olinmoqda…",
-               "havola": raw.strip(), "manba": link, "n": n, "boshlangan": _now(), "tugagan": None,
+               "havola": raw.strip(), "manba": link, "n": n, "manba_turi": turi, "boshlangan": _now(), "tugagan": None,
                "jarayon": {"jami": 0, "tayyor": 0}, "xato": None}
         self.svc.jobs[job["id"]] = job
         threading.Thread(target=self._run, args=(job,), name=f"havola-{job['id']}", daemon=True).start()
@@ -209,7 +212,8 @@ class LinkChecker:
         # the monitor's way, in a folder of its own: no registry, no alerts, no seen.json of the real monitor
         feed = Feed(link["platforma"], src, [name])
         mon = Monitor(self.svc, self.dir / "_kuzatuvchi", feeds=[feed])
-        kind = self._source_kind(link["platforma"], name)
+        kind = job.get("manba_turi") or self._source_kind(link["platforma"], name)  # the form, else the registry
+        job["manba_turi_amalda"] = kind
         mon._source_type = lambda post: kind  # brend / bloger / ommaviy_kanal from the registry, else bloger
         cache = self._load_cache()
         stage: dict[int, str] = {}
@@ -221,7 +225,7 @@ class LinkChecker:
 
         def one(i: int, post: dict) -> None:
             row = job["postlar"][i]
-            key = f"{link['platforma']}/{name}/{post['id']}"
+            key = f"{link['platforma']}/{name}/{post['id']}/{kind}/{CACHE_VERSION}"  # a new type or rule: new run
             try:
                 hit = cache.get(key)
                 if hit and (hit.get("hisobot") is None or self._report_exists(hit["hisobot"])):
@@ -286,6 +290,7 @@ class LinkChecker:
                   "xato": sum(r["holat"] == "xato" for r in rows), "keshdan": sum(bool(r.get("keshdan")) for r in rows)}
         link = job["manba"]
         return {"id": job["id"], "tur": "tekshiruv", "havola": job["havola"], "platforma": link["platforma"],
+                "manba_turi": job.get("manba_turi_amalda"),
                 "manba": link.get("kanal") or link.get("username"), "havola_turi": link["tur"], "n": job["n"],
                 "boshlangan": job["boshlangan"], "tugagan": _now(), "vaqt_s": round(seconds, 1), "sanoqlar": counts,
                 "postlar": rows}

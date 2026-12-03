@@ -157,7 +157,8 @@ function Result({ c }: { c: LinkCheck }) {
               {c.manba}
             </h1>
             <p className="mt-1 text-sm text-slate-500">
-              {c.platforma && PLATFORM[c.platforma]} · {c.havola_turi ? LINK_KIND[c.havola_turi] : ''} · oxirgi {c.n} ta post
+              {c.platforma && PLATFORM[c.platforma]} · {c.havola_turi ? LINK_KIND[c.havola_turi] : ''}
+              {c.manba_turi && ` (${c.manba_turi})`} · oxirgi {c.n} ta post
               {c.tugagan && ` · ${relativeTime(c.tugagan)}`}
               {c.vaqt_s !== undefined && ` · ${Math.round(c.vaqt_s)} s`}
             </p>

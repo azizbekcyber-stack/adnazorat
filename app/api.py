@@ -129,6 +129,8 @@ class LinkCheckRequest(BaseModel):
     havola: str = Field(..., min_length=2, max_length=500, description="Kanal, akkaunt yoki post havolasi (@kanal ham)")
     n: int = Field(10, ge=1, le=30, description="Sahifa yoki kanal uchun oxirgi N ta post (5/10/20/30)")
     akkaunt: str | None = Field(None, max_length=64, description="Instagram post havolasida akkaunt nomi bo'lmasa")
+    turi: str | None = Field(None, pattern="^(brend|bloger|ommaviy_kanal)$",
+                             description="Akkaunt turi; berilmasa registrdan, u yerda ham bo'lmasa bloger")
 
 
 class UrlRequest(BaseModel):
@@ -1213,13 +1215,18 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
     # ------------------------------------------------------------ link check (the "Havola" tab): last N posts
     @app.get("/api/links/detect", tags=["havola"])
     def link_detect(havola: str = Query(..., min_length=1, max_length=500)) -> dict:
-        """Havola turi: tg_post | tg_kanal | ig_akkaunt | ig_post (422: tanilmadi)."""
+        """Havola turi: tg_post | tg_kanal | ig_akkaunt | ig_post (422: tanilmadi). registr_turi: manba kuzatuv
+        registrida bo'lsa uning turi (brend / bloger / ommaviy_kanal), formadagi "Akkaunt turi" shundan to'ladi."""
         from .link_check import LinkError, detect
 
         try:
-            return detect(havola)
+            d = detect(havola)
         except LinkError as e:
             raise HTTPException(422, str(e)) from e
+        name = d.get("kanal") or d.get("username")
+        reg = svc.get_monitor().registry
+        item = reg.get(f"{'tg' if d['platforma'] == 'telegram' else 'ig'}-{name.lower()}") if reg and name else None
+        return {**d, "registr_turi": (item or {}).get("turi") if item else None}
 
     @app.get("/api/links/estimate", tags=["havola"])
     def link_estimate(platforma: str = Query("telegram", pattern="^(telegram|instagram)$"),
@@ -1234,7 +1241,7 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         from .link_check import LinkError
 
         try:
-            return svc.link_checker.start(req.havola, req.n, req.akkaunt)
+            return svc.link_checker.start(req.havola, req.n, req.akkaunt, req.turi)
         except LinkError as e:
             raise HTTPException(422, str(e)) from e
 
