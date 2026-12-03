@@ -275,16 +275,17 @@ class TvMonitor:
         """Analyze one complete piece. -> True if it was kept as a clip (a violation)."""
         ch = self.channels.get(cid) or {"id": cid, "nom": cid}
         start = segment_time(seg.name) or dt.datetime.now(UZ)
-        data = seg.read_bytes()
-        if len(data) < 10_000:
+        if seg.stat().st_size < 10_000:
             return False
-        dur = _duration(seg) or SEGMENT_S
+        mp4 = _remux_mp4(seg)  # browsers do not play MPEG-TS: the report's video (the player) and the clip are mp4
+        data = mp4.read_bytes() if mp4 else seg.read_bytes()
+        dur = _duration(mp4 or seg) or SEGMENT_S
         end = start + dt.timedelta(seconds=dur)
         slot = air_slot(start)
         efir = {"kanal": ch["id"], "kanal_nomi": ch.get("nom"), "boshlanish": start.isoformat(timespec="seconds"),
                 "tugash": end.isoformat(timespec="seconds"), "vaqt_oraligi": slot,
                 "manba_turi": self.state.get(cid, {}).get("turi")}
-        rep = self.svc.analyze_video(data, ".ts", kanal=ch.get("nom") or cid, manba_turi=slot,
+        rep = self.svc.analyze_video(data, ".mp4" if mp4 else ".ts", kanal=ch.get("nom") or cid, manba_turi=slot,
                                      sana=start.date().isoformat(), majburiy=False, fayl_nomi=seg.name,
                                      dalil_extra={"tv": efir, "demo": efir["manba_turi"] == "simulyatsiya"},
                                      llm="noaniq", ident=False)
@@ -294,22 +295,23 @@ class TvMonitor:
                               "hisobot_id": rep.get("id")}
         level = rep.get("daraja")
         if not (level == "QIZIL" or (level == "SARIQ" and rep.get("reklama_ehtimoli") == "reklama")):
+            if mp4:
+                mp4.unlink(missing_ok=True)
             return False
-        clip = self._keep_clip(cid, seg, rep, efir)
+        clip = self._keep_clip(cid, seg, rep, efir, mp4)
         st["qoidabuzarlik"] = st.get("qoidabuzarlik", 0) + 1
         self._notify(ch, rep, efir, clip)
         return True
 
-    def _keep_clip(self, cid: str, seg: Path, rep: dict, efir: dict) -> dict:
+    def _keep_clip(self, cid: str, seg: Path, rep: dict, efir: dict, remuxed: Path | None = None) -> dict:
         clip_id = uuid.uuid4().hex[:12]
         mp4 = self.root / "kliplar" / f"{clip_id}.mp4"
-        r = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-i", str(seg), "-c", "copy",
-                            "-movflags", "+faststart", str(mp4)], capture_output=True, text=True, timeout=120)
-        if r.returncode or not mp4.exists():  # remux failed: keep the transport stream itself
+        if remuxed and remuxed.exists():
+            shutil.move(str(remuxed), mp4)
+            seg.unlink(missing_ok=True)
+        else:  # remux failed: keep the transport stream itself
             mp4 = mp4.with_suffix(".ts")
             shutil.move(str(seg), mp4)
-        else:
-            seg.unlink(missing_ok=True)
         tops = [f for f in rep.get("topilmalar", []) if f.get("daraja") == rep.get("daraja")] or rep.get("topilmalar", [])
         clip = {"id": clip_id, "kanal": cid, "fayl": mp4.name, "sha256": hashlib.sha256(mp4.read_bytes()).hexdigest(),
                 "efir": efir, "daraja": rep.get("daraja"), "hisobot_id": rep.get("id"),
@@ -322,9 +324,15 @@ class TvMonitor:
         try:  # the existing queue: dashboard "Kuzatuv" and confirm / reject
             mon = self.svc.get_monitor()
             post = {"platforma": "tv", "kanal": cid, "id": clip_id, "sana": efir["boshlanish"],
-                    "material_turi": "video", "havola": f"/api/tv/clips/{clip_id}",
+                    "material_turi": "efir", "havola": f"/api/tv/clips/{clip_id}",
                     "demo": efir.get("manba_turi") == "simulyatsiya"}
-            clip["bildirishnoma"] = mon._alert(post, rep, [f"TV efiri {efir['boshlanish'][11:16]}–{efir['tugash'][11:16]}"])
+            aid = mon._alert(post, rep, [f"TV efiri {efir['boshlanish'][11:16]}–{efir['tugash'][11:16]}"])
+            clip["bildirishnoma"] = aid
+            ap = mon.dir / "alerts" / f"{aid}.json"  # the card shows the air time ("Efir 14:05")
+            a = json.loads(ap.read_text(encoding="utf-8"))
+            a["material"]["efir"] = efir["boshlanish"][11:16]
+            a["material"]["tv_klip"] = f"/api/tv/clips/{clip_id}"
+            mon._save(f"alerts/{aid}.json", a)
             with self.lock:
                 self._save()
         except Exception as e:  # noqa: BLE001 - the clip and the report stay even if the queue fails
@@ -372,6 +380,18 @@ class TvMonitor:
             self._save()
         self._audit(amal="klip_ochirildi", klip=clip_id, kim=who)
         return True
+
+
+def _remux_mp4(seg: Path) -> Path | None:
+    """MPEG-TS piece -> mp4 next to it (no re-encoding, +faststart for the browser player). None if ffmpeg fails."""
+    out = seg.with_suffix(".mp4")
+    try:
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", str(seg),
+                            "-c", "copy", "-movflags", "+faststart", str(out)], capture_output=True, text=True,
+                           timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out if r.returncode == 0 and out.exists() and out.stat().st_size > 0 else None
 
 
 def _duration(p: Path) -> float | None:
