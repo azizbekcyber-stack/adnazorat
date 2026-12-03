@@ -2,11 +2,14 @@
 
 1. Signals (rules, free): price/currency, promo code, discount, "order / contact / link in profile", phone, a mention
    of another account (@), ad hashtags (#reklama #ad #hamkorlik #реклама ...). Every signal is stored with its quote.
+   Commercial evidence (COMMERCIAL): promo code, link / "link in profile", price, sponsor words, a call to buy or
+   order. A blogger's "reklama" without it becomes "noaniq" (analysed, no alert); a brand's own account is exempt.
 2. LLM classification (the configured provider, temperature 0 where the provider supports it, JSON schema).
    Input: source type (brend | bloger | ommaviy_kanal), caption, cover OCR text, first 30 s of the transcript, the
    signals. Every evidence quote must be found in the input text (normalised); otherwise the post is "noaniq".
    A broken answer (not JSON, wrong fields) is also "noaniq". No LLM (rules mode or error): rules decide.
-3. Decision: reklama or noaniq -> full analysis; oddiy -> not analysed, stored in the "Oddiy postlar" list.
+3. Decision: reklama -> full analysis and an alert if QIZIL/SARIQ; noaniq -> analysed, no alert, listed as
+   "Noaniq"; oddiy -> not analysed, listed as "Oddiy" (with the reason).
 4. Hidden ad rule (R-IDENT, 18-m.) applies only when: source bloger or ommaviy_kanal, reklama_shakli
    homiylik_integratsiya or hamkorlik_havola, belgi_bor false. Never to a brand account's own product
    (oz_mahsuloti). See ident_applies().
@@ -31,20 +34,34 @@ AD_HASHTAG_RE = re.compile(r"#(?:reklama|rekl\w*|ad|ads|sponsored|sponsor|hamkor
                            r"спонсор\w*)\b", re.I)
 SIGNALS: dict[str, re.Pattern] = {
     "narx": re.compile(r"\b\d[\d\s.,]*\s?(?:so['ʻ’`]?m|сўм|сум|sum|uzs|руб|\$|usd|y\.?e\.?)(?!\w)|\$\s?\d|"
-                       r"\bnarx\w*|\bцен\w*|\bстоимост\w*", re.I),
+                       r"\bnarx\w*|\bцен\w*|\bстоимост\w*|"
+                       # a price in words (speech): "qirq to'qqiz ming so'm", "1 mln so'mdan", "тысяч сум"
+                       r"\bming\s+so['ʻ’`]?m\w*|\bmln\s+so['ʻ’`]?m\w*|\bmillion\s+so['ʻ’`]?m\w*|\bso['ʻ’`]?mdan\b|"
+                       r"\bтысяч\w*\s+сум\w*", re.I),
     "promokod": re.compile(r"\bpromo\s?-?kod\w*|\bпромо\s?-?код\w*|\bpromo\s?code\b|\bkupon\w*|\bкупон\w*", re.I),
     "chegirma": re.compile(r"\bchegirma\w*|\bскидк\w*|\bskidk\w*|\baksiya\w*|\bакци\w*|\bраспродаж\w*|"
                            r"-\s?\d{1,2}\s?%|\d{1,2}\s?%\s?(?:gacha|chegirma|скидк|off)", re.I),
-    "buyurtma": re.compile(r"\bbuyurtma\w*|\bzakaz\w*|\bзаказ\w*|\bmurojaat\w*|\bобращ\w*|"
-                           r"(?:havola|link|ссылк\w*)\s+(?:(?:в|во|in|da)\s+)?(?:profil\w*|bio|шапк\w*|профил\w*)|"
-                           r"\bsotib\s+ol\w*|\bkup\w*\s|\bкупи\w*|\bdostavka\w*|\bдоставк\w*|\byetkazib\s+ber\w*", re.I),
+    "buyurtma": re.compile(r"\bbuyurtma\w*|\bzakaz\w*|\bзаказ\w*|\bзакаж\w*|\bmurojaat\w*|\bобращ\w*|"
+                           r"\bxarid\s+qil\w*|\bsotib\s+ol\w*|\bkup\w*\s|\bкупи\w*|\bdostavka\w*|\bдоставк\w*|"
+                           r"\byetkazib\s+ber\w*|\b(?:buy|shop|order)\s+now\b|\bsotamiz\b|\bsotuvda\b|"
+                           r"\bпрода[её]м\b|\bв\s+продаже\b", re.I),
+    "havola": re.compile(r"(?:havola|link|ссылк\w*)\s+(?:(?:в|во|in|da)\s+)?(?:profil\w*|bio|шапк\w*|профил\w*)|"
+                         r"\blink\s+in\s+bio\b|https?://\S+|\bwww\.\S+|\bt\.me/\S+|"
+                         r"(?<![@\w.])[a-z0-9-]{2,}\.(?:uz|com|ru|shop|store)\b(?:/\S*)?", re.I),  # not @account.uz
+    "homiylik": re.compile(r"\bhomiy\w*|\bhamkorlik\w*|\bsponsor\w*|\bспонсор\w*|\bреклам\w*|\bпартн[её]р\w*|"
+                           r"\breklama\b|\bpartner\w*", re.I),
     "telefon": re.compile(r"(?:\+?998[\s\-()]*\d{2}[\s\-()]*\d{3}[\s\-]*\d{2}[\s\-]*\d{2})|"
                           r"(?:\b\d{2}[\s\-]\d{3}[\s\-]\d{2}[\s\-]\d{2}\b)"),
     "belgilash": re.compile(r"(?<![\w.@])@([A-Za-z0-9_][A-Za-z0-9_.]{1,29})"),
     "reklama_heshteg": AD_HASHTAG_RE,
 }
-STRONG = ("narx", "promokod", "chegirma", "buyurtma", "reklama_heshteg")  # rules fallback: reklama
+# Commercial evidence: only these make a blogger's post an ad (and can support R-IDENT). A brand name alone,
+# "obuna bo'ling", "like bosing", a phone or a mention is not evidence.
+COMMERCIAL = ("narx", "promokod", "chegirma", "buyurtma", "havola", "homiylik", "reklama_heshteg")
+STRONG = COMMERCIAL  # rules fallback: reklama
 WEAK = ("telefon", "belgilash")  # rules fallback: noaniq
+NO_EVIDENCE = ("Tijoriy manfaat dalili yo'q (promokod, havola, narx, homiylik belgisi, xarid chaqirig'i): "
+               "faqat brend tilga olingan yoki obuna/like chaqirig'i. Bildirishnoma yaratilmaydi.")
 
 
 def signals(text: str, own: list[str] | None = None) -> list[dict]:
@@ -176,7 +193,7 @@ def classify(backend, source_type: str, caption: str, ocr_text: str = "", transc
     if backend is None:
         out = rules_type(source_type, sigs)
         out.update({"belgilar": sigs, "manba": "qoidalar"})
-        return out
+        return require_evidence(out, source_type, sigs)
     from .llm import LLMError
 
     user = build_input(source_type, caption, ocr_text, transcript, sigs)
@@ -199,16 +216,32 @@ def classify(backend, source_type: str, caption: str, ocr_text: str = "", transc
     out.update({"belgilar": sigs, "manba": "llm", "llm": stats})
     if problems:
         out["muammolar"] = problems
+    return require_evidence(out, source_type, sigs)
+
+
+def commercial(sigs: list[dict]) -> list[dict]:
+    return [s for s in sigs if s["belgi"] in COMMERCIAL]
+
+
+def require_evidence(out: dict, source_type: str, sigs: list[dict]) -> dict:
+    """A blogger's or public channel's "reklama" without commercial evidence -> noaniq (no alert). A brand's own
+    account is commercial by itself (its posts are its ads) and is not downgraded."""
+    ev = commercial(sigs)
+    out["tijoriy_dalil"] = [s["iqtibos"] for s in ev][:8]
+    if out["turi"] == "reklama" and not ev and source_type != "brend":
+        out.update({"turi": "noaniq", "llm_turi": out.get("llm_turi") or "reklama", "sabab": NO_EVIDENCE,
+                    "ishonch": min(out.get("ishonch") or 0.0, 0.5)})
     return out
 
 
 def ident_applies(source_type: str | None, tasnif: dict | None) -> bool | None:
-    """R-IDENT (hidden ad) for a classified post: True only for bloger / ommaviy_kanal + sponsorship or partner link +
-    no ad marker. None: no classification (manual upload): the analysis keeps its own rule."""
+    """R-IDENT (hidden ad) for a classified post: True only for bloger / ommaviy_kanal + reklama with commercial
+    evidence + sponsorship or partner link + no ad marker. None: no classification (manual upload)."""
     if not tasnif:
         return None
-    return bool(source_type in ("bloger", "ommaviy_kanal") and tasnif.get("turi") != "oddiy"
-                and tasnif.get("reklama_shakli") in HIDDEN_AD_FORMS and tasnif.get("belgi_bor") is False)
+    return bool(source_type in ("bloger", "ommaviy_kanal") and tasnif.get("turi") == "reklama"
+                and tasnif.get("tijoriy_dalil") and tasnif.get("reklama_shakli") in HIDDEN_AD_FORMS
+                and tasnif.get("belgi_bor") is False)
 
 
 def apply_ident(engine, res, ident: bool | None, who: str | None = None) -> str | None:

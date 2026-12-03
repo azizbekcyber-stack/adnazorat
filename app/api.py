@@ -487,7 +487,8 @@ class Service:
         from .post_turi import apply_ident
 
         ident_izoh = apply_ident(self.engine, a.result, ident, reklama_beruvchi)
-        dalil = {"sha256": digest, "fayl": path.name, "havola": havola, "olingan_vaqt": _now()}
+        dalil = {"sha256": digest, "fayl": path.name, "havola": havola, "olingan_vaqt": _now(),
+                 "izoh_matn": izoh_matn or ""}
         if ident_izoh:
             dalil["ident_izoh"] = ident_izoh
         dalil.update(dalil_extra or {})
@@ -540,7 +541,8 @@ class Service:
                    "chiqish_tokenlar": llm.get("chiqish_tokenlar", 0) + a.get("chiqish_tokenlar", 0),
                    "narx_usd": round(llm.get("narx_usd", 0.0) + a.get("narx_usd", 0.0), 5),
                    "model": llm.get("model") or a.get("model")}
-        dalil = {"sha256": digest, "fayl": path.name, "havola": havola, "olingan_vaqt": _now(), "fayl_nomi": fayl_nomi}
+        dalil = {"sha256": digest, "fayl": path.name, "havola": havola, "olingan_vaqt": _now(), "fayl_nomi": fayl_nomi,
+                 "izoh_matn": izoh_matn or ""}
         dalil.update(dalil_extra or {})
         report = self.build_report(result, "video", dalil, llm or None)
         self.save(report)
@@ -655,6 +657,87 @@ _LEVEL_TEXT = {"QIZIL": "QIZIL: qonunda aniq taqiq yoki majburiy element yo'q",
                "YASHIL": "YASHIL: qoida buzilishi belgisi topilmadi"}
 
 
+LONG_NUMBER_RE = re.compile(r"\+?\d(?:[\s\-()]*\d){9,}")
+
+
+def mask_numbers(text: str) -> str:
+    """Display only (UI and PDF): 10+ digit numbers (cards, phones, accounts) -> 5616••••7926. The analysis keeps
+    the full text (a phone number is evidence)."""
+    def one(m: re.Match) -> str:
+        digits = re.sub(r"\D", "", m.group(0))
+        return ("+" if m.group(0).startswith("+") else "") + digits[:4] + "••••" + digits[-4:]
+
+    return LONG_NUMBER_RE.sub(one, text or "")
+
+
+def _mx(x: Any) -> str:
+    """Masked and HTML-escaped."""
+    return html.escape(mask_numbers("" if x is None else str(x)))
+
+
+def speech_paragraphs(segments: list[dict], span_s: float = 15.0) -> list[dict]:
+    """Transcript segments -> paragraphs of about span_s seconds: [{boshlanish, tugash, matn}]."""
+    out: list[dict] = []
+    for s in segments or []:
+        text = (s.get("matn") or "").strip()
+        if not text:
+            continue
+        if out and s["boshlanish"] - out[-1]["boshlanish"] < span_s:
+            out[-1]["matn"] += " " + text
+            out[-1]["tugash"] = s["tugash"]
+        else:
+            out.append({"boshlanish": s["boshlanish"], "tugash": s["tugash"], "matn": text})
+    return out
+
+
+_OCR_NOISE_RE = re.compile(r"^[\W_]+$", re.U)
+
+
+def ocr_groups(video: dict) -> list[dict]:
+    """On-screen text grouped by frame time, duplicates removed, noise (shorter than 2 characters, symbols only)
+    filtered: [{vaqt_s, satrlar}]."""
+    from .normalize import fold_key
+
+    seen, groups = set(), {}
+    for ln in video.get("satrlar") or []:
+        t = (ln.get("matn") or "").strip()
+        if len(t.replace(" ", "")) < 2 or _OCR_NOISE_RE.match(t):
+            continue
+        k = fold_key(t)
+        if k in seen:
+            continue
+        seen.add(k)
+        groups.setdefault(round(float(ln.get("birinchi_vaqt_s") or 0.0), 1), []).append(t)
+    return [{"vaqt_s": k, "satrlar": v} for k, v in sorted(groups.items())]
+
+
+def evidence_quotes(report: dict) -> list[str]:
+    """Quotes to highlight in the speech: finding excerpts, ad-segment claims, the post classification's evidence."""
+    q = [p["matn"] for f in report.get("topilmalar", []) for p in f.get("parchalar", []) if p.get("matn")]
+    q += [c["iqtibos"] for s in (report.get("video") or {}).get("reklama_qismlari") or []
+          for c in s.get("davolar", []) if c.get("tasdiqlandi")]
+    q += list(((report.get("dalil") or {}).get("tasnif") or {}).get("dalil") or [])
+    return sorted({x.strip() for x in q if x and len(x.strip()) >= 3}, key=len, reverse=True)
+
+
+def _mark_quotes(text: str, quotes: list[str]) -> str:
+    """Escaped, masked text with every quote (case-insensitive) in <mark class="dalil">."""
+    low, spans = text.lower(), []
+    for qt in quotes:
+        i = low.find(qt.lower())
+        while i >= 0:
+            if not any(a < i + len(qt) and i < b for a, b in spans):
+                spans.append((i, i + len(qt)))
+            i = low.find(qt.lower(), i + len(qt))
+    out, pos = [], 0
+    for a, b in sorted(spans):
+        out.append(_mx(text[pos:a]))
+        out.append(f'<mark class="dalil">{_mx(text[a:b])}</mark>')
+        pos = b
+    out.append(_mx(text[pos:]))
+    return "".join(out)
+
+
 def _highlight(text: str, findings: list[dict]) -> str:
     spans = sorted({(p["start"], p["end"], f["daraja"]) for f in findings for p in f.get("parchalar", [])
                     if 0 <= p["start"] < p["end"] <= len(text)})
@@ -662,10 +745,10 @@ def _highlight(text: str, findings: list[dict]) -> str:
     for a, b, level in spans:
         if a < pos:
             continue
-        out.append(html.escape(text[pos:a]))
-        out.append(f'<mark class="{level.lower()}">{html.escape(text[a:b])}</mark>')
+        out.append(_mx(text[pos:a]))
+        out.append(f'<mark class="{level.lower()}">{_mx(text[a:b])}</mark>')
         pos = b
-    out.append(html.escape(text[pos:]))
+    out.append(_mx(text[pos:]))
     return "".join(out).replace("\n", "<br>")
 
 
@@ -675,10 +758,39 @@ def _mode_label(report: dict) -> str:
     return mode_label(report)
 
 
+def _text_sections(report: dict) -> str:
+    """The ad text in three parts (as in the UI): post text (caption), speech by ~15 s paragraphs with the evidence
+    highlighted, on-screen text grouped by frame time. A text/photo report: the highlighted text as before."""
+    v = report.get("video")
+    d = report.get("dalil") or {}
+    if not v:
+        return f'<div class="ad">{_highlight(report.get("matn", ""), report.get("topilmalar", []))}</div>'
+
+    def mm(t: Any) -> str:
+        return f"{int(float(t) // 60)}:{int(float(t) % 60):02d}"
+
+    caption = (d.get("izoh_matn") or "").strip()
+    parts = ['<h3 class="bolim">Post matni</h3>'
+             + (f'<div class="ad">{_mx(caption).replace(chr(10), "<br>")}</div>' if caption
+                else '<p class="meta">Post matni yo\'q</p>')]
+    quotes = evidence_quotes(report)
+    paras = speech_paragraphs(((v.get("nutq") or {}).get("segmentlar")) or [])
+    parts.append('<h3 class="bolim">Nutq</h3>' + ("".join(
+        f'<p class="para"><b>{mm(p["boshlanish"])}</b> {_mark_quotes(p["matn"], quotes)}</p>' for p in paras)
+        or '<p class="meta">Nutq yo\'q</p>'))
+    groups = ocr_groups(v)
+    parts.append('<h3 class="bolim">Ekrandagi matn (OCR)</h3>' + (
+        '<ul class="ocr">' + "".join(f"<li><b>{mm(g['vaqt_s'])}</b> {' · '.join(_mx(x) for x in g['satrlar'])}</li>"
+                                    for g in groups) + "</ul>" if groups else '<p class="meta">Ekranda matn yo\'q</p>'))
+    return "".join(parts)
+
+
 def render_html(report: dict, image_png: bytes | None = None,
-                frames: list[tuple[int, float, bytes]] | None = None) -> str:
+                frames: list[tuple[int, float, bytes]] | None = None, alert_holat: str | None = None) -> str:
+    """alert_holat: the monitor alert's state for this report. Not "tasdiqlangan" -> the fine is small and grey
+    ("Tasdiqlansa: ~X"); None (a manual check, no alert) -> the fine as before."""
     def e(x: Any) -> str:
-        return "" if x is None else html.escape(str(x))
+        return "" if x is None else _mx(x)
 
     level = report.get("daraja", "YASHIL")
     s = report.get("sanksiya")
@@ -686,8 +798,14 @@ def render_html(report: dict, image_png: bytes | None = None,
     if s:
         bhm = s["bhm"][0] if s["bhm"][0] == s["bhm"][1] else f"{s['bhm'][0]}–{s['bhm'][1]}"
         som = f"{s['som'][0] / 1e6:g}" if s["som"][0] == s["som"][1] else f"{s['som'][0] / 1e6:g}–{s['som'][1] / 1e6:g}"
-        sanction = (f"<p><b>Taxminiy sanksiya (47-m.):</b> {bhm} BHM ≈ {som} mln so'm (inspektor tasdiqlaydi)"
-                    + (f"<br><small>{e(s['izoh'])}</small>" if s.get("izoh") else "") + "</p>")
+        if alert_holat is not None and alert_holat != "tasdiqlangan":  # not confirmed: no big fine in the report
+            sanction = (f'<p class="jarima-kichik">Tasdiqlansa: ~{som} mln so\'m ({bhm} BHM, 47-m.). Jarima '
+                        "inspektor qoidabuzarlikni tasdiqlagandan keyin hisoblanadi.</p>")
+        else:
+            sanction = (f"<p class=\"jarima\"><b>{'Jarima' if alert_holat == 'tasdiqlangan' else 'Taxminiy sanksiya'}"
+                        f" (47-m.):</b> {bhm} BHM ≈ {som} mln so'm"
+                        f"{'' if alert_holat == 'tasdiqlangan' else ' (inspektor tasdiqlaydi)'}"
+                        + (f"<br><small>{e(s['izoh'])}</small>" if s.get("izoh") else "") + "</p>")
     rows = []
     for f in report.get("topilmalar", []):
         cites = "".join(f"<blockquote><b>{e(c['modda'])}-modda</b> ({e(c.get('modda_nomi', ''))}): {e(c['iqtibos'])}"
@@ -781,6 +899,11 @@ def render_html(report: dict, image_png: bytes | None = None,
           letter-spacing: 0.5px; }}
  table.tl {{ border-collapse: collapse; width: 100%; font-size: 12px; }}
  table.tl td, table.tl th {{ border: 1px solid #ccc; padding: 4px 6px; vertical-align: top; text-align: left; }}
+ mark.dalil {{ background: #fde59a; color: #000; }}
+ .jarima-kichik {{ color: #777; font-size: 11px; }} .jarima {{ font-size: 15px; }}
+ h3.bolim {{ font-size: 13px; margin: 12px 0 4px; color: #333; }}
+ p.para {{ margin: 3px 0; }} p.para b {{ color: #555; font-family: monospace; }}
+ ul.ocr {{ font-size: 11px; color: #444; margin: 4px 0; padding-left: 18px; }}
 </style></head><body>
 {'<div class="demo">DEMO: namunaviy manbadan olingan material (to&#39;qima brendlar), haqiqiy qoidabuzarlik emas</div>' if (report.get('dalil') or {}).get('demo') else ''}
 <h1>Reklama tekshiruvi hisoboti</h1>
@@ -791,7 +914,7 @@ def render_html(report: dict, image_png: bytes | None = None,
  · tahlil rejimi: <b>{e(_mode_label(report))}</b></p>
 <p><span class="level">{e(_LEVEL_TEXT.get(level, level))}</span></p>
 {sanction}
-<h2>Reklama</h2>{img}<div class="ad">{_highlight(report.get('matn', ''), report.get('topilmalar', []))}</div>
+<h2>Reklama</h2>{img}{_text_sections(report)}
 {timeline}
 <h2>Topilmalar ({len(report.get('topilmalar', []))})</h2>{''.join(rows) or "<p>Topilma yo'q.</p>"}
 {guesses_html}
@@ -1195,15 +1318,36 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             out.append((idx, seen[idx], r.body))
         return out
 
+    def _alert_holat(rid: str) -> str | None:
+        try:
+            return svc.get_monitor().alert_status_for_report(rid)
+        except Exception:  # noqa: BLE001 - no monitor: a manual check
+            return None
+
+    @app.get("/api/reports/{rid}/video", tags=["hisobot"])
+    def report_video(rid: str):
+        """Yuklangan video (dalil): bildirishnoma sahifasidagi pleyer uchun, Range so'rovlari bilan."""
+        from fastapi.responses import FileResponse
+
+        report = svc.load(rid)
+        name = (report.get("dalil") or {}).get("fayl")
+        if report.get("kirish_turi") != "video" or not name:
+            raise HTTPException(404, "Bu hisobotda video yo'q")
+        path = svc.data_dir / "uploads" / Path(name).name
+        if not path.exists():
+            raise HTTPException(404, "Video topilmadi")
+        media = {".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm"}.get(path.suffix, "video/mp4")
+        return FileResponse(path, media_type=media)
+
     @app.get("/api/reports/{rid}/html", tags=["hisobot"], response_class=HTMLResponse)
     def report_html(rid: str) -> HTMLResponse:
         report = svc.load(rid)
-        return HTMLResponse(render_html(report, _annotated_png(report), _video_frames(report)))
+        return HTMLResponse(render_html(report, _annotated_png(report), _video_frames(report), _alert_holat(rid)))
 
     @app.get("/api/reports/{rid}/pdf", tags=["hisobot"])
     def report_pdf(rid: str) -> Response:
         report = svc.load(rid)
-        pdf = html_to_pdf(render_html(report, _annotated_png(report), _video_frames(report)))
+        pdf = html_to_pdf(render_html(report, _annotated_png(report), _video_frames(report), _alert_holat(rid)))
         return Response(pdf, media_type="application/pdf",
                         headers={"Content-Disposition": f'attachment; filename="hisobot_{rid}.pdf"'})
 
@@ -1347,10 +1491,11 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         return JSONResponse({"boshlandi": True, "har_manbadan": limit}, status_code=202)
 
     @app.get("/api/monitoring/posts", tags=["kuzatuv"])
-    def monitoring_posts(turi: str = Query("oddiy", pattern="^oddiy$"),
+    def monitoring_posts(turi: str = Query("oddiy", pattern="^(oddiy|noaniq)$"),
                          limit: int = Query(200, ge=1, le=1000)) -> list[dict]:
-        """"Oddiy postlar": tasnif bo'yicha reklama emas, tahlil qilinmagan (sababi bilan), yangisi birinchi."""
-        return svc.get_monitor().ordinary_posts(limit)
+        """Bildirishnomasiz postlar, yangisi birinchi: oddiy (tahlil qilinmagan, sababi bilan) yoki noaniq (tahlil
+        qilingan, tijoriy dalil yo'q: bildirishnoma yaratilmagan)."""
+        return svc.get_monitor().ordinary_posts(limit, turi)
 
     @app.post("/api/monitoring/posts/turi", tags=["kuzatuv"])
     def monitoring_post_type(req: PostTuri, request: Request) -> dict:

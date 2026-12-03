@@ -25,6 +25,7 @@ import {
   type MonitoringSource,
 } from '../lib/monitoring'
 import type { Severity } from '../lib/types'
+import { maskNumbers } from '../lib/mask'
 
 const REFRESH_MS = 30_000
 const QUEUE_LIMIT = 10
@@ -290,7 +291,7 @@ const provider = (r?: string) => (r ? r.split(':')[0] : null)
 
 function QueueRow({ q, t }: { q: AlertRow; t?: Detail }) {
   const k = SEVERITY_CLASS[q.daraja]
-  const excerpt = q.parchalar[0] ?? q.matn_boshi.slice(0, 120)
+  const excerpt = maskNumbers(q.parchalar[0] ?? q.matn_boshi.slice(0, 120))
   const m = q.material
   const range = t?.range ?? (m.boshlanish_s !== undefined && m.davomiylik_s !== undefined ? [m.boshlanish_s, m.davomiylik_s] : null)
   const article = t ? t.article : null

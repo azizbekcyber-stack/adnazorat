@@ -257,6 +257,30 @@ class TestPipelineMock(unittest.TestCase):
         self.assertTrue((base / "kesh" / "transkript_ru.json").exists())
         self.assertTrue((base / "kesh" / "transkript_aralash.json").exists())
 
+    def test_i_segment_is_only_the_evidence_span(self):
+        """Not "the whole video from 0:00": the segment the LLM gave as 0:00-0:10 is the span of its quotes."""
+        seg = segment("00:00", "00:10", claims=[
+            {"iqtibos": "50% chegirma", "manba": "nutq", "vaqt": "00:04", "turi": "chegirma"}])
+        r = self.run_pipe(FakeBackend({"video_turi": "ichida_reklama_bor", "reklama_qismlari": [seg]}), "i")
+        q = r["video"]["reklama_qismlari"][0]
+        self.assertEqual((q["boshlanish_s"], q["tugash_s"]), (3.0, 7.0))  # 4 s - 1 s .. end of that speech segment
+        self.assertNotIn("tog'ga", q["matn"])  # speech outside the evidence is not in the analysed text
+
+    def test_j_segment_without_quotes_is_dropped(self):
+        seg = segment("00:00", "00:10", claims=[])
+        r = self.run_pipe(FakeBackend({"video_turi": "toliq_reklama", "reklama_qismlari": [seg]}), "j")
+        self.assertNotIn("R-IDENT", {f["qoida_id"] for f in r["topilmalar"]})
+        self.assertTrue(any("tasdiqlangan dalil iqtibosi yo'q" in m
+                            for m in r["video"]["qismlarni_topish"]["muammolar"]))
+
+    def test_k_brand_mention_without_commercial_evidence_is_not_hidden_ad(self):
+        """Nizamoff: a blogger talks about a free app feature and asks to subscribe -> no R-IDENT."""
+        claims = [{"iqtibos": "Salom do'stlar, bugun tog'ga chiqamiz", "manba": "nutq", "vaqt": "00:01", "turi": "boshqa"}]
+        seg = segment("00:00", "00:03", claims=claims)
+        seg["reklama_beruvchi"] = "Telegram"
+        r = self.run_pipe(FakeBackend({"video_turi": "ichida_reklama_bor", "reklama_qismlari": [seg]}), "k")
+        self.assertNotIn("R-IDENT", {f["qoida_id"] for f in r["topilmalar"]})
+
     def test_d_broken_json_falls_back(self):
         b = FakeBackend(error="LLM javobi olinmadi: Expecting value: line 1 column 1 (char 0)")
         r = self.run_pipe(b, "d")

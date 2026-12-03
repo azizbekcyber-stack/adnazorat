@@ -104,11 +104,14 @@ o'ylab topgan modda va iqtiboslarni hisobotga o'tkazmaydi.
 Kuzatuvchi har yangi postni avval tasniflaydi: reklama va noaniq to'liq tahlilga, oddiy post "Oddiy postlar"
 ro'yxatiga (sababi bilan). Kirish: manba turi (brend / bloger / ommaviy kanal), caption, muqova OCR, videoning
 birinchi 30 s nutqi va qoidalar topgan belgilar. LLM keltirgan dalil iqtiboslari kirish matnida tekshiriladi:
-topilmasa post "noaniq" (tahlilga boradi).
+topilmasa post "noaniq". Blogerning "reklama"si tijoriy dalilsiz (promokod, havola, narx, homiylik belgisi, xarid
+chaqirig'i) ham "noaniq": tahlil qilinadi, lekin bildirishnoma yaratilmaydi va yashirin reklama (R-IDENT) qo'yilmaydi.
+Faqat brend nomi yoki "obuna bo'ling" dalil emas (avval 0,94 recall edi: 4 ta bloger reklamasi shu qoida bilan
+"noaniq"ga o'tdi, asossiz ayblov 0).
 
 | 40 ta Instagram posti (alifshop.uz, uzum.market, anorbank, 2 bloger; qo'lda belgilangan) | reklama: precision / recall / F1 | Reklama "oddiy" deb tashlangan |
 |---|---|---|
-| **DeepSeek** (`deepseek-flash`) | **1,00 / 0,94 / 0,97** | **0** |
+| **DeepSeek** (`deepseek-flash`) | **1,00 / 0,88 / 0,93** | **0** |
 | Faqat qoidalar (LLM'siz) | 1,00 / 0,56 / 0,72 | 14 |
 
 Belgilar: `data/eval/post_turi.csv`; qayta o'lchash: `python -I scripts/eval_post_turi.py --llm deepseek`.

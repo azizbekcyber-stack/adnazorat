@@ -448,6 +448,40 @@ def _fold(s: str) -> str:
     return fold_key(s or "")
 
 
+EVIDENCE_PAD_S = 1.0  # before the first quote
+FRAME_QUOTE_S = 5.0  # an on-screen quote covers this long after its frame
+
+
+def narrow_to_evidence(segs: list[dict], transcript: dict, duration: float) -> tuple[list[dict], list[dict]]:
+    """An ad segment is only the time span of its confirmed evidence quotes (not "the whole video from 0:00"):
+    from the first quote (minus EVIDENCE_PAD_S) to the end of the transcript segment (speech) or FRAME_QUOTE_S after
+    the frame (screen text) of the last one. A segment without a confirmed, timed quote is dropped.
+    -> (kept, dropped)."""
+    speech = transcript.get("segmentlar") or []
+    kept, dropped = [], []
+    for seg in segs:
+        a0, b0 = float(seg["boshlanish_s"]), float(seg["tugash_s"])
+        timed = [c for c in seg.get("davolar", []) if c.get("tasdiqlandi") and c.get("vaqt_s") is not None]
+        if not timed:
+            dropped.append(seg)
+            continue
+        starts, ends = [], []
+        for c in timed:
+            t = float(c["vaqt_s"])
+            starts.append(t)
+            if c.get("manba") == "nutq":
+                s = next((x for x in speech if x["boshlanish"] - 0.5 <= t <= x["tugash"] + 0.5), None)
+                ends.append(float(s["tugash"]) if s else t + FRAME_QUOTE_S)
+            else:
+                ends.append(t + FRAME_QUOTE_S)
+        a = max(a0, 0.0, min(starts) - EVIDENCE_PAD_S)
+        b = min(b0, duration, max(ends))
+        if b - a < 1.0:
+            b = min(duration, a + 1.0)
+        kept.append({**seg, "boshlanish_s": round(a, 2), "tugash_s": round(b, 2)})
+    return kept, dropped
+
+
 def validate_segments(data: Any, duration: float, transcript: dict, screen_text: list[str]) -> tuple[list[dict], list[str]]:
     """Prompt A answer -> checked segments (seconds) + problems. Raises ValueError if the answer is unusable."""
     from rapidfuzz import fuzz
@@ -641,6 +675,14 @@ def drop_rule(engine, res, rule_id: str) -> bool:
     res.level = max((f.level for f in kept), key=_rank, default="YASHIL")
     res.sanction = engine._overall_sanction(kept, res.level)
     return True
+
+
+def _has_commercial_evidence(text: str) -> bool:
+    """Promo code, link, price, sponsor words, a call to buy (app/post_turi.COMMERCIAL): a brand name alone or
+    "obuna bo'ling" is not evidence of a hidden ad."""
+    from .post_turi import commercial, signals
+
+    return bool(commercial(signals(text or "")))
 
 
 def hidden_ad_finding(engine, seg: dict):
@@ -846,6 +888,10 @@ class VideoAdsPipeline:
             return whole, None, stats, "butun_video"
         if cached is None:
             self._dump(a_path, {"javob": data, "stats": stats})
+        segs, dropped = narrow_to_evidence(segs, transcript, dur)
+        for seg in dropped:
+            problems.append(f"{mmss(seg['boshlanish_s'])}–{mmss(seg['tugash_s'])} qism tashlandi: tasdiqlangan "
+                            "dalil iqtibosi yo'q")
         stats["muammolar"] = problems
         stats["javob"] = data
         vt = data.get("video_turi") if data.get("video_turi") in ("toliq_reklama", "ichida_reklama_bor",
@@ -886,7 +932,8 @@ class VideoAdsPipeline:
                 if drop_rule(engine, res, HIDDEN_AD_RULE) or seg["reklama_belgisi"]["bor"] is False:
                     notes.append(f"{mmss(seg['boshlanish_s'])} qism: {own}, yashirin reklama ({HIDDEN_AD_RULE}, "
                                  "18-m.) qo'llanmadi.")
-            elif seg_source in ("claude", "ollama", "deepseek") and not no_ads and seg["reklama_belgisi"]["bor"] is False:
+            elif seg_source in ("claude", "ollama", "deepseek") and not no_ads and seg["reklama_belgisi"]["bor"] is False \
+                    and _has_commercial_evidence(text):
                 hf = hidden_ad_finding(engine, seg)
                 if hf is None:
                     notes.append(f"{mmss(seg['boshlanish_s'])} qism belgisiz, lekin yashirin reklama moddasi "

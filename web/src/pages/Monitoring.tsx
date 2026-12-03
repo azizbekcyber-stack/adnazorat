@@ -31,6 +31,7 @@ import {
 } from '../lib/monitoring'
 import type { Meta } from '../lib/mock'
 import type { Severity } from '../lib/types'
+import { maskNumbers } from '../lib/mask'
 
 /** section berilsa (menyudagi Navbat yoki Manbalar), faqat shu bo'lim ko'rinadi, ichki tablar yashiriladi. */
 export function MonitoringPage({ section }: { section?: 'bildirishnomalar' | 'manbalar' } = {}) {
@@ -332,7 +333,7 @@ function PlainPostList({ platform, q, sample }: { platform?: Platform; q?: strin
               {r.demo && <span className="rounded bg-violet-700 px-1.5 py-0.5 text-[10px] font-bold text-white">DEMO</span>}
               <span className="ml-auto text-xs text-slate-500">{relativeTime(r.vaqt)}</span>
             </div>
-            {r.kirish.caption && <p className="line-clamp-2 text-sm text-slate-700">{r.kirish.caption}</p>}
+            {r.kirish.caption && <p className="line-clamp-2 text-sm text-slate-700">{maskNumbers(r.kirish.caption)}</p>}
             <KindReason classification={r.tasnif} />
             <div className="flex flex-wrap items-center gap-3">
               <KindButtons
@@ -444,7 +445,7 @@ function AlertCard({ q }: { q: AlertRow }) {
             <div className="flex flex-wrap gap-1.5">
               {q.parchalar.map((p) => (
                 <mark key={p} className={`rounded px-1.5 py-0.5 text-xs text-slate-900 ${k.mark}`}>
-                  {p}
+                  {maskNumbers(p)}
                 </mark>
               ))}
             </div>

@@ -107,7 +107,8 @@ def main() -> int:
     print(f"\n== Xatolar ({len(errors)} ta):")
     for x in errors:
         print(f"- {x['akkaunt']} {x['havola']}\n  haqiqiy {x['haqiqiy']}, model {x['model']}"
-              + (f" (LLM: {x['llm_turi']}, iqtibos tekshiruvidan o'tmadi)" if x.get("llm_turi") else "")
+              + ((f" (LLM: {x['llm_turi']}, tijoriy dalil yo'q)" if (x.get("sabab") or "").startswith("Tijoriy")
+                  else f" (LLM: {x['llm_turi']}, iqtibos tekshiruvidan o'tmadi)") if x.get("llm_turi") else "")
               + f"\n  sabab: {x['sabab']}")
     out = {"rejim": mode, "model": getattr(backend, "model", None), "vaqt_s": round(time.perf_counter() - t0, 1),
            "narx_usd": round(cost, 4), "model_natija": m_model, "qoidalar_natija": m_rules, "postlar": rows}

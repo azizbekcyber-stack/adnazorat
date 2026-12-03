@@ -2,6 +2,7 @@
 // orqa fonda shu rasmning xira nusxasi. Rasm yo'q bo'lsa, matnning boshi ko'rsatiladi.
 import { imageShape, type Material, type Platform } from '../lib/monitoring'
 import { PlatformIcon } from './Platform'
+import { maskNumbers } from '../lib/mask'
 
 interface Props {
   material: Material
@@ -17,7 +18,7 @@ export function Creative({ material, platform, text, className = '', large = fal
       <div className={`relative flex flex-col justify-center overflow-hidden bg-slate-50 px-5 py-4 ${className}`}>
         <PlatformIcon platform={platform} className="absolute -right-4 -bottom-4 size-28 text-slate-200" />
         <p className={`relative font-serif leading-relaxed text-slate-700 ${large ? 'text-lg' : 'line-clamp-4 text-[15px]'}`}>
-          «{text}»
+          «{maskNumbers(text)}»
         </p>
       </div>
     )

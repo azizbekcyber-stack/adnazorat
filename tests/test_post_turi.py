@@ -49,9 +49,10 @@ class TestSignals(unittest.TestCase):
         s = signals("Скидка 30%! Ссылка в профиле. Ещё у @alifshop.uz #реклама", own=["alifshop.uz"])
         names = [x["belgi"] for x in s]
         self.assertIn("chegirma", names)
-        self.assertIn("buyurtma", names)
+        self.assertIn("havola", names)  # "Ссылка в профиле"
         self.assertIn("reklama_heshteg", names)
         self.assertNotIn("belgilash", names)  # the account itself
+        self.assertEqual(names.count("havola"), 1)  # @alifshop.uz is a mention, not a link
 
     def test_rules_without_llm(self):
         from app.post_turi import classify
@@ -118,7 +119,8 @@ class TestIdentRule(unittest.TestCase):
     def test_matrix(self):
         from app.post_turi import ident_applies
 
-        t = {"turi": "reklama", "reklama_shakli": "homiylik_integratsiya", "belgi_bor": False}
+        t = {"turi": "reklama", "reklama_shakli": "homiylik_integratsiya", "belgi_bor": False,
+             "tijoriy_dalil": ["promokod NIZ10"]}
         self.assertTrue(ident_applies("bloger", t))
         self.assertTrue(ident_applies("ommaviy_kanal", {**t, "reklama_shakli": "hamkorlik_havola"}))
         self.assertFalse(ident_applies("brend", t))  # a brand account
@@ -126,6 +128,8 @@ class TestIdentRule(unittest.TestCase):
         self.assertFalse(ident_applies("bloger", {**t, "reklama_shakli": "oz_mahsuloti"}))  # blogger's own product
         self.assertFalse(ident_applies("bloger", {**t, "reklama_shakli": None}))
         self.assertFalse(ident_applies("bloger", {**t, "turi": "oddiy"}))
+        self.assertFalse(ident_applies("bloger", {**t, "turi": "noaniq"}))  # noaniq: never an accusation
+        self.assertFalse(ident_applies("bloger", {**t, "tijoriy_dalil": []}))  # no commercial evidence
         self.assertIsNone(ident_applies("bloger", None))  # manual upload: the old rule
 
 
@@ -213,6 +217,37 @@ class TestMonitorFlow(Base):
         self.assertEqual(counts["bildirishnoma"], 1)
         alert = m.alerts()["bildirishnomalar"][0]
         self.assertEqual((alert["tasnif"]["turi"], alert["tasnif"]["reklama_shakli"]), ("reklama", "homiylik_integratsiya"))
+
+    def test_free_feature_and_subscribe_call_is_no_alert(self):
+        """Nizamoff reels: a blogger shows a free Telegram feature and asks to subscribe. The LLM calls it a
+        sponsorship, but there is no commercial evidence -> noaniq, analysed, no alert, no R-IDENT."""
+        m = self.monitor("bloger", "n1zamoff")
+        text = ("Telegramda yangi bepul funksiya: ovozli xabar matnga aylanadi. Telegram premium shart emas. "
+                "Videoni do'stlaringizga yuboring, obuna bo'ling, like bosing!")
+        b = FakeBackend(answer(reklama_shakli="homiylik_integratsiya", reklama_beruvchi="Telegram",
+                               dalil=["Telegramda yangi bepul funksiya", "obuna bo'ling"]))
+        counts, row = self.run_post(m, self.post(text, "n1zamoff"), b)
+        self.assertEqual((row["tasnif"]["turi"], row["tasnif"]["llm_turi"]), ("noaniq", "reklama"))
+        self.assertEqual(row["tasnif"]["tijoriy_dalil"], [])
+        self.assertIn("Tijoriy manfaat dalili yo'q", row["tasnif"]["sabab"])
+        self.assertEqual((counts["bildirishnoma"], counts["tahlil"], counts.get("noaniq")), (0, 1, 1))
+        self.assertEqual(m.alerts()["jami"], 0)
+        rep = self.svc.load(row["hisobot"])
+        self.assertNotIn("R-IDENT", {f["qoida_id"] for f in rep["topilmalar"]})
+        noaniq = m.ordinary_posts(turi="noaniq")
+        self.assertEqual((noaniq[0]["post_id"], noaniq[0]["hisobot"]["id"]), ("p1", rep["id"]))
+        self.assertEqual(m.ordinary_posts(turi="oddiy"), [])
+        # the inspector says it is an ad: the alert comes from the existing report (only if QIZIL/SARIQ)
+        r = m.set_post_type("instagram", "n1zamoff", "p1", "reklama", "Inspektor")
+        self.assertFalse(r["tahlil"])  # no second analysis
+        self.assertEqual(m.ordinary_posts(turi="noaniq")[0]["qayta_tahlil"]["hisobot"], rep["id"])
+
+    def test_brand_own_post_without_price_stays_reklama(self):
+        from app.post_turi import classify
+
+        r = classify(FakeBackend(answer(dalil=["sovuq qotadigan do'stingizga"])), "brend",
+                     "Doim sovuq qotadigan do'stingizga yuborib qo'ying")
+        self.assertEqual(r["turi"], "reklama")  # a brand's own account is commercial by itself
 
     def test_ordinary_post_is_not_analysed_and_inspector_can_mark_it(self):
         import time

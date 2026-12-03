@@ -1,8 +1,7 @@
 // Bitta bildirishnoma: qayerdan keldi, qaysi moddalarga zid, dalil va manbaga havolalar, inspektor qarori.
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { UnverifiedGuesses } from '../components/UnverifiedGuesses'
 import { Link, useParams } from 'react-router'
-import { HighlightedText } from '../components/HighlightedText'
 import { SeverityBadge, SeverityIcon } from '../components/SeverityBadge'
 import { QuoteBlock } from '../components/Quotes'
 import { Creative } from '../components/Creative'
@@ -27,6 +26,8 @@ import {
 } from '../lib/monitoring'
 import type { Meta } from '../lib/mock'
 import type { Finding } from '../lib/types'
+import { TextSections } from '../components/TextSections'
+import { maskNumbers } from '../lib/mask'
 
 export function AlertPage() {
   const { id = '' } = useParams()
@@ -39,6 +40,14 @@ function AlertView({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [meta, setMeta] = useState<Meta | null>(null)
+  const video = useRef<HTMLVideoElement>(null)
+  const seek = (s: number) => {
+    const v = video.current
+    if (!v) return
+    v.currentTime = s
+    v.play().catch(() => {})
+    v.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -131,7 +140,16 @@ function AlertView({ id }: { id: string }) {
                 {b.material.efir ? `Efir ${b.material.efir}` : time(b.yaratilgan)}
               </span>
             </div>
-            {b.material.rasm && (
+            {h.kirish_turi === 'video' && h.dalil.fayl && !sample ? (
+              <video
+                ref={video}
+                controls
+                preload="metadata"
+                poster={b.material.rasm ?? undefined}
+                src={`/api/reports/${encodeURIComponent(h.id)}/video`}
+                className="max-h-[26rem] w-full bg-slate-900"
+              />
+            ) : b.material.rasm && (
               <Creative
                 material={b.material}
                 platform={b.manba.platforma}
@@ -157,8 +175,13 @@ function AlertView({ id }: { id: string }) {
               )}
             </div>
             <div className="px-4 py-4">
-              <div className="mb-2 text-xs text-slate-500">{h.matn_manbasi ?? 'Reklama matni'}</div>
-              <HighlightedText report={h} selected={selected} select={select} />
+              <TextSections
+                report={h}
+                selected={selected}
+                select={select}
+                evidence={b.tasnif?.dalil ?? []}
+                seek={h.kirish_turi === 'video' && !sample ? seek : undefined}
+              />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-3 text-sm">
               {b.material.havola ? (
@@ -177,11 +200,16 @@ function AlertView({ id }: { id: string }) {
           <Card>
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
               <SectionTitle>Qonunning qaysi talablariga zid ({h.topilmalar.length})</SectionTitle>
-              {h.sanksiya && (
-                <span className="text-sm text-slate-500">
-                  Taxminiy jarima: <span className="font-bold text-slate-900">{fineSom(h.sanksiya)}</span> ({fineBhm(h.sanksiya)})
-                </span>
-              )}
+              {h.sanksiya &&
+                (b.holat === 'tasdiqlangan' ? (
+                  <span className="text-base text-slate-700">
+                    Jarima: <span className="text-lg font-bold text-slate-900">{fineSom(h.sanksiya)}</span> ({fineBhm(h.sanksiya)})
+                  </span>
+                ) : (
+                  <span className="text-xs text-slate-400" title="Jarima inspektor qoidabuzarlikni tasdiqlagandan keyin hisoblanadi">
+                    Tasdiqlansa: ~{fineSom(h.sanksiya)}
+                  </span>
+                ))}
             </div>
             <ul className="space-y-3">
               {rank(h).map((t) => (
@@ -339,13 +367,13 @@ function ClassificationBlock({ b, sample, setB }: { b: B; sample: boolean; setB:
       {t.dalil.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {t.dalil.map((d) => (
-            <mark key={d} className="rounded bg-sariq-mark px-1.5 py-0.5 text-xs text-slate-900">«{d}»</mark>
+            <mark key={d} className="rounded bg-sariq-mark px-1.5 py-0.5 text-xs text-slate-900">«{maskNumbers(d)}»</mark>
           ))}
         </div>
       )}
       {!!t.belgilar?.length && (
         <p className="text-xs text-slate-500">
-          Belgilar: {t.belgilar.map((x) => `${x.belgi} «${x.iqtibos}»`).join(' · ')}
+          Belgilar: {t.belgilar.map((x) => `${x.belgi} «${maskNumbers(x.iqtibos)}»`).join(' · ')}
         </p>
       )}
       {b.kanal && b.post_id && (

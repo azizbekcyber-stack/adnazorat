@@ -117,7 +117,8 @@ class IgNotBusiness(SourceError):
 
 IG_NOT_BUSINESS = "Bu akkaunt Business/Creator emas, API orqali kuzatib bo'lmaydi"
 TASNIF_KEYS = ("turi", "reklama_shakli", "reklama_beruvchi", "belgi_bor", "dalil", "sabab", "ishonch", "belgilar",
-               "manba", "manba_turi", "muammolar")
+               "manba", "manba_turi", "muammolar", "tijoriy_dalil", "llm_turi")
+POSTS_FILE = "tasnif_postlar.jsonl"  # oddiy and noaniq posts (no alert), the inspector can change their type
 
 
 def post_key(platform: str, kanal: str, post_id: Any) -> str:
@@ -913,8 +914,10 @@ class Monitor:
         self.status["xatolar"] = (self.status["xatolar"] + [f"{_now()} {text}"])[-20:]
 
     def _handle(self, post: dict, meta: dict, counts: dict) -> None:
-        """Media -> post classification (app/post_turi.py) -> reklama / noaniq: full analysis; oddiy: not analysed,
-        stored in oddiy_postlar.jsonl with its reason. The old keyword filter's reasons stay in the log (saralash)."""
+        """Media -> post classification (app/post_turi.py). reklama: full analysis, an alert if QIZIL/SARIQ;
+        noaniq: analysed, no alert (no commercial evidence: never a hidden-ad accusation), listed with its report;
+        oddiy: not analysed, listed with its reason (tasnif_postlar.jsonl). The old keyword filter's reasons stay in
+        the log (saralash)."""
         has_img = bool(post.get("rasm") or post.get("rasm_url") or post.get("thumbnail_url")
                        or (post.get("media_url") and not post.get("video_bor")))
         has_vid = bool(post.get("video_bor") or post.get("video"))
@@ -947,7 +950,10 @@ class Monitor:
             row.update({"hisobot": rep["id"], "daraja": rep["daraja"], "kirish": rep["kirish_turi"],
                         "video_qolda": bool(post.get("video_qolda"))})
             meta["tekshirilgan"] = (meta.get("tekshirilgan", []) + [_now()])[-2000:]
-            if rep["daraja"] in ("QIZIL", "SARIQ"):
+            if tasnif["turi"] == "noaniq":  # analysed, but no alert: the inspector sees it in the "Noaniq" list
+                counts["noaniq"] = counts.get("noaniq", 0) + 1
+                self._save_ordinary(post, tasnif, kirish, rep)
+            elif rep["daraja"] in ("QIZIL", "SARIQ"):
                 meta["qoidabuzarlik"] = (meta.get("qoidabuzarlik", []) + [_now()])[-2000:]
                 row["bildirishnoma"] = self._alert(post, rep, reasons)
                 counts["bildirishnoma"] += 1
@@ -1047,21 +1053,24 @@ class Monitor:
             out = transcribe(wav, til if til in ("uz", "ru") else None)
             return " ".join(seg["matn"] for seg in out.get("segmentlar", []))
 
-    def _save_ordinary(self, post: dict, tasnif: dict, kirish: dict) -> None:
+    def _save_ordinary(self, post: dict, tasnif: dict, kirish: dict, rep: dict | None = None) -> None:
         rec = {"id": post_key(post.get("platforma", "telegram"), post["kanal"], post["id"]), "vaqt": _now(),
                "platforma": post.get("platforma", "telegram"), "kanal": post["kanal"], "post_id": str(post["id"]),
                "sana": post.get("sana"), "havola": post.get("havola"),
                "material_turi": post.get("material_turi") or ("video" if post.get("video_bor") else "post"),
                "tasnif": {k: tasnif.get(k) for k in TASNIF_KEYS}, "kirish": kirish, "inspektor_turi": None,
-               "demo": bool(post.get("demo"))}
-        with open(self.dir / "oddiy_postlar.jsonl", "a", encoding="utf-8") as f:
+               "demo": bool(post.get("demo")),
+               "hisobot": {"id": rep["id"], "daraja": rep["daraja"]} if rep else None}
+        with open(self.dir / POSTS_FILE, "a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
-    def ordinary_posts(self, limit: int = 200) -> list[dict]:
-        """"Oddiy postlar": not analysed, newest first, with the source row and the reason."""
-        p = self.dir / "oddiy_postlar.jsonl"
+    def ordinary_posts(self, limit: int = 200, turi: str = "oddiy") -> list[dict]:
+        """Classified posts without an alert, newest first, with the source row and the reason: "oddiy" (not
+        analysed) or "noaniq" (analysed, no commercial evidence). The inspector's type wins over the model's."""
+        p = self.dir / POSTS_FILE
         rows = [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()] if p.exists() else []
-        rows = rows[::-1][:limit]
+        rows = [r for r in rows if (r.get("inspektor_turi") or r["tasnif"].get("turi")) == turi
+                or (r.get("inspektor_turi") and r["tasnif"].get("turi") == turi)][::-1][:limit]
         for r in rows:
             r["manba"] = self.source_row(r["kanal"], r["platforma"])
         return rows
@@ -1083,7 +1092,7 @@ class Monitor:
                     t["inspektor_turi"] = turi
                     self._save(f"alerts/{a['id']}.json", a)
                     found = True
-            p = self.dir / "oddiy_postlar.jsonl"
+            p = self.dir / POSTS_FILE
             if p.exists():
                 rows = [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
                 for r in rows:
@@ -1107,9 +1116,23 @@ class Monitor:
                                 "oldin": {"turi": old}, "keyin": {"turi": turi, "izoh": izoh}}, ensure_ascii=False) + "\n")
         started = False
         if ordinary is not None and turi == "reklama" and not ordinary.get("qayta_tahlil"):
-            threading.Thread(target=self._analyze_marked, args=(ordinary,), daemon=True).start()
-            started = True
+            if ordinary.get("hisobot"):  # noaniq: already analysed -> the alert from that report (no second analysis)
+                self._alert_from_report(ordinary)
+            else:
+                threading.Thread(target=self._analyze_marked, args=(ordinary,), daemon=True).start()
+                started = True
         return {"oldingi": old, "yangi": turi, "tahlil": started}
+
+    def _alert_from_report(self, rec: dict) -> None:
+        rep = self.svc.load(rec["hisobot"]["id"])
+        aid = None
+        if rep["daraja"] in ("QIZIL", "SARIQ"):
+            post = {"platforma": rec["platforma"], "kanal": rec["kanal"], "id": rec["post_id"], "sana": rec.get("sana"),
+                    "havola": rec.get("havola"), "material_turi": rec.get("material_turi"),
+                    "_tasnif": {**rec["tasnif"], "inspektor_turi": "reklama"}}
+            aid = self._alert(post, rep, ["inspektor: bu reklama"])
+        self._update_ordinary(rec["id"], {"qayta_tahlil": {"hisobot": rep["id"], "daraja": rep["daraja"],
+                                                           "bildirishnoma": aid}})
 
     def _analyze_marked(self, rec: dict) -> None:
         """An ordinary post the inspector marked as an ad: text analysis of caption + cover OCR + transcript."""
@@ -1138,7 +1161,7 @@ class Monitor:
             self._error(f"inspektor belgilagan post tahlili: {type(e).__name__}: {str(e)[:200]}")
 
     def _update_ordinary(self, key: str, fields: dict) -> None:
-        p = self.dir / "oddiy_postlar.jsonl"
+        p = self.dir / POSTS_FILE
         rows = [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
         for r in rows:
             if r["id"] == key:
@@ -1369,6 +1392,14 @@ class Monitor:
         rows.sort(key=lambda r: r["yaratilgan"], reverse=True)
         rows.sort(key=lambda r: LEVEL_ORDER.get(r["daraja"], 3))
         return {"jami": len(rows), "oqilmagan": sum(1 for r in rows if not r["oqilgan"]), "bildirishnomalar": rows[:limit]}
+
+    def alert_status_for_report(self, rid: str) -> str | None:
+        """The alert's state (yangi | korilmoqda | tasdiqlangan | rad_etilgan) for a report, None if no alert:
+        the report's fine is shown big only after the inspector confirmed the violation (HTML/PDF)."""
+        for a in self._alerts_raw():
+            if a.get("hisobot_id") == rid:
+                return a.get("holat")
+        return None
 
     def alert(self, aid: str) -> dict | None:
         p = self.dir / "alerts" / f"{aid}.json"

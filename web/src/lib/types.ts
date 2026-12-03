@@ -110,6 +110,7 @@ export interface Report {
     fayl?: string
     post_sanasi?: string
     korishlar?: string | number
+    izoh_matn?: string // post matni (caption): video va rasm hisobotlarida
   }
   ogohlantirish: string
   rejim: {
