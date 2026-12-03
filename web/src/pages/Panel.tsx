@@ -25,6 +25,7 @@ import {
   type MonitoringSource,
 } from '../lib/monitoring'
 import type { Severity } from '../lib/types'
+import { getPostStats, SOURCE_LABEL, KIND_LABEL, type PostStats, type PostSource, type PostKindCount } from '../lib/stats'
 import { maskNumbers } from '../lib/mask'
 
 const REFRESH_MS = 30_000
@@ -35,6 +36,7 @@ interface Info {
   rows: AlertRow[]
   sources: MonitoringSource[]
   status: MonitoringStatus | null
+  stats: PostStats | null
   time: number
 }
 
@@ -54,7 +56,12 @@ export function Panel() {
     let cancelled = false
     const load = async () => {
       try {
-        const [b, s, h] = await Promise.all([getAlerts(), getSources(), getMonitoringStatus()])
+        const [b, s, h, st] = await Promise.all([
+          getAlerts(),
+          getSources(),
+          getMonitoringStatus(),
+          getPostStats().catch(() => null), // statistika kelmasa, qolgan panel ishlayveradi
+        ])
         if (cancelled) return
         // namuna = server javob bermadi: soxta raqam ko'rsatmaymiz
         if (b.namuna || s.namuna || h === null) {
@@ -63,7 +70,7 @@ export function Panel() {
         }
         setOffline(false)
         setError(null)
-        setM({ rows: b.bildirishnomalar, sources: s.data, status: h, time: Date.now() })
+        setM({ rows: b.bildirishnomalar, sources: s.data, status: h, stats: st, time: Date.now() })
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : String(e))
       }
@@ -146,8 +153,6 @@ function Cards({ m }: { m: Info }) {
   const active = filterAlerts(m.rows, { holat: 'faol' })
   const red = active.filter((q) => q.daraja === 'QIZIL').length
   const yellow = active.filter((q) => q.daraja === 'SARIQ').length
-  const n = m.status?.oxirgi_natija
-  const analyses30 = m.sources.reduce((s, x) => s + x.tekshirilgan, 0)
   const activeSources = m.sources.filter((x) => x.faol)
   const tg = activeSources.filter((x) => x.platforma === 'telegram').length
   const ig = activeSources.filter((x) => x.platforma === 'instagram').length
@@ -170,26 +175,56 @@ function Cards({ m }: { m: Info }) {
         color={yellow > 0 ? 'text-sariq' : undefined}
         note="Inspektor tekshiruvi kerak"
       />
-      <LinkCard
-        to="/kuzatuv?holat=hammasi&tartib=yangi"
-        label="Oxirgi tekshiruvda"
-        value={n ? num(n.yangi_postlar) : '—'}
-        note={
-          n ? (
-            <>
-              yangi post, {num(n.saralashdan_otdi)} tasi saralashdan o'tdi · 30 kunda {num(analyses30)} ta tahlil
-            </>
-          ) : (
-            `Hali tekshiruv bo'lmadi · 30 kunda ${num(analyses30)} ta tahlil`
-          )
-        }
-      />
+      <PostStatsCard stats={m.stats} />
       <LinkCard
         to="/manbalar"
         label="Faol manbalar"
         value={activeSources.length}
         note={`Telegram ${tg} · Instagram ${ig}`}
       />
+    </div>
+  )
+}
+
+const PERIODS = [
+  { key: 'bugun', label: 'Bugun' },
+  { key: 'hafta', label: '7 kun' },
+  { key: 'jami', label: 'Jami' },
+] as const
+
+/** Tekshirilgan postlar: davr bo'yicha jami, manba va tasnif bo'yicha taqsimot (haqiqiy yozuvlardan). */
+function PostStatsCard({ stats }: { stats: PostStats | null }) {
+  const [period, setPeriod] = useState<(typeof PERIODS)[number]['key']>('bugun')
+  const p = stats?.[period]
+  const sources = Object.keys(SOURCE_LABEL) as PostSource[]
+  const kinds = (Object.keys(KIND_LABEL) as PostKindCount[]).filter((k) => k !== 'tasnifsiz' || (p?.turi.tasnifsiz ?? 0) > 0)
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-xs font-medium text-slate-500">Tekshirilgan postlar</div>
+        <div className="flex rounded-md bg-slate-100 p-0.5 text-[11px] font-medium" role="group" aria-label="Davr">
+          {PERIODS.map((x) => (
+            <button
+              key={x.key}
+              type="button"
+              aria-pressed={period === x.key}
+              onClick={() => setPeriod(x.key)}
+              className={`rounded px-1.5 py-0.5 ${period === x.key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+            >
+              {x.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="mt-0.5 text-3xl font-bold text-slate-900 tabular-nums">{p ? num(p.jami) : '—'}</div>
+      {p ? (
+        <div className="space-y-0.5 text-xs text-slate-500">
+          <div>{sources.map((k) => `${SOURCE_LABEL[k]} ${num(p.manba[k])}`).join(' · ')}</div>
+          <div>{kinds.map((k) => `${KIND_LABEL[k]} ${num(p.turi[k])}`).join(' · ')}</div>
+        </div>
+      ) : (
+        <div className="text-xs text-slate-500">Statistika olinmadi</div>
+      )}
     </div>
   )
 }

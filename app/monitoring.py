@@ -1061,7 +1061,7 @@ class Monitor:
         row = {"vaqt": _now(), "platforma": post.get("platforma", "telegram"), "kanal": post["kanal"], "id": post["id"],
                "sana": post.get("sana"),
                "havola": post.get("havola"), "saralash": {"otdi": None, "sabablar": reasons}, "hisobot": None,
-               "daraja": None, "xato": None}
+               "daraja": None, "xato": None, "ommaviy": post.get("_ommaviy")}
         try:
             (post["_feed"].source if post.get("_feed") else self.source).load_media(post)
             if post.get("yuklash_xatosi"):  # the analysis goes on with the caption and the thumbnail

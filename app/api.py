@@ -1756,6 +1756,14 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             raise HTTPException(409, "Tekshiruv allaqachon ketmoqda: tugashini kuting")
         return JSONResponse({"boshlandi": True, "har_manbadan": limit}, status_code=202)
 
+    @app.get("/api/statistika/postlar", tags=["kuzatuv"])
+    def post_stats() -> dict:
+        """Tekshirilgan postlar: bugun (Toshkent vaqti) / 7 kun / jami, manba (kuzatuv, ommaviy, havola, qo'lda) va
+        tasnif (reklama, noaniq, oddiy, tasnifsiz) bo'yicha. Faqat saqlangan yozuvlardan (app/stats.py)."""
+        from .stats import summary
+
+        return summary(svc.data_dir)
+
     @app.get("/api/monitoring/posts", tags=["kuzatuv"])
     def monitoring_posts(turi: str = Query("oddiy", pattern="^(oddiy|noaniq)$"),
                          limit: int = Query(200, ge=1, le=1000)) -> list[dict]:
