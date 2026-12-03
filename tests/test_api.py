@@ -582,6 +582,54 @@ class TestTrustedHosts(unittest.TestCase):
             self.assertEqual(os.environ["AI17_ALLOWED_HOSTS"], "noutbuk,192.168.0.10")
 
 
+class TestAtomicWrites(unittest.TestCase):
+    """X8 (docs/17): reports, monitor files and the source registry are written atomically; a broken file is kept
+    aside instead of being overwritten."""
+
+    def test_write_is_all_or_nothing(self):
+        from app import atomic
+
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "a.json"
+            atomic.write_text(p, '{"v": 1}')
+            with mock.patch("app.atomic.os.replace", side_effect=OSError("disk to'la")), self.assertRaises(OSError):
+                atomic.write_text(p, '{"v": 2}')
+            self.assertEqual(json.loads(p.read_text(encoding="utf-8")), {"v": 1})  # the old file is whole
+            self.assertEqual([x.name for x in Path(d).iterdir()], ["a.json"])  # no temporary file left
+
+    def test_report_save_is_atomic(self):
+        with tempfile.TemporaryDirectory() as d:
+            svc = create_app(data_dir=Path(d) / "api", model_path="", llm_mode="none").state.svc
+            rep = svc.analyze_text(DOCS07)
+            path = svc._report_path(rep["id"])
+            with mock.patch("app.atomic.os.replace", side_effect=OSError("disk to'la")), self.assertRaises(OSError):
+                svc.save({**rep, "daraja": "YASHIL"})
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["daraja"], "QIZIL")
+            self.assertEqual([p.name for p in path.parent.iterdir()], [path.name])
+            svc.executor.shutdown(wait=True)
+
+    def test_broken_registry_and_monitor_files_are_kept(self):
+        from app.monitoring import SourceRegistry
+
+        with tempfile.TemporaryDirectory() as d:
+            reg = SourceRegistry(Path(d))
+            reg.path.write_text('[{"id": "tg-savdo", "platforma": "tele', encoding="utf-8")  # cut off mid-write
+            self.assertEqual(reg.all(), [])
+            kept = list(Path(d).glob("manbalar_royxati.buzilgan-*.json"))
+            self.assertEqual(len(kept), 1)  # the old content can still be recovered
+            self.assertIn("tg-savdo", kept[0].read_text(encoding="utf-8"))
+            with mock.patch.object(Path, "read_text", side_effect=PermissionError("band")), \
+                    self.assertRaises(PermissionError):
+                reg.path.write_bytes(b"[]")
+                reg._read()  # a file that cannot be read now is an error, not "no sources"
+            svc = create_app(data_dir=Path(d) / "api", model_path="", llm_mode="none").state.svc
+            mon = svc.get_monitor()
+            (mon.dir / "seen.json").write_text("{buzilgan", encoding="utf-8")
+            self.assertEqual(mon._load("seen.json", {}), {})
+            self.assertEqual(len(list(mon.dir.glob("seen.buzilgan-*.json"))), 1)
+            svc.executor.shutdown(wait=True)
+
+
 class TestAdminGuards(unittest.TestCase):
     """X1 (docs/17): with ADMIN_TOKEN set every changing endpoint needs it; the server does not open to the network
     without it."""

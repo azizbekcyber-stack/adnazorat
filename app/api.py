@@ -408,9 +408,10 @@ class Service:
         return self.data_dir / "reports" / f"{rid}.json"
 
     def save(self, report: dict) -> None:
-        with self.store_lock:
-            self._report_path(report["id"]).write_text(json.dumps(report, ensure_ascii=False, indent=1),
-                                                       encoding="utf-8")
+        from .atomic import write_text
+
+        with self.store_lock:  # atomic: a reader never sees half a report (docs/17, X8)
+            write_text(self._report_path(report["id"]), json.dumps(report, ensure_ascii=False, indent=1))
 
     def load(self, rid: str) -> dict:
         p = self._report_path(rid)

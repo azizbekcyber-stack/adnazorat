@@ -643,15 +643,25 @@ class SourceRegistry:
                 "til": "aralash", "turi": "bloger"}
 
     def _read(self) -> list[dict]:
-        try:
-            return json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        """A broken file is set aside (kept for recovery) and the registry starts empty. A file that cannot be read
+        right now (OSError) is an error, not an empty list: the next write would wipe the registry (docs/17, X8)."""
+        from .atomic import set_aside
+
+        if not self.path.exists():
             return []
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            data = None
+        if not isinstance(data, list):
+            set_aside(self.path)
+            return []
+        return data
 
     def _write(self, items: list[dict]) -> None:
-        tmp = self.path.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(self.path)
+        from .atomic import write_text
+
+        write_text(self.path, json.dumps(items, ensure_ascii=False, indent=1))
 
     def audit(self, action: str, sid: str, who: str, before: dict | None, after: dict | None, ip: str | None = None) -> None:
         row = {"vaqt": _now(), "kim": who, "ip": ip, "amal": action, "manba": sid, "oldin": before, "keyin": after}
@@ -883,17 +893,21 @@ class Monitor:
 
     # -- persistence --
     def _load(self, name: str, default):
+        from .atomic import set_aside
+
         p = self.dir / name
         try:
             return json.loads(p.read_text(encoding="utf-8")) if p.exists() else default
-        except (OSError, json.JSONDecodeError):
+        except json.JSONDecodeError:
+            set_aside(p)  # kept for recovery, not overwritten by the next save (docs/17, X8)
+            return default
+        except OSError:
             return default
 
     def _save(self, name: str, data) -> None:
-        p = self.dir / name
-        tmp = p.with_suffix(p.suffix + ".tmp")
-        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(p)
+        from .atomic import write_text
+
+        write_text(self.dir / name, json.dumps(data, ensure_ascii=False, indent=1))  # unique temporary file
 
     def _log(self, row: dict) -> None:
         with open(self.dir / "postlar.jsonl", "a", encoding="utf-8") as f:
@@ -1221,9 +1235,9 @@ class Monitor:
                         r["inspektor_turi"] = turi
                         ordinary, found = r, True
                 if ordinary is not None:
-                    tmp = p.with_suffix(".jsonl.tmp")
-                    tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
-                    tmp.replace(p)
+                    from .atomic import write_text
+
+                    write_text(p, "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
         if not found:
             raise ValueError("Post topilmadi (bildirishnomalar va oddiy postlar orasida yo'q)")
         row = {"vaqt": _now(), "kim": who, "ip": ip, "platforma": platform, "kanal": kanal, "post_id": str(post_id),
@@ -1286,9 +1300,9 @@ class Monitor:
         for r in rows:
             if r["id"] == key:
                 r.update(fields)
-        tmp = p.with_suffix(".jsonl.tmp")
-        tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
-        tmp.replace(p)
+        from .atomic import write_text
+
+        write_text(p, "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
 
     def _analyze(self, post: dict) -> dict:
         from .post_turi import ident_applies
