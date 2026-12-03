@@ -156,6 +156,21 @@ class TestFfmpeg(unittest.TestCase):
         self.assertEqual((job["holat"], job["xato_kodi"]), ("xato", 422))
 
 
+class TestFindingSpan(unittest.TestCase):
+    def test_speech_frame_and_caption(self):
+        from types import SimpleNamespace as N
+
+        from app.video_ads import FRAME_QUOTE_S, finding_span
+
+        parts = [{"a": 0, "b": 20, "tur": "izoh", "vaqt_s": 0.0, "tugash_s": None},
+                 {"a": 21, "b": 40, "tur": "nutq", "vaqt_s": 12.0, "tugash_s": 15.5},
+                 {"a": 41, "b": 60, "tur": "kadr", "vaqt_s": 30.0, "tugash_s": 30.0 + FRAME_QUOTE_S}]
+        sp = lambda a, b: N(start=a, end=b)  # noqa: E731
+        self.assertIsNone(finding_span(N(spans=[sp(2, 8)], evidence=[]), parts))  # caption only: no video time
+        self.assertEqual(finding_span(N(spans=[sp(25, 30)], evidence=[]), parts), (12.0, 15.5))
+        self.assertEqual(finding_span(N(spans=[sp(25, 30)], evidence=[sp(45, 50)]), parts), (12.0, 35.0))
+
+
 @unittest.skipUnless(HAS_FFMPEG, "ffmpeg yo'q")
 class TestPipelineMock(unittest.TestCase):
     @classmethod
@@ -265,6 +280,20 @@ class TestPipelineMock(unittest.TestCase):
         q = r["video"]["reklama_qismlari"][0]
         self.assertEqual((q["boshlanish_s"], q["tugash_s"]), (3.0, 7.0))  # 4 s - 1 s .. end of that speech segment
         self.assertNotIn("tog'ga", q["matn"])  # speech outside the evidence is not in the analysed text
+
+    def test_l_every_finding_range_is_its_quotes(self):
+        """Every video finding (not only R-IDENT) has the range of its own evidence; the ad segment is the union of
+        its findings' ranges, never the whole 0:00-end."""
+        seg = segment("00:00", "00:10", claims=[
+            {"iqtibos": "50% chegirma", "manba": "nutq", "vaqt": "00:04", "turi": "chegirma"}])
+        r = self.run_pipe(FakeBackend({"video_turi": "ichida_reklama_bor", "reklama_qismlari": [seg]}), "l")
+        q = r["video"]["reklama_qismlari"][0]
+        spans = [f["oraliq_s"] for f in r["topilmalar"] if f.get("oraliq_s")]
+        self.assertTrue(spans)
+        for a, b in spans:
+            self.assertTrue(q["boshlanish_s"] <= a <= b <= q["tugash_s"], (a, b, q))
+        self.assertEqual((q["boshlanish_s"], q["tugash_s"]), (min(x[0] for x in spans), max(x[1] for x in spans)))
+        self.assertLess(q["tugash_s"] - q["boshlanish_s"], 10)
 
     def test_j_segment_without_quotes_is_dropped(self):
         seg = segment("00:00", "00:10", claims=[])

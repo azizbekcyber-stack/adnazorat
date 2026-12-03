@@ -157,7 +157,7 @@ function AdSegments({ report: h, selected, select }: Props) {
               key={t.id}
               type="button"
               onClick={() => select(t.id)}
-              title={`${t.id} · ${duration(t.vaqt_s)}`}
+              title={`${t.id} · ${t.oraliq_s ? `${duration(t.oraliq_s[0])}–${duration(t.oraliq_s[1])}` : duration(t.vaqt_s)}`}
               className={`absolute top-0 h-full w-1 ${selected === t.id ? 'bg-slate-900' : 'bg-slate-700/60'}`}
               style={{ left: `${(t.vaqt_s / length) * 100}%` }}
             />

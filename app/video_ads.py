@@ -648,21 +648,21 @@ def analyze_segment(a: float, b: float, *, transcript: dict, lines: list[ScreenL
     chunks: list[str] = []
     pos = 0
 
-    def add(text: str, kind: str, t: float, occ: list) -> None:
+    def add(text: str, kind: str, t: float, occ: list, end: float | None) -> None:
         nonlocal pos
         chunks.append(text)
-        parts.append({"a": pos, "b": pos + len(text), "tur": kind, "vaqt_s": t, "kadrlar": occ})
+        parts.append({"a": pos, "b": pos + len(text), "tur": kind, "vaqt_s": t, "kadrlar": occ, "tugash_s": end})
         pos += len(text) + 1
 
     if caption.strip():
-        add(caption.strip(), "izoh", a, [])
+        add(caption.strip(), "izoh", a, [], None)  # the caption has no time in the video
     for s in transcript.get("segmentlar", []):
         if s["tugash"] > a + 0.2 and s["boshlanish"] < b - 0.2:  # overlaps the segment (not just touches it)
-            add(s["matn"], "nutq", max(a, s["boshlanish"]), [])
+            add(s["matn"], "nutq", max(a, s["boshlanish"]), [], min(b, s["tugash"]))
     for ln in lines:
         occ = [o for o in ln.occurrences if a - 0.5 <= o[1] <= b + 0.5]
         if occ:
-            add(ln.text, "kadr", occ[0][1], occ)
+            add(ln.text, "kadr", occ[0][1], occ, min(b, occ[-1][1] + FRAME_QUOTE_S))
     text = "\n".join(chunks)
     extra = model.predict_proba_dict(text) if model is not None and text.strip() else None
     res = engine.analyze(text, extra_categories=extra, input_type="image", small_print=True,
@@ -672,6 +672,18 @@ def analyze_segment(a: float, b: float, *, transcript: dict, lines: list[ScreenL
         res, llm = resolver(text, res, {"source_type": analyze_kw.get("source_type"), "channel": res.channel,
                                         "llm_majburiy": force_llm})
     return res, text, parts, llm
+
+
+def finding_span(finding, parts: list[dict]) -> tuple[float, float] | None:
+    """The time span of a finding's own evidence in the video (speech: its transcript segment, screen text: the
+    frames + FRAME_QUOTE_S). The caption has no video time: a caption-only finding -> None."""
+    starts, ends = [], []
+    for s in finding.spans + finding.evidence:
+        for p in parts:
+            if p["a"] < s.end and s.start < p["b"] and p.get("tugash_s") is not None:
+                starts.append(p["vaqt_s"])
+                ends.append(p["tugash_s"])
+    return (round(min(starts), 2), round(max(ends), 2)) if starts else None
 
 
 def finding_times(finding, parts: list[dict], frames: list[dict]) -> tuple[float | None, list[dict], list[str]]:
@@ -1022,7 +1034,8 @@ class VideoAdsPipeline:
                     for s in d.get(key, []):
                         s["start"] += base
                         s["end"] += base
-                d.update({"vaqt_s": t, "qism": qi, "kadrlar": kadrlar, "manba": kinds or ["video"]})
+                d.update({"vaqt_s": t, "qism": qi, "kadrlar": kadrlar, "manba": kinds or ["video"],
+                          "oraliq_s": list(finding_span(f, parts) or ()) or None})
                 ids.append(len(all_findings))
                 all_findings.append(d)
             offset += len(header) + len(text) + 2
@@ -1030,7 +1043,13 @@ class VideoAdsPipeline:
                 llm_all.append(llm)
             results.append(res)
             guesses += [{**t, "qism": qi} for t in res.unverified]
-            seg_out.append({**seg, "indeks": qi, "daraja": res.level, "topilmalar": ids,
+            spans = [all_findings[i]["oraliq_s"] for i in ids if all_findings[i].get("oraliq_s")]
+            shown = dict(seg)
+            if spans:  # the ad segment shown = the span of its findings' evidence (not "0:00-4:07")
+                shown["boshlanish_s"] = max(seg["boshlanish_s"], min(x[0] for x in spans))
+                shown["tugash_s"] = min(seg["tugash_s"], max(x[1] for x in spans))
+                shown["qism_butun_s"] = [seg["boshlanish_s"], seg["tugash_s"]]
+            seg_out.append({**shown, "indeks": qi, "daraja": res.level, "topilmalar": ids,
                             "matn": text[:2000]})
         worst = max(results, key=lambda r: _rank(r.level))
         out = worst.to_dict()
