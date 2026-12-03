@@ -6,10 +6,15 @@ citizen's consent. The staff confirms or rejects it. Goal: no junk complaints fo
 
 The gate, in order. The first failing step stops the submission: the citizen is told why, nothing reaches the staff.
   1. oqilmadi        the material gave no text (empty text; OCR or speech found nothing)
-  2. reklama_emas    the "is it an ad?" filter (analysis with force=False) says it is not an ad
+  2. reklama_emas    the "is it an ad?" filter says it is not an ad: news or info cues (STRONG_NOT_AD), or weak cues
+                     (a long text without a price, the model) and no findings. The analysis runs with force=True (the
+                     citizen sent it as an ad: a spoken giveaway has no price or phone), so a material with weak
+                     cues and findings goes on, as SARIQ (evidence needed) even when a rule says QIZIL
   3. yashil          no sign of a violation
      sariq_dalilsiz  SARIQ passes only with the citizen's evidence (an old price or receipt screenshot, where the ad
                      was seen) or when MIN_CITIZENS different citizens sent the same material. QIZIL passes.
+The citizen also learns what was found (finding names and law article titles from data/law via the report), the
+risks of trusting such an ad (by category) and their rights: CITIZEN_RISKS, citizen_info().
   4. takror          the same material (file sha256, the same text or the same post link) already has a complaint: no
                      new complaint, its citizen counter grows
   5. cheklov         DAILY_LIMIT passed submissions per citizen per day (Tashkent time)
@@ -58,6 +63,7 @@ STATES = ("yangi", "tasdiqlangan", "rad_etilgan")  # complaint states (the staff
 VERDICTS = {"tasdiqlash": "tasdiqlangan", "tasdiqlangan": "tasdiqlangan", "confirm": "tasdiqlangan",
             "rad_etish": "rad_etilgan", "rad_etilgan": "rad_etilgan", "reject": "rad_etilgan"}
 LEVEL_SIGNS = {"QIZIL": "🔴 QIZIL", "SARIQ": "🟡 SARIQ"}
+STRONG_NOT_AD = ("yangilik:", "ma'lumot:")  # RuleEngine.ad_status reasons that really mean "not an ad"
 MESSAGES = {
     "oqilmadi": "Materialdan matn o'qib bo'lmadi. Aniqroq rasm yuboring (reklama yozuvi ko'rinib tursin) yoki "
                 "reklama matnini yozing.",
@@ -254,7 +260,7 @@ class ComplaintDesk:
 
     # gate --------------------------------------------------------------------------------------
     def submit(self, report: dict | None, citizen: dict, evidence: dict | None = None) -> dict:
-        """report: the API's analysis of the citizen's material (force=False; None = it could not be read);
+        """report: the API's analysis of the citizen's material (force=True; None = it could not be read);
         citizen: {telegram_id, username?}; evidence: {matn?, rasm?} sent together with the material.
         -> the new draft with the gate result (holat, sabab)."""
         report = report or {}
@@ -265,8 +271,10 @@ class ComplaintDesk:
                             "username": (citizen.get("username") or None)},
                  "hisobot": report.get("id"), "kirish_turi": report.get("kirish_turi"),
                  "daraja": report.get("daraja"), "kategoriya": report.get("kategoriya"),
-                 "reklama_ehtimoli": report.get("reklama_ehtimoli"), "matn_boshi": _head(text),
+                 "reklama_ehtimoli": report.get("reklama_ehtimoli"),
+                 "reklama_sabab": list(report.get("reklama_ehtimoli_sabab") or [])[:3], "matn_boshi": _head(text),
                  "kalitlar": material_keys(report) if report else [], "dalil": self._evidence(evidence, now),
+                 "topilmalar": citizen_findings(report),
                  "holat": None, "sabab": None, "otish_sababi": None, "shikoyat": None}
         with self.lock:
             self.drafts[draft["id"]] = draft  # first: the citizen counts for "MIN_CITIZENS on the same material"
@@ -281,11 +289,15 @@ class ComplaintDesk:
     def _gate(self, draft: dict, text: str) -> dict:
         if alnum_count(text) < MIN_CHARS:
             return self._stop(draft, "oqilmadi")
-        if draft["reklama_ehtimoli"] == "reklama_emas":
+        not_ad = draft["reklama_ehtimoli"] == "reklama_emas"
+        # news or an informative post ("Batafsil — daryo.uz") stays "not an ad" even with findings ("Melbet sayti
+        # bloklandi"); weak cues (a long text without a price, the model) leave the decision to the rules
+        strong = any(str(r).startswith(STRONG_NOT_AD) for r in draft.get("reklama_sabab") or [])
+        if not_ad and (strong or draft["daraja"] not in ("QIZIL", "SARIQ")):
             return self._stop(draft, "reklama_emas")
-        if draft["daraja"] == "QIZIL":
+        if draft["daraja"] == "QIZIL" and not not_ad:
             draft["otish_sababi"] = "qizil"
-        elif draft["daraja"] == "SARIQ":
+        elif draft["daraja"] in ("SARIQ", "QIZIL"):  # QIZIL that does not look like an ad needs evidence too
             if draft["dalil"]:
                 draft["otish_sababi"] = "sariq_dalil"
             elif len(self._citizen_ids(draft["kalitlar"])) >= self.min_citizens:
@@ -527,10 +539,71 @@ class ComplaintDesk:
             text = MESSAGES["yuborildi"].format(shikoyat=draft.get("shikoyat"))
         else:
             text = MESSAGES["rozilik_berilmadi"]
-        return {"qoralama": draft["id"], "holat": state, "sabab": reason, "xabar": text,
+        info = citizen_info(draft) if (state in ("rozilik_kutilmoqda", "yuborildi")
+                                       or reason in ("sariq_dalilsiz", "takror")) else ""
+        return {"qoralama": draft["id"], "holat": state, "sabab": reason, "xabar": text, "malumot": info,
                 "daraja": draft.get("daraja"), "kategoriya": cat, "kategoriya_nomi": cat_title,
                 "shikoyat": draft.get("shikoyat"), "fuqarolar_soni": count,
                 "dalil_kerak": state == "toxtadi" and reason == "sariq_dalilsiz"}
+
+
+# What may happen to a citizen who trusts such an ad (general consumer advice by category, not a legal citation).
+CITIZEN_RISKS = {
+    "qimor": "Onlayn kazino va bukmekerlarga kiritilgan pulni qaytarib olish deyarli imkonsiz. Karta ma'lumotlaringiz "
+             "firibgarlar qo'liga tushishi va qimorga qaramlik paydo bo'lishi mumkin.",
+    "investitsiya_kripto": "\"Kafolatlangan daromad\" va'dasi moliyaviy piramida yoki firibgarlik belgisi bo'lishi "
+                           "mumkin. Pul o'tkazishdan oldin kompaniyaning litsenziyasini tekshiring.",
+    "moliya_kredit": "Foiz stavkasi, to'liq qiymati va muddati ochiq aytilmagan kredit yoki muddatli to'lov "
+                     "kutilganidan qimmatga tushishi mumkin. Imzolashdan oldin barcha shartlarni yozma so'rang.",
+    "dori": "Davolashni va'da qiluvchi reklamaga ishonib dori ichish sog'lig'ingizga zarar berishi yoki haqiqiy "
+            "davolanishni kechiktirishi mumkin. Shifokor bilan maslahatlashing.",
+    "bfq": "Biologik faol qo'shimcha dori emas: kasallikni davolamaydi. Unga ishonib davolanishni kechiktirmang, "
+           "shifokor bilan maslahatlashing.",
+    "xalq_tabobati": "Xalq tabobati vositasi kasallikni davolashi isbotlanmagan bo'lishi mumkin. Davolanishni "
+                     "kechiktirmang, shifokor bilan maslahatlashing.",
+    "tamaki_vape": "Tamaki va vape mahsulotlari sog'liq uchun zararli, ularning reklamasi qonun bilan cheklangan.",
+    "alkogol": "Alkogol sog'liq uchun zararli, uning reklamasi qonun bilan cheklangan.",
+    "energetik": "Energetik ichimliklar yurak va asab tizimiga zarar berishi mumkin, ayniqsa bolalar uchun.",
+    "aksiya_konkurs": "Shartlari, muddati va tashkilotchisi e'lon qilinmagan konkurs firibgarlik bo'lishi mumkin. "
+                      "Shaxsiy ma'lumot, karta raqami yoki \"yetkazish to'lovi\" so'ralsa, bermang.",
+    "kochmas_mulk_avto": "Oldindan to'lov qilishdan oldin hujjatlarni va sotuvchini tekshiring.",
+}
+DEFAULT_RISK = ("Reklamadagi va'dalarga darhol ishonmang: narx, shartlar va sotuvchini tekshiring, oldindan pul "
+                "o'tkazmang.")
+CITIZEN_RIGHTS = (
+    "🛡 Huquqlaringiz:\n"
+    "• Qoidabuzar reklama haqida shikoyat qilishingiz mumkin: shikoyat roziligingiz bilan qo'mita xodimiga "
+    "yuboriladi, qaror haqida sizga xabar beriladi. Telefon raqamingiz so'ralmaydi.\n"
+    "• Reklamaning aylanishi sohasidagi nizolar qonunchilikda belgilangan tartibda hal etiladi, qonunni buzganlikda "
+    "aybdor shaxslar javobgar bo'ladi (\"Reklama to'g'risida\"gi Qonun, 48 va 49-moddalar).")
+
+
+def citizen_findings(report: dict | None, limit: int = 3) -> list[dict[str, Any]]:
+    """Up to 3 findings for the citizen: name, level and the law articles with their titles (from the report's
+    citations, which come from data/law). No quotes, no sanctions."""
+    out = []
+    for f in sorted((report or {}).get("topilmalar") or [], key=lambda f: f.get("daraja") != "QIZIL")[:limit]:
+        titles = {c.get("modda"): c.get("modda_nomi") for c in f.get("iqtiboslar") or [] if c.get("modda")}
+        out.append({"nomi": f.get("nomi"), "daraja": f.get("daraja"),
+                    "moddalar": [{"modda": m, "nomi": titles.get(m)} for m in f.get("moddalar") or []]})
+    return out
+
+
+def citizen_info(draft: dict) -> str:
+    """What was found, the risk of trusting the ad and the citizen's rights (shown under the gate's answer)."""
+    parts = []
+    found = draft.get("topilmalar") or []
+    if found:
+        lines = ["🔎 Reklamada topilgan belgilar:"]
+        for f in found:
+            arts = "; ".join(f"{a['modda']}-modda" + (f" «{a['nomi']}»" if a.get("nomi") else "")
+                             for a in f.get("moddalar") or [])
+            lines.append(f"• {f.get('nomi')}" + (f" ({arts})" if arts else ""))
+        parts.append("\n".join(lines))
+    parts.append("⚠️ Ehtiyot bo'ling: " + CITIZEN_RISKS.get(draft.get("kategoriya") or "", DEFAULT_RISK))
+    parts.append(CITIZEN_RIGHTS)
+    parts.append("Bu yuridik xulosa emas: yakuniy qarorni qo'mita xodimi qabul qiladi.")
+    return "\n\n".join(parts)
 
 
 def summary_findings(report: dict | None) -> list[dict[str, Any]]:

@@ -555,3 +555,34 @@ class TestBotShowsApiReason(unittest.TestCase):
         world = NoPost()
         _bot(world).handle(_msg("https://t.me/texnomart/18376"))
         self.assertEqual(world.sent_texts(), ["Post olinmadi: kanal ochiq emas"])
+
+
+class TestLinksTheBotCannotOpen(unittest.TestCase):
+    def test_instagram_link_is_not_analysed_as_text(self):
+        from app.bot import LINK_CANNOT_OPEN
+
+        for user, allowed in ((42, (42,)), (7, (42,))):
+            world = CitizenWorld()
+            from app.bot import Bot
+
+            bot = Bot(TOKEN, set(allowed), client=httpx.Client(transport=httpx.MockTransport(world)), citizens=True)
+            bot.handle(_msg("https://www.instagram.com/reel/DX0uISSxAoF/", user=user))
+            self.assertEqual(world.api(), [])
+            self.assertEqual(world.sent_texts(), [LINK_CANNOT_OPEN])
+
+    def test_channel_link_asks_for_a_post(self):
+        from app.bot import link_problem
+
+        self.assertIn("/kanal texnomart", link_problem("https://t.me/texnomart", True))
+        self.assertIn("https://t.me/texnomart/123", link_problem("https://t.me/texnomart", False))
+        self.assertIsNone(link_problem("https://t.me/texnomart/18376", False))
+        self.assertIsNone(link_problem("iPhone 899$ https://shop.uz/a", False))  # text with a link is ad text
+
+    def test_citizen_answer_shows_info_before_the_question(self):
+        world = FakeWorld()
+        bot = _bot(world)
+        r = httpx.Response(200, json={"qoralama": "a" * 12, "holat": "rozilik_kutilmoqda", "xabar": "Yuboraymi?",
+                                      "malumot": "🔎 Topildi\n\n🛡 Huquqlaringiz"})
+        bot.citizen_answer(900, 7, r)
+        self.assertTrue(world.sent_texts()[0].startswith("🔎 Topildi"))
+        self.assertTrue(world.sent_texts()[0].endswith("Yuboraymi?"))

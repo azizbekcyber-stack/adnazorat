@@ -53,6 +53,10 @@ LEVELS = {"QIZIL": "🔴 QIZIL: qonunbuzarlik", "SARIQ": "🟡 SARIQ: tekshirish
           "YASHIL": "🟢 YASHIL: qonunbuzarlik topilmadi"}
 POST_LINK = re.compile(r"https?://(?:www\.)?t\.me/(?:s/)?([A-Za-z][A-Za-z0-9_]{3,})/(\d+)")
 REPORT_ID = re.compile(r"^[0-9a-f]{12}$")
+ONLY_LINK = re.compile(r"^\s*(https?://\S+|(?:www\.)?[\w-]+\.[a-z]{2,}/\S*)\s*$", re.IGNORECASE)
+CHANNEL_LINK = re.compile(r"^(?:https?://)?(?:www\.)?t\.me/(?:s/)?([A-Za-z][A-Za-z0-9_]{3,})/?$", re.IGNORECASE)
+LINK_CANNOT_OPEN = ("Bu havolani bot ocha olmaydi: Instagram, TikTok va boshqa saytlardan material yuklab olinmaydi. "
+                    "Reklamaning skrinshotini yoki ekran yozuvini (video) shu yerga yuboring, tekshiraman.")
 VIDEO_TYPES = {"video/mp4", "video/quicktime", "video/webm"}
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 HELP = ("Reklamani \"Reklama to'g'risida\"gi Qonun (O'RQ-776) bo'yicha tekshiraman.\n\n"
@@ -94,6 +98,21 @@ def post_link(text: str | None) -> str | None:
     """The first public Telegram post link in a text, as https://t.me/<kanal>/<id>."""
     m = POST_LINK.search(text or "")
     return f"https://t.me/{m.group(1)}/{m.group(2)}" if m else None
+
+
+def link_problem(text: str | None, inspector: bool) -> str | None:
+    """A message that is only a link the bot cannot check (not a t.me post) -> what to send instead; else None.
+    Without this the link itself was analysed as ad text ("not an ad")."""
+    m = ONLY_LINK.match(text or "")
+    if not m or post_link(m.group(1)):
+        return None
+    ch = CHANNEL_LINK.match(m.group(1))
+    if ch:
+        return (f"Bu kanal havolasi. Kanalning oxirgi postlari: /kanal {ch.group(1)}. Bitta post uchun post havolasini "
+                f"yuboring (https://t.me/{ch.group(1)}/123)." if inspector else
+                "Bu kanal havolasi. Reklama qilingan postning havolasini yuboring (postni bosib ushlab, \"Copy link\"): "
+                f"https://t.me/{ch.group(1)}/123 kabi, yoki postni forward qiling.")
+    return LINK_CANNOT_OPEN
 
 
 def forward_link(message: dict) -> str | None:
@@ -338,7 +357,10 @@ class Bot:
         link = forward_link(msg) or post_link(text) or (post_link(caption) if not (msg.get("photo") or msg.get("video")) else None)
         doc = msg.get("document") or {}
         mime = (doc.get("mime_type") or "").lower()
-        if link:
+        problem = None if (link or msg.get("photo") or doc or msg.get("video")) else link_problem(text, True)
+        if problem:
+            self.send(chat, problem)
+        elif link:
             self.answer(chat, self.call_api("POST", "/api/analyze/url", json={"havola": link}))
         elif msg.get("photo"):
             best = max(msg["photo"], key=lambda p: p.get("file_size") or p.get("width", 0) * p.get("height", 0))
@@ -450,6 +472,10 @@ class Bot:
         if not (link or image or video or text.strip()):
             self.send(chat, CITIZEN_HELP)
             return
+        problem = None if (link or image or video) else link_problem(text, False)
+        if problem:
+            self.send(chat, problem)  # before the rate limit: nothing was checked
+            return
         if video:
             vmime = (video.get("mime_type") or "video/mp4").lower()
             if vmime not in VIDEO_TYPES:
@@ -501,6 +527,8 @@ class Bot:
             self.send(chat, err)
             return
         text = d.get("xabar") or ERROR
+        if d.get("malumot"):  # what was found, risks, rights (app/complaints.py citizen_info); the question last
+            text = f"{d['malumot']}\n\n{text}"
         buttons = None
         draft = d.get("qoralama") or ""
         if d.get("holat") == "rozilik_kutilmoqda" and REPORT_ID.match(draft):

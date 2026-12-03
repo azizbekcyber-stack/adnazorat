@@ -321,7 +321,7 @@ class TestComplaintApi(unittest.TestCase):
                             content=b"\xff\xd8 jpeg", headers={"Content-Type": "image/jpeg"})
         self.assertEqual(r.json()["sabab"], "oqilmadi")
         self.assertEqual((m.call_args.kwargs["majburiy"], m.call_args.kwargs["dalil_extra"], m.call_args.kwargs["llm"]),
-                         (False, {"manba": "fuqaro"}, "noaniq"))
+                         (True, {"manba": "fuqaro"}, "noaniq"))
         with mock.patch.object(self.svc, "analyze_image", side_effect=OSError("cannot identify image file")):
             r = self.c.post("/api/complaints/submit/image", params={"telegram_id": 5}, content=b"not an image",
                             headers={"Content-Type": "image/png"})
@@ -405,3 +405,48 @@ class TestComplaintApi(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCitizenNotAdAndInfo(unittest.TestCase):
+    """Forced analysis for citizens: weak "not an ad" cues do not hide findings; the citizen learns what was found,
+    the risk and their rights."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.desk = ComplaintDesk(Path(self.tmp.name), clock=Clock())
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def submit(self, rep, evidence=None):
+        return self.desk.submit(rep, {"telegram_id": 5}, evidence)
+
+    def test_spoken_giveaway_with_weak_cues_needs_evidence_not_dismissed(self):
+        rep = dict(report("SARIQ", "to'rtta balonni tekinga beraman, layk bosing va kommentariya yozing"),
+                   reklama_ehtimoli="reklama_emas", reklama_ehtimoli_sabab=["uzun matn (1168 belgi), tijoriy belgisiz"])
+        self.assertEqual(self.submit(rep)["sabab"], "sariq_dalilsiz")
+
+    def test_qizil_that_does_not_look_like_an_ad_needs_evidence(self):
+        rep = dict(report("QIZIL"), reklama_ehtimoli="reklama_emas", reklama_ehtimoli_sabab=["model: reklama emas"])
+        self.assertEqual(self.submit(rep)["sabab"], "sariq_dalilsiz")
+        self.assertEqual(self.submit(dict(rep, id="b" * 12), {"matn": WHERE})["holat"], "rozilik_kutilmoqda")
+
+    def test_news_stays_not_an_ad_even_with_findings(self):
+        rep = dict(report("QIZIL", "Melbet sayti bloklandi. Batafsil — https://daryo.uz/p/1/"),
+                   reklama_ehtimoli="reklama_emas", reklama_ehtimoli_sabab=["yangilik: batafsil — https://"])
+        self.assertEqual(self.submit(rep)["sabab"], "reklama_emas")
+
+    def test_citizen_view_explains_findings_risk_and_rights(self):
+        rep = dict(report("QIZIL"), kategoriya="qimor", topilmalar=[
+            {"nomi": "Qimor, bukmeker va onlayn kazino reklamasi", "daraja": "QIZIL", "moddalar": [46],
+             "iqtiboslar": [{"modda": 46, "modda_nomi": "Lotereyalar, qimor oʻyinlari ... reklamasi",
+                             "iqtibos": "uzun iqtibos matni"}]}])
+        view = self.desk.citizen_view(self.submit(rep))
+        info = view["malumot"]
+        self.assertIn("Qimor, bukmeker va onlayn kazino reklamasi (46-modda «Lotereyalar", info)
+        self.assertIn("kazino", info.split("Ehtiyot bo'ling:")[1])
+        self.assertIn("Huquqlaringiz", info)
+        self.assertNotIn("uzun iqtibos", info)  # no quotes, no sanctions for citizens
+        self.assertNotIn("BHM", info)
+        stopped = self.desk.citizen_view(self.submit(report("YASHIL", YASHIL)))
+        self.assertEqual(stopped["malumot"], "")

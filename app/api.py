@@ -1829,7 +1829,8 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
     @app.post("/api/complaints/submit/text", tags=["shikoyat"])
     def complaint_text(req: ComplaintText, request: Request) -> dict:
         """Fuqaro materiali (reklama matni yoki ochiq Telegram post havolasi) darvozadan o'tadi: tahlil
-        (`majburiy=false`), keyin darvoza bosqichlari (app/complaints.py). Javob faqat fuqaro uchun: holat, sabab,
+        (`majburiy=true`: fuqaro uni reklama deb yuborgan), keyin darvoza bosqichlari (app/complaints.py).
+        Javob faqat fuqaro uchun: holat, sabab,
         xabar. To'liq hisobot, modda va sanksiya berilmaydi."""
         admin(request)  # ADMIN_TOKEN (if set): only the bot may speak for a citizen
         text = (req.matn or "").strip()
@@ -1837,9 +1838,9 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             raise HTTPException(422, "Reklama matnini yoki post havolasini yuboring (bittasini)")
         gate_call(svc.get_complaints().admit, req.telegram_id)  # per-citizen limits, before any analysis
         if req.havola:
-            report = analyze_link(req.havola, False, citizen_mark, llm=citizen_llm())
+            report = analyze_link(req.havola, True, citizen_mark, llm=citizen_llm())
         else:
-            report = svc.analyze_text(text, majburiy=False, dalil_extra=citizen_mark, llm=citizen_llm())
+            report = svc.analyze_text(text, majburiy=True, dalil_extra=citizen_mark, llm=citizen_llm())
         draft = svc.get_complaints().submit(counted(report), citizen(req.telegram_id, req.username),
                                             {"matn": req.dalil_matn} if req.dalil_matn else None)
         return citizen_answer(draft)
@@ -1861,7 +1862,7 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         data = await read_body(request, MAX_UPLOAD, "Rasm")
         try:
             report = counted(await run_in_threadpool(svc.analyze_image, data, ext, izoh_matn=izoh_matn,
-                                                     majburiy=False, dalil_extra=citizen_mark, llm=citizen_llm()))
+                                                     majburiy=True, dalil_extra=citizen_mark, llm=citizen_llm()))
         except (OSError, ValueError):  # not an image after all (PIL cannot open it): the material was not read
             report = {"kirish_turi": "rasm"}
         draft = svc.get_complaints().submit(report, citizen(telegram_id, username),
@@ -1897,7 +1898,7 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
                                          f"yuboring (reklama qismini qirqib oling).")
             try:
                 report = counted(await run_in_threadpool(svc.analyze_video, data, ext, izoh_matn=izoh_matn,
-                                                         majburiy=False, dalil_extra=citizen_mark,
+                                                         majburiy=True, dalil_extra=citizen_mark,
                                                          llm=citizen_llm()))
             except VideoError as e:
                 raise HTTPException(422, str(e)) from e
