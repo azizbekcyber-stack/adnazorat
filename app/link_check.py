@@ -209,6 +209,8 @@ class LinkChecker:
         # the monitor's way, in a folder of its own: no registry, no alerts, no seen.json of the real monitor
         feed = Feed(link["platforma"], src, [name])
         mon = Monitor(self.svc, self.dir / "_kuzatuvchi", feeds=[feed])
+        kind = self._source_kind(link["platforma"], name)
+        mon._source_type = lambda post: kind  # brend / bloger / ommaviy_kanal from the registry, else bloger
         cache = self._load_cache()
         stage: dict[int, str] = {}
 
@@ -261,6 +263,14 @@ class LinkChecker:
         record = self._record(job, time.perf_counter() - t0)
         self._save(record)
         job.update({"holat": "tayyor", "bosqich": "tayyor", "tugagan": record["tugagan"], "natija": record["id"]})
+
+    def _source_kind(self, platform: str, name: str) -> str:
+        """The source type if the inspector registered this source (brend matters: its own posts are ads)."""
+        try:
+            reg = self.svc.get_monitor().registry
+            return reg.source_type(platform, name) if reg is not None else "bloger"
+        except Exception:  # noqa: BLE001 - no monitor: a blogger by default
+            return "bloger"
 
     # -- records --
     def _record(self, job: dict, seconds: float) -> dict:

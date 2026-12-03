@@ -145,6 +145,13 @@ class TestBatch(Base):
         self.assertEqual(len(r["postlar"]), 5)
         self.assertEqual(r["n"], 5)
 
+    def test_source_type_from_the_registry(self):
+        c = self.checker()
+        self.assertEqual(c._source_kind("instagram", "brand.uz"), "bloger")  # not registered: a blogger
+        reg = self.svc.get_monitor().registry
+        reg.add("instagram", "brand.uz", None, "test", turi="brend")
+        self.assertEqual(c._source_kind("instagram", "brand.uz"), "brend")
+
     def test_single_telegram_post_uses_the_existing_way(self):
         from app.link_check import LinkError
 
