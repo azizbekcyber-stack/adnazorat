@@ -138,6 +138,30 @@ cd web && npm install && npm run build && cd ..
   `TELEGRAM_BOT_TOKEN` va `TELEGRAM_RUXSAT` (ruxsat etilgan ID'lar) bo'lishi kerak.
 - Testlar: `.venv\Scripts\python -m unittest discover -s tests -t .`
 
+## Instagram tokeni va API chegarasi
+
+**Uzoq muddatli token (60 kun).** Graph API Explorer bergan token 1–2 soat yashaydi. Uni uzoq muddatliga almashtiring:
+
+```bash
+curl -s "https://graph.facebook.com/v21.0/oauth/access_token?grant_type=fb_exchange_token\
+&client_id=APP_ID&client_secret=APP_SECRET&fb_exchange_token=QISQA_TOKEN"
+```
+
+Javobdagi `access_token` ni `.env` dagi `IG_ACCESS_TOKEN` ga yozing va serverni qayta ishga tushiring. Muddatini
+tekshirish: `curl "https://graph.facebook.com/debug_token?input_token=TOKEN&access_token=TOKEN"` (`expires_at`).
+Muddatsiz token kerak bo'lsa: Business Manager → Tizim foydalanuvchisi (System User) → "Token yaratish",
+`instagram_basic`, `pages_read_engagement`, `business_management` ruxsatlari bilan; bunday token `expires_at: 0`.
+
+Server tokenni ishga tushganda va har kuni o'zi tekshiradi. 7 kundan kam qolsa yoki token yaroqsiz bo'lsa, Panelda
+ogohlantirish chiqadi. Qo'lda: `POST /api/monitoring/ig-token/tekshir`.
+
+**So'rov chegarasi.** Ilovaning soatlik chaqiruv limiti bor (`X-App-Usage`: `call_count` 100% ga yetsa,
+`code 4 · Application request limit reached`). Barcha Instagram so'rovlari (kuzatuv, profil, qamrov, ommaviy va
+havola tekshiruvi) bitta cheklovchidan o'tadi: foiz oshgani sari so'rovlar orasi kengayadi, 80% dan oshsa kuzatuv
+oralig'i uzayadi, chegara xatosida esa barcha so'rovlar eksponensial kutish bilan to'xtaydi (1, 2, 5, 10, 20, 30,
+60 daqiqa yoki Meta aytgan vaqt). Bu paytda manbalar "kutilmoqda (API chegarasi)" holatida turadi va keyingi
+muvaffaqiyatli tekshiruvda xato yozuvi o'chadi. Profil ma'lumoti 6 soat keshlanadi.
+
 ## Tuzilma
 
 | Papka | Mazmuni |

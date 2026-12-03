@@ -41,8 +41,9 @@ def remote(mon: Any, item: dict, refresh: bool = False) -> dict:
     p = _dir(mon) / f"{item['id']}.json"
     if p.exists() and not refresh:
         cached = json.loads(p.read_text(encoding="utf-8"))
-        age = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(cached["vaqt"])
-        if age < dt.timedelta(hours=CACHE_H) and not cached.get("xato"):
+        good = cached.get("oldingi_vaqt") if cached.get("xato") else cached.get("vaqt")
+        # the page never asks again within CACHE_H hours of the last good fetch (also after a failed retry)
+        if good and dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(good) < dt.timedelta(hours=CACHE_H):
             return cached
     out: dict[str, Any] = {"vaqt": _now(), "profil": {}, "postlar": []}
     pl, user = item["platforma"], item["username"]

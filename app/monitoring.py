@@ -119,6 +119,135 @@ class SourceError(RuntimeError):
     pass
 
 
+class IgRateLimited(SourceError):
+    """Instagram Graph API rate limit (code 4 / 17 / 32 / 613, HTTP 429 or usage at 100%): nothing is wrong with the
+    source, the shared limiter waits (exponential back-off) and the next poll tries again."""
+
+    def __init__(self, message: str, until: float):
+        super().__init__(message)
+        self.until = until
+
+
+RATE_LIMIT_CODES = (4, 17, 32, 613, 80001, 80002)
+
+
+class IgLimiter:
+    """ONE limiter for every Instagram Graph API call of the process (monitor, profile, reach, bulk and link checks):
+    - reads X-App-Usage / X-Business-Use-Case-Usage after each call (call_count, total_time, total_cputime, %);
+    - spaces the calls by that usage (0 s under 50 %, 1 s under 75 %, 3 s under 90 %, 10 s above);
+    - after a rate-limit error blocks every call for an exponentially growing time (or the time Meta gives in
+      estimated_time_to_regain_access); while blocked no request is sent, so the quota is not burnt again;
+    - slow_factor(): the monitor stretches its interval when the usage is above 80 %."""
+
+    BACKOFF_S = (60, 120, 300, 600, 1200, 1800, 3600)
+
+    def __init__(self, clock=time.time, sleep=time.sleep):
+        self.lock = threading.Lock()
+        self.clock, self.sleep = clock, sleep
+        self.usage: dict[str, Any] = {}
+        self.blocked_until = 0.0
+        self.strikes = 0
+        self.last_call = 0.0
+        self.last_error: str | None = None
+
+    def percent(self) -> int:
+        vals = [v for k, v in (self.usage.get("app") or {}).items() if isinstance(v, (int, float))]
+        for entries in (self.usage.get("buc") or {}).values():
+            for e in entries if isinstance(entries, list) else [entries]:
+                vals += [e.get(k) for k in ("call_count", "total_time", "total_cputime") if isinstance(e.get(k), (int, float))]
+        return int(max(vals)) if vals else 0
+
+    def spacing(self) -> float:
+        pct = self.percent()
+        return 0.0 if pct < 50 else 1.0 if pct < 75 else 3.0 if pct < 90 else 10.0
+
+    def slow_factor(self) -> float:
+        pct = self.percent()
+        return 1.0 if pct <= 80 else 2.0 if pct < 95 else 4.0
+
+    def before(self, wait: bool = True, force: bool = False) -> None:
+        with self.lock:
+            now = self.clock()
+            if self.blocked_until > now and not force:
+                raise IgRateLimited(f"Instagram API chegarasi: {self.blocked_until - now:.0f} s dan keyin qayta urinadi",
+                                    self.blocked_until)
+            gap = self.spacing() - (now - self.last_call)
+        if gap > 0 and wait:
+            self.sleep(gap)
+        with self.lock:
+            self.last_call = self.clock()
+
+    def after(self, headers: Any, limited: bool, message: str | None = None) -> None:
+        regain_min = 0
+        with self.lock:
+            for key, name in (("app", "x-app-usage"), ("buc", "x-business-use-case-usage")):
+                raw = None
+                try:
+                    raw = headers.get(name) if headers is not None else None
+                except Exception:  # noqa: BLE001 - a mock without headers
+                    raw = None
+                if raw:
+                    try:
+                        self.usage[key] = json.loads(raw)
+                    except (ValueError, TypeError):
+                        pass
+            for entries in (self.usage.get("buc") or {}).values():
+                for e in entries if isinstance(entries, list) else [entries]:
+                    regain_min = max(regain_min, int(e.get("estimated_time_to_regain_access") or 0))
+            if limited:
+                wait = max(self.BACKOFF_S[min(self.strikes, len(self.BACKOFF_S) - 1)], regain_min * 60)
+                self.strikes += 1
+                self.blocked_until = self.clock() + wait
+                self.last_error = message
+            else:
+                self.strikes = 0
+                self.last_error = None
+                if self.blocked_until < self.clock():
+                    self.blocked_until = 0.0
+
+    def status(self) -> dict:
+        now = self.clock()
+        until = self.blocked_until if self.blocked_until > now else None
+        return {"foiz": self.percent(), "cheklangan": until is not None,
+                "keyingi_urinish": dt.datetime.fromtimestamp(until, dt.timezone.utc).isoformat(timespec="seconds")
+                if until else None, "urinishlar": self.strikes, "sabab": self.last_error,
+                "sekinlashuv": self.slow_factor(), "ilova_sarfi": self.usage.get("app")}
+
+
+IG_LIMITER = IgLimiter()
+
+
+def error_card(raw: str | None) -> dict | None:
+    """The table's error: {"qisqa", "daraja": vaqtinchalik | admin, "tur", "vaqt" (UTC, shown local), "toliq",
+    "holat"}. A rate-limited source is "kutilmoqda (API chegarasi)", not an error."""
+    if not raw:
+        return None
+    m = re.match(r"(\d{4}-\d{2}-\d{2}T\S+)\s+(.*)", raw, re.S)
+    when, text = (m.group(1), m.group(2)) if m else (None, raw)
+    c = classify_error(text) or {}
+    return {**c, "vaqt": when, "toliq": text,
+            "holat": "kutilmoqda (API chegarasi)" if c.get("tur") == "chegara" else "xato"}
+
+
+def classify_error(text: str | None) -> dict | None:
+    """A source's last error for the table: a short, plain reason; "vaqtinchalik" (yellow, retried by itself) or
+    "admin" (red, someone has to act)."""
+    if not text:
+        return None
+    t = text.lower()
+    if any(x in t for x in ("igratelimited", "chegara", "request limit", "kod 4)", "kod 17)", "kod 32)", "kod 613)",
+                            "429", "rate limit", "cheklovi")):
+        return {"tur": "chegara", "qisqa": "Instagram so'rov chegarasi — avtomatik qayta urinadi", "daraja": "vaqtinchalik"}
+    if any(x in t for x in ("kod 190)", "token", "oauthexception: error validating", "session has expired")):
+        return {"tur": "token", "qisqa": "Token muddati tugagan — admin yangilashi kerak", "daraja": "admin"}
+    if any(x in t for x in ("ignotbusiness", "kod 110)", "invalid user", "topilmadi", "does not exist",
+                            "business yoki creator")):
+        return {"tur": "topilmadi", "qisqa": "Akkaunt topilmadi", "daraja": "admin"}
+    if any(x in t for x in ("ulanib bo'lmadi", "connect", "timeout", "network", "tarmoq", "yuklanmadi")):
+        return {"tur": "tarmoq", "qisqa": "Tarmoq xatosi — avtomatik qayta urinadi", "daraja": "vaqtinchalik"}
+    return {"tur": "boshqa", "qisqa": "Tekshirishda xato", "daraja": "vaqtinchalik"}
+
+
 class IgNotBusiness(SourceError):
     pass
 
@@ -422,9 +551,12 @@ class InstagramSource:
     def _safe(self, text: str) -> str:
         return text.replace(self.token, "***") if self.token else text
 
-    def fetch(self, username: str, after_id: Any = None) -> list[dict]:
-        fields = (f"business_discovery.username({username}){{username,name,followers_count,"
-                  f"media.limit({self.limit}){{{IG_FIELDS}}}}}")
+    limiter = IG_LIMITER
+
+    def _call(self, fields: str, wait: bool = True, force: bool = False) -> tuple[Any, dict, dict]:
+        """One Graph API call through the shared limiter. -> (response, data, error); a rate limit is recorded
+        (the limiter blocks every Instagram call for a while). IgRateLimited if blocked before the call."""
+        self.limiter.before(wait=wait, force=force)
         try:
             r = self.client.get(f"{self.base}/{self.user_id}", params={"fields": fields, "access_token": self.token})
         except Exception as e:  # noqa: BLE001 - the message may contain the URL with the token
@@ -433,10 +565,23 @@ class InstagramSource:
             data = r.json()
         except ValueError:
             data = {}
+        err = (data.get("error") or {}) if isinstance(data, dict) else {}
+        limited = r.status_code == 429 or err.get("code") in RATE_LIMIT_CODES
+        self.limiter.after(getattr(r, "headers", None), limited,
+                           self._safe(f"HTTP {r.status_code}, kod {err.get('code')}: {err.get('message')}") if limited
+                           else None)
+        return r, data, err
+
+    def fetch(self, username: str, after_id: Any = None) -> list[dict]:
+        fields = (f"business_discovery.username({username}){{username,name,followers_count,"
+                  f"media.limit({self.limit}){{{IG_FIELDS}}}}}")
+        r, data, err = self._call(fields)
         if r.status_code != 200 or "error" in data:
-            err = (data.get("error") or {}) if isinstance(data, dict) else {}
-            raise SourceError(self._safe(f"Instagram API xatosi {r.status_code}: {err.get('message') or 'javob yo`q'}"
-                                         f" (kod {err.get('code')})"))
+            msg = self._safe(f"Instagram API xatosi {r.status_code}: {err.get('message') or 'javob yo`q'}"
+                             f" (kod {err.get('code')})")
+            if r.status_code == 429 or err.get("code") in RATE_LIMIT_CODES:
+                raise IgRateLimited(msg, self.limiter.blocked_until)
+            raise SourceError(msg)
         bd = data.get("business_discovery") or {}
         if bd.get("name"):
             self.titles[username] = bd["name"]
@@ -445,25 +590,21 @@ class InstagramSource:
         media = (bd.get("media") or {}).get("data") or []
         return sorted((_ig_post(username, m) for m in media if m.get("id")), key=lambda p: p["sana"])
 
-    RATE_LIMIT_CODES = (4, 17, 32, 613, 80001, 80002)
-    RATE_LIMIT_WAITS = (30.0, 60.0, 120.0)  # Graph API "too many calls": wait and try again
+    RATE_LIMIT_CODES = RATE_LIMIT_CODES
+    RATE_LIMIT_WAITS = (30.0, 60.0, 120.0)  # Graph API "too many calls": wait and try again (bulk checks)
 
     def _get_with_retry(self, fields: str, log: Callable[[str], None] | None = None, retry: bool = True) -> dict:
         """One Business Discovery call; HTTP 429 or a rate-limit code -> wait (RATE_LIMIT_WAITS) and retry, the
         reason in the log. SourceError after the last try or on any other error."""
         for attempt in range(len(self.RATE_LIMIT_WAITS) + 1):
-            try:
-                r = self.client.get(f"{self.base}/{self.user_id}", params={"fields": fields, "access_token": self.token})
-            except Exception as e:  # noqa: BLE001 - the message may contain the URL with the token
-                raise SourceError(self._safe(f"Instagram API'ga ulanib bo'lmadi: {type(e).__name__}")) from None
-            try:
-                data = r.json()
-            except ValueError:
-                data = {}
-            err = (data.get("error") or {}) if isinstance(data, dict) else {}
+            # after our own wait the next attempt goes even though the shared block is longer (a bulk check keeps
+            # going); a page (retry=False) never waits and is refused while blocked
+            r, data, err = self._call(fields, wait=retry, force=retry and attempt > 0)
             if r.status_code == 200 and not err:
                 return data
             limited = r.status_code == 429 or err.get("code") in self.RATE_LIMIT_CODES
+            msg = self._safe(f"Instagram API xatosi {r.status_code}: {err.get('message') or 'javob yo`q'}"
+                             f" (kod {err.get('code')})")
             if limited and retry and attempt < len(self.RATE_LIMIT_WAITS):
                 wait = self.RATE_LIMIT_WAITS[attempt]
                 if log:
@@ -471,9 +612,10 @@ class InstagramSource:
                         f"{self._safe(str(err.get('message') or ''))[:80]}): {wait:.0f} s kutib qayta urinish")
                 self._sleep(wait)
                 continue
-            raise SourceError(self._safe(f"Instagram API xatosi {r.status_code}: {err.get('message') or 'javob yo`q'}"
-                                         f" (kod {err.get('code')})"))
-        raise SourceError("Instagram API cheklovi: qayta urinishlar tugadi")
+            if limited:
+                raise IgRateLimited(msg, self.limiter.blocked_until)
+            raise SourceError(msg)
+        raise IgRateLimited("Instagram API cheklovi: qayta urinishlar tugadi", self.limiter.blocked_until)
 
     def media_count(self, username: str) -> int | None:
         data = self._get_with_retry(f"business_discovery.username({username}){{media_count}}")
@@ -507,15 +649,7 @@ class InstagramSource:
     def verify(self, username: str) -> dict:
         """Before adding: is it a Business/Creator account? -> {"nomi", "obunachilar"}. IgNotBusiness otherwise."""
         fields = f"business_discovery.username({username}){{username,name,followers_count}}"
-        try:
-            r = self.client.get(f"{self.base}/{self.user_id}", params={"fields": fields, "access_token": self.token})
-        except Exception as e:  # noqa: BLE001 - the message may contain the URL with the token
-            raise SourceError(self._safe(f"Instagram API'ga ulanib bo'lmadi: {type(e).__name__}")) from None
-        try:
-            data = r.json()
-        except ValueError:
-            data = {}
-        err = data.get("error") if isinstance(data, dict) else None
+        r, data, err = self._call(fields, wait=False)
         if r.status_code == 200 and not err and data.get("business_discovery"):
             bd = data["business_discovery"]
             return {"nomi": bd.get("name") or bd.get("username") or username, "obunachilar": bd.get("followers_count")}
@@ -1046,6 +1180,11 @@ class Monitor:
                 posts = feed.source.fetch(ch, after, seen=seen)
             else:
                 posts = feed.source.fetch(ch, after)
+        except IgRateLimited as e:  # not the source's fault: it waits for the API, retried by itself
+            if self.registry is not None:
+                self.registry.record(feed.platform, ch, error=f"IgRateLimited: {str(e)[:200]}")
+            counts["kutilmoqda"] = counts.get("kutilmoqda", 0) + 1
+            return
         except Exception as e:  # noqa: BLE001 - one channel's error does not stop the others
             self._error(f"{feed.platform}/{ch}: {type(e).__name__}: {str(e)[:200]}")
             if self.registry is not None:
@@ -1866,9 +2005,47 @@ class Monitor:
                                 "oldin": before, "keyin": after}, ensure_ascii=False) + "\n")
 
     # -- background loop --
+    TOKEN_WARN_DAYS = 7
+
+    def check_token(self) -> dict | None:
+        """The Instagram token's expiry (Graph API /debug_token): at start and once a day. Fewer than TOKEN_WARN_DAYS
+        days left, or an invalid token -> the dashboard warns. -> the status row (also in status["ig_token"])."""
+        src = self.platform_sources.get("instagram")
+        token = getattr(src, "token", None)
+        if not token or not hasattr(src, "client"):
+            return None
+        row: dict[str, Any] = {"tekshirildi": _now()}
+        try:
+            IG_LIMITER.before(wait=False)
+            r = src.client.get(f"{src.base.rsplit('/', 1)[0]}/debug_token",
+                               params={"input_token": token, "access_token": token})
+            data = r.json() if hasattr(r, "json") else {}
+            err = (data.get("error") or {}) if isinstance(data, dict) else {}
+            limited = r.status_code == 429 or err.get("code") in RATE_LIMIT_CODES
+            IG_LIMITER.after(getattr(r, "headers", None), limited)
+            if err:
+                row.update({"xato": src._safe(f"kod {err.get('code')}: {err.get('message')}")[:200],
+                            "yaroqli": None if limited else False})
+            else:
+                d = data.get("data") or {}
+                exp = int(d.get("expires_at") or 0)
+                row.update({"yaroqli": bool(d.get("is_valid")), "muddatsiz": exp == 0,
+                            "tugaydi": dt.datetime.fromtimestamp(exp, dt.timezone.utc).isoformat(timespec="seconds")
+                            if exp else None,
+                            "qolgan_kun": round((exp - time.time()) / 86400, 1) if exp else None})
+        except IgRateLimited as e:
+            row.update({"xato": str(e), "yaroqli": None})
+        except Exception as e:  # noqa: BLE001 - network: checked again tomorrow
+            row.update({"xato": f"{type(e).__name__}: {str(e)[:120]}", "yaroqli": None})
+        row["ogohlantirish"] = (row.get("yaroqli") is False or (row.get("qolgan_kun") is not None
+                                                               and row["qolgan_kun"] < self.TOKEN_WARN_DAYS))
+        self.status["ig_token"] = row
+        return row
+
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
             return
+        threading.Thread(target=self.check_token, name="ig-token", daemon=True).start()
         self._stop.clear()
         self._thread = threading.Thread(target=self._loop, name="kuzatuv", daemon=True)
         self._thread.start()
@@ -1890,7 +2067,12 @@ class Monitor:
                     self.check_originals()
                 except Exception as e:  # noqa: BLE001
                     self._error(f"asl postlar: {type(e).__name__}: {e}")
-            wait = max(5.0, self.interval_min * 60)
+            if (self.status.get("ig_token") or {}).get("tekshirildi", "") < (
+                    dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)).isoformat():
+                self.check_token()
+            factor = IG_LIMITER.slow_factor() if any(f.platform == "instagram" for f in self.feeds) else 1.0
+            wait = max(5.0, self.interval_min * 60) * factor
+            self.status["sekinlashuv"] = factor  # Instagram usage above 80 %: the monitor polls less often
             self.status["keyingi"] = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=wait)).isoformat(
                 timespec="seconds")
             self._stop.wait(wait)
@@ -1960,7 +2142,8 @@ class Monitor:
                     "oxirgi_tekshiruv": item.get("oxirgi_tekshiruv") or row["oxirgi_tekshiruv"],
                     "username": item["username"], "nom": item.get("nom"), "izoh": item.get("izoh"),
                     "qoshgan": item.get("qoshgan"), "qoshilgan_vaqt": item.get("qoshilgan_vaqt"),
-                    "oxirgi_xato": item.get("oxirgi_xato"), "til": item.get("til") or "aralash",
+                    "oxirgi_xato": item.get("oxirgi_xato"), "xato": error_card(item.get("oxirgi_xato")),
+                    "til": item.get("til") or "aralash",
                     "turi": item.get("turi") or "bloger",
                     "bildirishnomalar": n})
         return row

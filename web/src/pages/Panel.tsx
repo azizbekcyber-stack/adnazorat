@@ -9,7 +9,7 @@ import { ScanButton } from '../components/ScanButton'
 import { KindBadge } from '../components/PostKind'
 import { EmptyState, Card, SectionTitle, ErrorBlock, Loading } from '../components/ui'
 import { SEVERITY_CLASS } from '../lib/severity'
-import { duration, relativeTime, num, shortNumber } from '../lib/format'
+import { duration, localTime, relativeTime, num, shortNumber } from '../lib/format'
 import {
   getAlert,
   getAlerts,
@@ -101,6 +101,7 @@ export function Panel() {
       </div>
 
       {error && <ErrorBlock>{error}</ErrorBlock>}
+      {m?.status && <ApiWarnings status={m.status} />}
       {offline ? (
         <EmptyState title="Server bilan aloqa yo'q">
           Panel faqat serverdagi haqiqiy ma'lumotni ko'rsatadi. Server ishga tushgach, sahifa o'zi yangilanadi.
@@ -132,6 +133,36 @@ export function Panel() {
         </Link>
       </div>
     </div>
+  )
+}
+
+/** Instagram tokeni (7 kundan kam qolsa yoki yaroqsiz) va API chegarasi ogohlantirishlari. */
+function ApiWarnings({ status }: { status: MonitoringStatus }) {
+  const t = status.ig_token
+  const api = status.instagram_api
+  return (
+    <>
+      {t?.ogohlantirish && (
+        <div role="alert" className="rounded-xl border border-qizil/40 bg-qizil-bg px-4 py-3 text-sm text-slate-800">
+          <b className="text-qizil">
+            {t.yaroqli === false ? 'Instagram tokeni yaroqsiz' : `Instagram tokeni ${Math.max(0, Math.floor(t.qolgan_kun ?? 0))} kunda tugaydi`}
+          </b>
+          {t.tugaydi && ` (${localTime(t.tugaydi)})`}. Admin uzoq muddatli tokenni .env dagi IG_ACCESS_TOKEN ga yozishi kerak
+          (README: «Instagram tokeni»).
+        </div>
+      )}
+      {api?.cheklangan && (
+        <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <b>Instagram API vaqtincha cheklangan</b> (ilova sarfi {api.foiz}%).{' '}
+          {api.keyingi_urinish && `Keyingi urinish ${localTime(api.keyingi_urinish)} da.`} Manbalar kutilmoqda, xato emas.
+        </div>
+      )}
+      {!api?.cheklangan && (status.sekinlashuv ?? 1) > 1 && (
+        <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Instagram API sarfi {api?.foiz}%: kuzatuv oralig'i {status.sekinlashuv} marta uzaytirildi.
+        </div>
+      )}
+    </>
   )
 }
 

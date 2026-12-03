@@ -242,7 +242,10 @@ class TestRateLimit(unittest.TestCase):
             def get(self, url, params=None):
                 return answers.pop(0)
 
+        from app.monitoring import IgLimiter
+
         src = InstagramSource("1", "TOKEN", client=Client())
+        src.limiter = IgLimiter(sleep=lambda s: None)  # its own limiter: the process-wide one is not blocked
         waits, logs = [], []
         src._sleep = waits.append
         posts, nxt = src.fetch_page("brand.uz", log=logs.append)

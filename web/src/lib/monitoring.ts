@@ -32,6 +32,7 @@ export interface MonitoringSource {
   ochiq_qizil?: number
   ochiq_sariq?: number
   bildirishnomasiz?: number // noaniq post: tahlilda SARIQ/QIZIL, bildirishnoma yo'q
+  xato?: SourceErrorInfo | null // oxirgi xato, tushunarli shaklda (keyingi muvaffaqiyatli tekshiruvda tozalanadi)
   ehtimol?: number // yashirin reklama ehtimoli: to'lov faktini aniqlash kerak
   // Manbalarni boshqarish (server registri; namunada yo'q)
   username?: string
@@ -498,6 +499,34 @@ export interface MonitoringStatus {
     toxtatilmoqda?: boolean // "To'xtatish" bosildi: joriy post tugashi kutilmoqda
     toxtatildi?: boolean // oxirgi tekshiruv oxirigacha bormadi
   }
+  sekinlashuv?: number // Instagram sarfi 80% dan oshsa kuzatuv oralig'i shuncha marta uzaytirilgan
+  instagram_api?: {
+    foiz: number // X-App-Usage / X-Business-Use-Case-Usage eng kattasi
+    cheklangan: boolean
+    keyingi_urinish: string | null
+    urinishlar: number
+    sabab: string | null
+    sekinlashuv: number
+  }
+  ig_token?: {
+    tekshirildi: string
+    yaroqli: boolean | null
+    muddatsiz?: boolean
+    tugaydi?: string | null
+    qolgan_kun?: number | null
+    xato?: string
+    ogohlantirish: boolean
+  }
+}
+
+/** Manbaning oxirgi xatosi (server: monitoring.error_card): qisqa yozuv; to'liq matn faqat ⓘ ichida. */
+export interface SourceErrorInfo {
+  tur: 'chegara' | 'token' | 'topilmadi' | 'tarmoq' | 'boshqa'
+  qisqa: string
+  daraja: 'vaqtinchalik' | 'admin'
+  vaqt: string | null
+  toliq: string
+  holat: string
 }
 
 /** Serverdan holat; server yo'q bo'lsa null (namuna raqami ko'rsatilmaydi). */

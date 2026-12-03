@@ -124,3 +124,12 @@ export function shortNumber(n: number): string {
   if (n >= 10_000) return `${Math.round(n / 1000)} ming`
   return num(n)
 }
+
+/** Mahalliy vaqt: bugun bo'lsa "22:54", aks holda sana bilan. */
+export function localTime(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const hm = d.toLocaleTimeString('uz', { hour: '2-digit', minute: '2-digit' })
+  return d.toDateString() === new Date().toDateString() ? hm : `${d.toLocaleDateString('uz')} ${hm}`
+}

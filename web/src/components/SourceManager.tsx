@@ -1,8 +1,8 @@
 // Kuzatiladigan manbalarni boshqarish: qo'shish, yoqish/o'chirish, izoh, til. Serverda ADMIN_TOKEN bo'lmasa (demo)
 // kalitsiz; bo'lsa, kalit maydoni server 401 qaytarganda ochiladi. Har amal serverda audit logga yoziladi. Manba butunlay o'chirilmaydi: faolsizlantiriladi, tarixi qoladi.
 import { Link } from 'react-router'
-import { useState, type FormEvent } from 'react'
-import { relativeTime, shortNumber } from '../lib/format'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { localTime, relativeTime, shortNumber } from '../lib/format'
 import {
   getAdmin,
   saveAdmin,
@@ -14,11 +14,14 @@ import {
   type MonitoringSource,
   type SourceLanguage,
   type SourceKind,
+  getMonitoringStatus,
+  type MonitoringStatus,
 } from '../lib/monitoring'
 import { PlatformIcon } from './Platform'
 import { ScanButton } from './ScanButton'
 import { BulkCheckDialog } from './BulkCheckDialog'
 import { Card, INPUT, Button } from './ui'
+import { SourceErrorLabel } from './SourceError'
 
 type Pf = 'telegram' | 'instagram'
 
@@ -35,6 +38,10 @@ export function SourceManager({ sources, sample }: { sources: MonitoringSource[]
   const [result, setResult] = useState<{ text: string; warn?: string | null } | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [bulkIds, setBulkIds] = useState<string[] | null>(null) // ommaviy tekshiruv oynasi
+  const [api, setApi] = useState<MonitoringStatus['instagram_api'] | null>(null)
+  useEffect(() => {
+    getMonitoringStatus().then((st) => setApi(st?.instagram_api ?? null), () => setApi(null))
+  }, [sources])
 
   if (sample) {
     return (
@@ -240,6 +247,18 @@ export function SourceManager({ sources, sample }: { sources: MonitoringSource[]
         </div>
       )}
 
+      {(() => {
+        const limited = order.filter((m) => m.xato?.tur === 'chegara')
+        if (limited.length < 2) return null
+        return (
+          <div role="status" className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <b>Instagram API vaqtincha cheklangan ({limited.length} manba).</b>{' '}
+            {api?.keyingi_urinish ? `Keyingi urinish ${localTime(api.keyingi_urinish)} da.` : 'Avtomatik qayta urinadi.'}
+            {api?.foiz ? ` Ilova sarfi: ${api.foiz}%.` : ''} Manbalar xato emas — kutilmoqda.
+          </div>
+        )
+      })()}
+
       {order.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -320,15 +339,21 @@ export function SourceManager({ sources, sample }: { sources: MonitoringSource[]
                             {m.oxirgi_tekshiruv ? relativeTime(m.oxirgi_tekshiruv) : 'hali tekshirilmagan'} · {m.bildirishnomalar ?? 0} bildirishnoma
                           </span>
                         </div>
-                        {m.oxirgi_xato && <div className="mt-1 text-xs break-words text-qizil lg:hidden">{m.oxirgi_xato}</div>}
+                        {m.xato && (
+                          <div className="mt-1 lg:hidden">
+                            <SourceErrorLabel e={m.xato} />
+                          </div>
+                        )}
                       </div>
                     </div>
                   </td>
                   <td className="hidden py-2 pr-3 md:table-cell">
                     <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${m.faol ? 'bg-yashil-bg text-yashil' : 'bg-slate-100 text-slate-500'}`}
+                      className={`rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${
+                        !m.faol ? 'bg-slate-100 text-slate-500' : m.xato?.tur === 'chegara' ? 'bg-amber-50 text-amber-800' : 'bg-yashil-bg text-yashil'
+                      }`}
                     >
-                      {m.faol ? 'Kuzatilmoqda' : 'Faol emas'}
+                      {!m.faol ? 'Faol emas' : m.xato?.tur === 'chegara' ? 'Kutilmoqda (API)' : 'Kuzatilmoqda'}
                     </span>
                   </td>
                   <td className="hidden py-2 pr-3 md:table-cell">
@@ -356,22 +381,20 @@ export function SourceManager({ sources, sample }: { sources: MonitoringSource[]
                   <td className="hidden py-2 pr-3 whitespace-nowrap text-slate-600 md:table-cell">
                     {m.oxirgi_tekshiruv ? relativeTime(m.oxirgi_tekshiruv) : <span className="text-slate-400">—</span>}
                   </td>
-                  <td className="hidden max-w-xs truncate py-2 pr-3 text-xs text-qizil lg:table-cell" title={m.oxirgi_xato ?? undefined}>
-                    {m.oxirgi_xato ?? <span className="text-slate-400">—</span>}
+                  <td className="hidden max-w-56 py-2 pr-3 lg:table-cell">
+                    <SourceErrorLabel e={m.xato} />
                   </td>
                   <td className="hidden py-2 pr-3 text-right tabular-nums md:table-cell">{m.bildirishnomalar ?? 0}</td>
-                  <td className="py-2 text-right align-top whitespace-nowrap md:align-middle">
-                    <Button variant="oddiy" className="px-2.5! py-1!" onClick={() => setBulkIds([m.id])}>
-                      Tekshirish
-                    </Button>
-                    <Button
-                      variant={m.faol ? 'oddiy' : 'ikkinchi'}
-                      className="px-2.5! py-1!"
-                      loading={busy === m.id}
-                      onClick={() => activate(m, !m.faol)}
-                    >
-                      {m.faol ? "To'xtatish" : 'Yoqish'}
-                    </Button>
+                  <td className="w-10 py-2 text-right align-top md:align-middle">
+                    <RowMenu
+                      label={m.nomi}
+                      busy={busy === m.id}
+                      items={[
+                        { text: 'Tekshirish', onClick: () => setBulkIds([m.id]) },
+                        { text: m.faol ? "Kuzatuvni to'xtatish" : 'Kuzatuvni yoqish', onClick: () => activate(m, !m.faol) },
+                        { text: 'Profil', to: `/manba/${m.id}` },
+                      ]}
+                    />
                   </td>
                 </tr>
               ))}
@@ -380,5 +403,61 @@ export function SourceManager({ sources, sample }: { sources: MonitoringSource[]
         </div>
       )}
     </Card>
+  )
+}
+
+/** Qator amallari ⋯ menyusida: jadval eniga sig'adi, tugmalar kesilmaydi. */
+function RowMenu({
+  label,
+  busy,
+  items,
+}: {
+  label: string
+  busy: boolean
+  items: { text: string; onClick?: () => void; to?: string }[]
+}) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => box.current && !box.current.contains(e.target as Node) && setOpen(false)
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [open])
+  return (
+    <div ref={box} className="relative inline-block">
+      <button
+        type="button"
+        aria-label={`${label}: amallar`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        disabled={busy}
+        onClick={() => setOpen(!open)}
+        className="rounded-md px-2 py-1 text-lg leading-none text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50"
+      >
+        {busy ? '…' : '⋯'}
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 z-20 mt-1 w-48 rounded-lg border border-slate-200 bg-white py-1 text-left shadow-lg">
+          {items.map((it) =>
+            it.to ? (
+              <Link key={it.text} role="menuitem" to={it.to} className="block px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">
+                {it.text}
+              </Link>
+            ) : (
+              <button
+                key={it.text}
+                type="button"
+                role="menuitem"
+                onClick={() => (setOpen(false), it.onClick?.())}
+                className="block w-full px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-50"
+              >
+                {it.text}
+              </button>
+            ),
+          )}
+        </div>
+      )}
+    </div>
   )
 }

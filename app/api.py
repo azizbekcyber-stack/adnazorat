@@ -2180,9 +2180,21 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
     @app.get("/api/monitoring/status", tags=["kuzatuv"])
     def monitoring_status() -> dict:
         """Manba (telethon | web | demo), kanallar, oxirgi va keyingi tekshiruv, xatolar."""
+        from .monitoring import IG_LIMITER
+
         mon = svc.get_monitor()
         mon._refresh_status()
-        return mon.status
+        return {**mon.status, "instagram_api": IG_LIMITER.status()}
+
+    @app.post("/api/monitoring/ig-token/tekshir", tags=["kuzatuv"])
+    def monitoring_check_token(request: Request) -> dict:
+        """Instagram tokenining muddati (Graph API /debug_token). Server ishga tushganda va har kuni o'zi ham
+        tekshiradi. ADMIN_TOKEN."""
+        admin(request)
+        row = svc.get_monitor().check_token()
+        if row is None:
+            raise HTTPException(422, "Instagram API sozlanmagan (IG_ACCESS_TOKEN)")
+        return row
 
     @app.post("/api/monitoring/poll", tags=["kuzatuv"])
     def monitoring_poll(request: Request,
