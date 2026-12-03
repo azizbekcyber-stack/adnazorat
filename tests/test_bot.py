@@ -385,6 +385,67 @@ class TestBotSurvives(unittest.TestCase):
         self.assertNotIn(TOKEN, "".join(world.sent_texts()))
 
 
+class TestBotWorkers(unittest.TestCase):
+    """T2 (docs/17): updates of different users run side by side; one user's updates in order, one at a time."""
+
+    def setUp(self):
+        import threading
+
+        from app.bot import Bot
+
+        self.release = threading.Event()
+        self.world = FakeWorld()
+        self.started = []
+
+        def slow_api(request):
+            if request.url.host == "127.0.0.1":
+                text = json.loads(request.content)["matn"]
+                self.started.append(text)
+                if text.startswith("sekin"):
+                    self.release.wait(5)  # a long video analysis
+            return self.world(request)
+
+        self.bot = Bot(TOKEN, {42, 43}, client=httpx.Client(transport=httpx.MockTransport(slow_api)))
+
+    def tearDown(self):
+        self.release.set()
+        self.bot.pool.shutdown(wait=True)
+
+    @staticmethod
+    def wait_for(cond, timeout=5.0):
+        import time
+
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            if cond():
+                return True
+            time.sleep(0.01)
+        return False
+
+    def answers(self):
+        return len(self.world.telegram("sendMessage"))
+
+    def test_two_accounts_side_by_side(self):
+        self.bot.dispatch(_msg("sekin video", user=42))
+        self.bot.dispatch(_msg("tez matn", user=43))
+        self.assertTrue(self.wait_for(lambda: self.answers() == 1))  # 43 is answered while 42 still waits
+        self.assertEqual(set(self.started), {"sekin video", "tez matn"})
+        self.release.set()
+        self.assertTrue(self.wait_for(lambda: self.answers() == 2))
+
+    def test_one_account_stays_in_order(self):
+        import time
+
+        self.bot.dispatch(_msg("sekin birinchi", user=42))
+        self.bot.dispatch(_msg("ikkinchi", user=42))
+        self.assertTrue(self.wait_for(lambda: self.started == ["sekin birinchi"]))
+        time.sleep(0.2)
+        self.assertEqual(self.started, ["sekin birinchi"])  # the second waits for the first
+        self.release.set()
+        self.assertTrue(self.wait_for(lambda: self.answers() == 2))
+        self.assertEqual(self.started, ["sekin birinchi", "ikkinchi"])
+        self.assertEqual(self.bot.queues, {})  # nothing left behind
+
 if __name__ == "__main__":
     unittest.main()
 

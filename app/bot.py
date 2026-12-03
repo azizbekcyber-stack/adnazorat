@@ -33,8 +33,11 @@ from __future__ import annotations
 import logging
 import os
 import re
+import threading
 import time
 import traceback
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from urllib.parse import quote
 
@@ -72,6 +75,7 @@ CITIZEN_HELP = ("Reklama haqida shikoyat qilish uchun yuboring:\n"
 EVIDENCE_ASK = "\n\nDalilni shu yerga yuboring (rasm yoki matn). Bekor qilish: /bekor"
 EVIDENCE_WAIT_S = 1800.0  # a SARIQ draft waits this long for the citizen's evidence
 OUTBOX_EVERY_S = 10  # getUpdates long-poll timeout: the outbox is read between polls
+WORKERS = 4  # updates handled at the same time (different users); one user's updates stay in order
 SHORT_DETAIL = (400, 403, 404, 409, 413, 415, 422, 502)  # the API's own short Uzbek message is shown as is
 
 log = logging.getLogger("ai17.bot")
@@ -201,6 +205,11 @@ class Bot:
         self._admin_token = admin_token or None
         self.waiting: dict[int, tuple[str, float]] = {}  # citizen -> (SARIQ draft waiting for evidence, deadline)
         self.recent: dict[int, list[float]] = {}  # citizen -> times of materials today (checked before downloads)
+        # updates run in WORKERS threads (docs/17, T2): one citizen's video does not keep everybody waiting. Each
+        # user has a queue with at most one worker on it: their messages are handled one by one, in order.
+        self.pool = ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="bot")
+        self.queues: dict[Any, deque] = {}
+        self.queues_lock = threading.Lock()
 
     # ------------------------------------------------------------------ Telegram
     def _hide(self, text: str) -> str:
@@ -594,8 +603,37 @@ class Bot:
                           allowed_updates=["message", "callback_query"]) or []
         for u in updates:
             self.offset = max(self.offset, int(u["update_id"]) + 1)
-            self.handle(u)
+            self.dispatch(u)
         return len(updates)
+
+    @staticmethod
+    def _user_of(update: dict) -> Any:
+        src = update.get("message") or update.get("callback_query") or {}
+        return (src.get("from") or {}).get("id")
+
+    def dispatch(self, update: dict) -> None:
+        """Queue the update behind the same user's earlier ones; start a worker if that user has none."""
+        user = self._user_of(update)
+        with self.queues_lock:
+            q = self.queues.setdefault(user, deque())
+            q.append(update)
+            if len(q) > 1:
+                return  # this user's worker takes it after the earlier ones
+        self.pool.submit(self._drain, user)
+
+    def _drain(self, user: Any) -> None:
+        while True:
+            with self.queues_lock:
+                update = self.queues[user][0]
+            try:
+                self.handle(update)  # never raises (X6)
+            finally:
+                with self.queues_lock:
+                    q = self.queues[user]
+                    q.popleft()
+                    if not q:
+                        del self.queues[user]
+                        return
 
     def run(self) -> None:
         mode = ("OCHIQ REJIM: ruxsat ro'yxatidan tashqaridagi har kim fuqaro (shikoyat darvozasi)" if self.citizens
