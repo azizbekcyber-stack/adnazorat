@@ -785,7 +785,7 @@ class TestPollButton(Base):
         self.assertEqual(m.seen["demo_kanal"], [4])
         self.assertFalse(m.status["tekshirilmoqda"])
         self.assertEqual(m.status["jarayon"], {"jami": 1, "tayyor": 1, "joriy": None, "har_manbadan": 1,
-                                                 "toxtatildi": False})
+                                                 "toxtatildi": False, "manba": "tugma"})
 
     def test_second_start_while_running_is_refused(self):
         m = self.monitor(FakeSource(POSTS))
@@ -843,3 +843,108 @@ class TestPollStop(Base):
 
         self.svc.monitor = self.monitor(FakeSource(POSTS))
         self.assertEqual(TestClient(self.app).post("/api/monitoring/poll/stop").status_code, 409)
+
+
+class TestMonitorMode(Base):
+    """Manual (default): no background work. Automatic: every N minutes. Saved on the server, audited."""
+
+    def mode_monitor(self, posts=POSTS, channels=("demo_kanal",)):
+        from app.monitoring import Monitor
+
+        return Monitor(self.svc, self.mdir, channels=list(channels), source=FakeSource(posts))
+
+    def test_manual_is_the_default_and_starts_nothing(self):
+        import time as _t
+
+        with mock.patch.dict(os.environ, {"KUZATUV": ""}):
+            m = self.mode_monitor()
+        self.assertEqual(m.mode["rejim"], "qolda")
+        with mock.patch.object(m, "poll_once") as poll, mock.patch.object(m, "check_originals") as orig, \
+                mock.patch.object(m, "check_token") as tok:
+            m.apply_mode()
+            _t.sleep(0.2)
+        self.assertIsNone(m._thread)  # no loop thread at all
+        poll.assert_not_called()
+        orig.assert_not_called()
+        tok.assert_not_called()
+        self.assertFalse(m.status["ishlayapti"])
+
+    def test_env_is_only_the_first_value_saved_mode_wins(self):
+        with mock.patch.dict(os.environ, {"KUZATUV": "1"}):
+            m = self.mode_monitor()
+            self.assertEqual(m.mode["rejim"], "avtomatik")  # no saved setting yet: .env gives the first value
+            m.set_mode("qolda", who="Ali", ip="10.0.0.1")
+            m2 = self.mode_monitor()  # "server restart"
+        self.assertEqual(m2.mode["rejim"], "qolda")
+        self.assertEqual(m2.mode["kim"], "Ali")
+        rows = [json.loads(x) for x in (self.mdir / "audit.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([(r["amal"], r["kim"], r["ip"], r["oldin"]["rejim"], r["keyin"]["rejim"]) for r in rows],
+                         [("kuzatuv_rejimi", "Ali", "10.0.0.1", "avtomatik", "qolda")])
+
+    def test_automatic_polls_and_manual_stops_the_loop(self):
+        import threading
+        import time as _t
+
+        m = self.mode_monitor()
+        polled = threading.Event()
+
+        def fake_poll(*a, **kw):
+            polled.set()
+            return {}
+
+        with mock.patch.object(m, "poll_once", side_effect=fake_poll), \
+                mock.patch.object(m, "check_originals", return_value=[]), mock.patch.object(m, "check_token"):
+            m.set_mode("avtomatik", 5, who="Ali")
+            self.assertTrue(polled.wait(3))
+            for _ in range(60):
+                if m.status.get("keyingi"):
+                    break
+                _t.sleep(0.05)
+            self.assertTrue(m.status["ishlayapti"])
+            self.assertTrue(m.status["keyingi"])  # the next check in ~5 minutes
+            m.set_mode("qolda", who="Ali")
+            m._thread.join(3)
+        self.assertFalse(m._thread.is_alive())
+        self.assertFalse(m.status["ishlayapti"])
+        self.assertIsNone(m.status["keyingi"])
+
+    def test_manual_mode_cancels_the_automatic_check_after_its_current_post(self):
+        m = self.mode_monitor(POSTS[1:], channels=("a", "b"))
+        real = self.svc.analyze_text
+
+        def analyse_then_switch(*a, **kw):
+            m.set_mode("qolda", who="Ali")  # switched off while the first post is analysed
+            return real(*a, **kw)
+
+        with mock.patch.object(self.svc, "analyze_text", side_effect=analyse_then_switch) as spy:
+            m.status["tekshirilmoqda"] = True  # set_mode sees the running automatic check
+            m.poll_once(source="avtomatik")
+        self.assertEqual(spy.call_count, 1)
+        self.assertTrue(m.status["jarayon"]["toxtatildi"])
+        self.assertFalse(m.status["tekshirilmoqda"])
+
+    def test_originals_check_stops(self):
+        import threading
+
+        m = self.mode_monitor()
+        m.poll_once()
+        stop = threading.Event()
+        stop.set()
+        with mock.patch.object(m, "original_exists") as ex:
+            self.assertEqual(m.check_originals(stop=stop), [])
+        ex.assert_not_called()
+
+    def test_api_mode(self):
+        from fastapi.testclient import TestClient
+
+        m = self.mode_monitor()
+        self.svc.monitor = m
+        c = TestClient(self.app)
+        with mock.patch.object(m, "start"):
+            r = c.post("/api/monitoring/rejim", json={"rejim": "avtomatik", "daqiqa": 15},
+                       headers={"X-Admin-Ism": "Ali"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(c.get("/api/monitoring/status").json()["rejim"]["daqiqa"], 15)
+        self.assertEqual(c.post("/api/monitoring/rejim", json={"rejim": "har_doim"}).status_code, 422)
+        self.assertEqual(c.post("/api/monitoring/rejim", json={"rejim": "avtomatik", "daqiqa": 0}).status_code, 422)
+        m.set_mode("qolda")

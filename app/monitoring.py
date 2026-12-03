@@ -1030,6 +1030,9 @@ class Monitor:
                        "interval_daqiqa": self.interval_min}
         self._refresh_status()
         self._stop = threading.Event()
+        self._wake = threading.Event()  # set_mode(): the loop's wait is recomputed (new interval) or ended
+        self.mode = self._load_mode()
+        self.status["rejim"] = self.mode
         self._thread: threading.Thread | None = None
         self._poll_thread: threading.Thread | None = None
         self._cancel = threading.Event()
@@ -1126,7 +1129,7 @@ class Monitor:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     # -- one poll --
-    def poll_once(self, limit: int | None = None) -> dict:
+    def poll_once(self, limit: int | None = None, source: str = "tugma") -> dict:
         """Fetch new posts of every channel/account, filter, analyse. -> counts.
         limit: only the newest `limit` posts of each source (the dashboard button: limit=1); a post already in
         seen.json is never analysed again, so pressing the button twice analyses nothing new."""
@@ -1139,7 +1142,8 @@ class Monitor:
             jobs = [(feed, ch) for feed in feeds for ch in feed.channels]
             self._cancel.clear()
             self.status.update({"tekshirilmoqda": True, "boshlangan": _now(), "jarayon": {"jami": len(jobs), "tayyor": 0,
-                                "joriy": None, "har_manbadan": limit, "toxtatildi": False}})
+                                "joriy": None, "har_manbadan": limit, "toxtatildi": False,
+                                "manba": source}})
             try:
                 for i, (feed, ch) in enumerate(jobs):
                     if self._cancel.is_set():
@@ -1174,6 +1178,12 @@ class Monitor:
 
         def run():
             try:
+                if (self.status.get("ig_token") or {}).get("tekshirildi", "") < (
+                        dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)).isoformat():
+                    try:
+                        self.check_token()
+                    except Exception:  # noqa: BLE001 - shown in the status by check_token itself
+                        pass
                 self.status["oxirgi_natija"] = self.poll_once(limit)
             except Exception as e:  # noqa: BLE001 - the error is shown in the status
                 self._error(f"qo'lda tekshiruv: {type(e).__name__}: {e}")
@@ -1780,12 +1790,15 @@ class Monitor:
     ORIGINAL_CHECK_DAYS = 7
     ORIGINAL_CHECK_EVERY_H = 6.0
 
-    def check_originals(self, days: int | None = None, who: str = "tizim") -> list[dict]:
+    def check_originals(self, days: int | None = None, who: str = "tizim",
+                        stop: threading.Event | None = None) -> list[dict]:
         """The posts of the last `days` days' alerts: still published? A deleted one is marked on the alert
         ("Asl post o'chirilgan · dalil arxivda saqlangan") and written to the audit log. -> one row per alert."""
         since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days or self.ORIGINAL_CHECK_DAYS)).isoformat()
         out = []
         for a in self._alerts_raw():
+            if (stop is not None and stop.is_set()) or self._cancel.is_set():  # manual mode / "To'xtatish"
+                return out
             if (a.get("yaratilgan") or "") < since or (a.get("asl_post") or {}).get("holat") == "ochirilgan":
                 continue
             ok = self.original_exists(a)
@@ -2065,41 +2078,110 @@ class Monitor:
         self.status["ig_token"] = row
         return row
 
+    # -- monitoring mode: manual (default) or automatic every N minutes (monitoring/sozlamalar.json) --
+    MODES = ("qolda", "avtomatik")
+
+    def _load_mode(self) -> dict:
+        """The saved mode wins; .env KUZATUV=1 / KUZATUV_DAQIQA only give the first value (no file yet)."""
+        saved = self._load("sozlamalar.json", {}).get("kuzatuv")
+        if isinstance(saved, dict) and saved.get("rejim") in self.MODES:
+            return {"rejim": saved["rejim"], "daqiqa": float(saved.get("daqiqa") or self.interval_min),
+                    "ozgartirilgan": saved.get("ozgartirilgan"), "kim": saved.get("kim")}
+        return {"rejim": "avtomatik" if _env("KUZATUV", "0") == "1" else "qolda", "daqiqa": self.interval_min,
+                "ozgartirilgan": None, "kim": None}
+
+    def set_mode(self, rejim: str, daqiqa: float | None = None, who: str = "admin", ip: str | None = None) -> dict:
+        """Manual: no background work at all (posts, reach, original posts); a running automatic check stops after
+        its current post. Automatic: a check every `daqiqa` minutes. Saved and written to the audit log."""
+        if rejim not in self.MODES:
+            raise ValueError(f"rejim: {', '.join(self.MODES)}")
+        minutes = float(daqiqa if daqiqa is not None else self.mode.get("daqiqa") or self.interval_min)
+        if not 1 <= minutes <= 1440:
+            raise ValueError("daqiqa: 1 dan 1440 gacha")
+        before = {k: self.mode.get(k) for k in ("rejim", "daqiqa")}
+        self.mode = {"rejim": rejim, "daqiqa": minutes, "ozgartirilgan": _now(), "kim": who}
+        settings = self._load("sozlamalar.json", {})
+        first = "kuzatuv" not in settings  # the first explicit choice is audited even if it equals the .env value
+        settings["kuzatuv"] = self.mode
+        self._save("sozlamalar.json", settings)
+        self.status["rejim"] = self.mode
+        self.interval_min = minutes
+        self.status["interval_daqiqa"] = minutes
+        if first or before != {k: self.mode[k] for k in ("rejim", "daqiqa")}:
+            self._audit_alert_like("kuzatuv_rejimi", who, ip, before, {"rejim": rejim, "daqiqa": minutes})
+        if rejim == "avtomatik":
+            self.start()
+        else:
+            self.stop()
+            if (self.status.get("jarayon") or {}).get("manba") == "avtomatik" and self.status.get("tekshirilmoqda"):
+                self.stop_poll()  # the automatic check in progress: stops after the current post
+        self._wake.set()
+        return self.mode
+
+    def _audit_alert_like(self, action: str, who: str, ip: str | None, before: dict | None, after: dict) -> None:
+        with open(self.dir / "audit.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps({"vaqt": _now(), "kim": who, "ip": ip, "amal": action, "manba": "kuzatuv",
+                                "oldin": before, "keyin": after}, ensure_ascii=False) + "\n")
+
+    def apply_mode(self) -> None:
+        """Server start: the automatic loop only in the automatic mode."""
+        self.interval_min = float(self.mode.get("daqiqa") or self.interval_min)
+        self.status["interval_daqiqa"] = self.interval_min
+        if self.mode["rejim"] == "avtomatik":
+            self.start()
+
     def start(self) -> None:
+        self._stop.clear()  # before the check: a loop still finishing its last check goes on
         if self._thread and self._thread.is_alive():
             return
         threading.Thread(target=self.check_token, name="ig-token", daemon=True).start()
-        self._stop.clear()
         self._thread = threading.Thread(target=self._loop, name="kuzatuv", daemon=True)
         self._thread.start()
 
     def stop(self) -> None:
         self._stop.set()
+        self._wake.set()
 
     def _loop(self) -> None:
         self.status["ishlayapti"] = True
+        try:
+            self._loop_body()
+        finally:
+            self.status["ishlayapti"] = False
+            self.status["keyingi"] = None
+
+    def _loop_body(self) -> None:
         while not self._stop.is_set():
-            try:
-                self.poll_once()
-            except Exception as e:  # noqa: BLE001
-                self._error(f"tekshiruv: {type(e).__name__}: {e}")
+            if not self.status.get("tekshirilmoqda"):  # a button check is running: this round waits for the next
+                try:
+                    self.poll_once(source="avtomatik")
+                except Exception as e:  # noqa: BLE001
+                    self._error(f"tekshiruv: {type(e).__name__}: {e}")
+            stopped = (self.status.get("jarayon") or {}).get("toxtatildi")
             last = self.status.get("asl_postlar_tekshirildi") or ""
             due = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=self.ORIGINAL_CHECK_EVERY_H)).isoformat()
-            if last < due:
+            if last < due and not stopped and not self._stop.is_set():
                 try:
-                    self.check_originals()
+                    self.check_originals(stop=self._stop)
                 except Exception as e:  # noqa: BLE001
                     self._error(f"asl postlar: {type(e).__name__}: {e}")
+            if self._stop.is_set():
+                break
             if (self.status.get("ig_token") or {}).get("tekshirildi", "") < (
                     dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)).isoformat():
                 self.check_token()
-            factor = IG_LIMITER.slow_factor() if any(f.platform == "instagram" for f in self.feeds) else 1.0
-            wait = max(5.0, self.interval_min * 60) * factor
-            self.status["sekinlashuv"] = factor  # Instagram usage above 80 %: the monitor polls less often
-            self.status["keyingi"] = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=wait)).isoformat(
-                timespec="seconds")
-            self._stop.wait(wait)
-        self.status["ishlayapti"] = False
+            since = time.monotonic()
+            while not self._stop.is_set():  # set_mode() wakes the wait: a new interval counts from the last check
+                factor = IG_LIMITER.slow_factor() if any(f.platform == "instagram" for f in self.feeds) else 1.0
+                wait = max(5.0, self.interval_min * 60) * factor
+                self.status["sekinlashuv"] = factor  # Instagram usage above 80 %: the monitor polls less often
+                left = wait - (time.monotonic() - since)
+                if left <= 0:
+                    break
+                self.status["keyingi"] = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=left)).isoformat(
+                    timespec="seconds")
+                self._wake.wait(left)
+                self._wake.clear()
 
     # -- queue (shapes of web/src/lib/kuzatuv.ts) --
     def case_counts(self, raw: list[dict] | None = None) -> dict:
@@ -2364,10 +2446,8 @@ def _views(v: Any) -> int | None:
 
 
 def start_from_env(svc: Any) -> Monitor | None:
-    """For scripts/serve.py: start the monitor (KUZATUV=0 disables). Always on otherwise: sources added in the
-    dashboard live in the registry, so the .env lists may be empty after the first run."""
-    if _env("KUZATUV", "1") == "0":
-        return None
+    """For scripts/serve.py: the monitor with its saved mode (monitoring/sozlamalar.json). Manual (the default): no
+    background work, only the buttons. Automatic: a check every N minutes. .env KUZATUV=1 is only the first value."""
     mon = Monitor(svc, Path(svc.data_dir) / "monitoring")
-    mon.start()
+    mon.apply_mode()
     return mon

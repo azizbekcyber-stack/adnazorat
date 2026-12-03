@@ -66,11 +66,14 @@ def main(argv: list[str] | None = None) -> int:
         warm_up(app)  # background thread: the first image and the first PDF of the demo are fast
     from app.monitoring import start_from_env
 
-    mon = start_from_env(app.state.svc)  # Telegram channel monitor (TG_KANALLAR or DEMO_KANAL in .env)
+    mon = start_from_env(app.state.svc)  # the monitor with its saved mode (manual by default: no background work)
     if mon is not None:
         app.state.svc.monitor = mon
+        auto = mon.mode["rejim"] == "avtomatik"
+        print(f"[kuzatuv] rejim: {'avtomatik, har ' + format(mon.interval_min, 'g') + ' daqiqada' if auto else "qo'lda (fon tekshiruvi yo'q)"}",
+              flush=True)
         for f in mon.feeds:
-            print(f"[kuzatuv] {f.platform} ({f.source.name}): {', '.join(f.channels)}; har {mon.interval_min:g} daqiqada"
+            print(f"[kuzatuv] {f.platform} ({f.source.name}): {', '.join(f.channels)}"
                   + (f" ({f.note})" if f.note else ""), flush=True)
     from app.tv import attach as attach_tv
 

@@ -15,6 +15,7 @@ import {
   getAlerts,
   filterAlerts,
   getMonitoringStatus,
+  setMonitorMode,
   getSources,
   PLATFORM,
   sortAlerts,
@@ -53,6 +54,8 @@ export function Panel() {
   const [m, setM] = useState<Info | null>(null)
   const [offline, setOffline] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [tick, setTick] = useState(0) // rejim o'zgarganda darhol qayta yuklash
+  const reload = () => setTick((t) => t + 1)
 
   useEffect(() => {
     let cancelled = false
@@ -85,14 +88,14 @@ export function Panel() {
       clearInterval(t)
       off()
     }
-  }, [])
+  }, [tick])
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Nazorat paneli</h1>
-          {m?.status && <MonitoringRow status={m.status} />}
+          {m?.status && <MonitoringRow status={m.status} onChange={reload} />}
         </div>
         <div className="flex flex-col items-end gap-1">
           {!offline && <ScanButton />}
@@ -113,7 +116,7 @@ export function Panel() {
           <Cards m={m} />
           <div className="grid gap-6 lg:grid-cols-3">
             <div className="min-w-0 lg:col-span-2">
-              <Queue rows={m.rows} total={m.counts?.navbat.ochiq} working={!!m.status?.ishlayapti} />
+              <Queue rows={m.rows} total={m.counts?.navbat.ochiq} working={m.status?.rejim?.rejim === 'avtomatik'} />
             </div>
             <div className="min-w-0 space-y-6">
               <TopReach rows={m.rows} />
@@ -166,18 +169,74 @@ function ApiWarnings({ status }: { status: MonitoringStatus }) {
   )
 }
 
-function MonitoringRow({ status }: { status: MonitoringStatus }) {
+const INTERVALS = [5, 10, 15, 30, 60]
+
+/** Sarlavha ostida: avtomatik kuzatuv holati va uni yoqish / o'chirish (serverda saqlanadi, audit logga yoziladi). */
+function MonitoringRow({ status, onChange }: { status: MonitoringStatus; onChange: () => void }) {
+  const mode = status.rejim
+  const auto = mode?.rejim === 'avtomatik'
+  const [minutes, setMinutes] = useState(mode?.daqiqa && INTERVALS.includes(mode.daqiqa) ? mode.daqiqa : 10)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function change(rejim: 'qolda' | 'avtomatik') {
+    setBusy(true)
+    setError(null)
+    try {
+      await setMonitorMode(rejim, rejim === 'avtomatik' ? minutes : undefined)
+      onChange()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
-    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-slate-600">
-      <span className={`inline-flex items-center gap-1.5 font-medium ${status.ishlayapti ? 'text-yashil' : 'text-slate-500'}`}>
-        <span className={`size-2 rounded-full ${status.ishlayapti ? 'bg-yashil' : 'bg-slate-400'}`} />
-        {status.ishlayapti ? 'Kuzatuv ishlamoqda' : "Kuzatuv to'xtatilgan"}
+    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
+      <span className={`inline-flex items-center gap-1.5 font-medium ${auto ? 'text-yashil' : 'text-slate-600'}`}>
+        <span className={`size-2 rounded-full ${auto ? 'bg-yashil' : 'bg-slate-400'}`} />
+        {auto ? `Avtomatik kuzatuv: har ${mode!.daqiqa} daqiqa` : "Avtomatik kuzatuv: o'chiq"}
       </span>
+      {auto ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => change('qolda')}
+          className="rounded-md border border-slate-300 bg-white px-2 py-0.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+        >
+          O'chirish
+        </button>
+      ) : (
+        <span className="inline-flex items-center gap-1">
+          <select
+            aria-label="Oraliq"
+            value={minutes}
+            onChange={(e) => setMinutes(Number(e.target.value))}
+            className="rounded-md border border-slate-300 bg-white px-1 py-0.5 text-xs"
+          >
+            {INTERVALS.map((x) => (
+              <option key={x} value={x}>
+                har {x} daqiqa
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => change('avtomatik')}
+            className="rounded-md bg-brand px-2 py-0.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+          >
+            Yoqish
+          </button>
+        </span>
+      )}
       {status.oxirgi_tekshiruv && <span>· oxirgi tekshiruv {relativeTime(status.oxirgi_tekshiruv)}</span>}
-      {status.ishlayapti && status.keyingi && (
+      {auto && status.ishlayapti && status.keyingi && (
         <span>· keyingisi {new Date(status.keyingi).toLocaleTimeString('uz', { hour: '2-digit', minute: '2-digit' })} da</span>
       )}
-    </p>
+      {error && <span className="text-xs text-qizil">{error}</span>}
+    </div>
   )
 }
 

@@ -233,6 +233,11 @@ class PaymentDecision(BaseModel):
     izoh: str | None = Field(None, max_length=1000)
 
 
+class MonitorMode(BaseModel):
+    rejim: str = Field(..., description="qolda | avtomatik")
+    daqiqa: float | None = Field(None, ge=1, le=1440, description="avtomatik: har necha daqiqada (standart 10)")
+
+
 class AlertUpdate(BaseModel):
     holat: str | None = Field(None, description="yangi | korilmoqda | tasdiqlangan | rad_etilgan")
     oqilgan: bool | None = None
@@ -2249,10 +2254,20 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         except ValueError as e:
             raise HTTPException(404 if "topilmadi" in str(e) else 422, str(e)) from e
 
+    @app.post("/api/monitoring/rejim", tags=["kuzatuv"])
+    def monitoring_mode(req: MonitorMode, request: Request) -> dict:
+        """Kuzatuv rejimi: "qolda" (standart: hech qanday fon tekshiruvi yo'q, faqat tugmalar) yoki "avtomatik"
+        (har N daqiqada). Serverda saqlanadi (qayta ishga tushganda o'zgarmaydi), audit logga yoziladi. ADMIN_TOKEN."""
+        who, ip = admin(request)
+        try:
+            return svc.get_monitor().set_mode(req.rejim, req.daqiqa, who=who, ip=ip)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+
     @app.post("/api/monitoring/poll/stop", tags=["kuzatuv"])
     def monitoring_poll_stop(request: Request) -> dict:
-        """Ketayotgan tekshiruvni to'xtatish: hozir tahlil qilinayotgan post tugaydi, qolganlari keyingi tekshiruvda.
-        Davriy kuzatuv to'xtamaydi. ADMIN_TOKEN."""
+        """Ketayotgan tekshiruvni to'xtatish: hozir tahlil qilinayotgan post tugaydi, qolganlari keyingi tekshiruvda
+        (shu aylanishdagi asl post tekshiruvi ham o'tkazib yuboriladi). Avtomatik rejim o'chmaydi. ADMIN_TOKEN."""
         admin(request)
         if not svc.get_monitor().stop_poll():
             raise HTTPException(409, "Hozir tekshiruv ketmayapti")

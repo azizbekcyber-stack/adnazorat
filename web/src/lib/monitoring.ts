@@ -484,8 +484,17 @@ export async function markAllRead(rows: AlertRow[], sample: boolean) {
 }
 
 /** GET /api/monitoring/status: kuzatuvchi ishlayaptimi, oxirgi va keyingi tekshiruv, oxirgi tekshiruv natijasi. */
+/** Kuzatuv rejimi (serverda saqlanadi): qo'lda (standart, fon tekshiruvi yo'q) yoki avtomatik (har N daqiqa). */
+export interface MonitorMode {
+  rejim: 'qolda' | 'avtomatik'
+  daqiqa: number
+  ozgartirilgan: string | null
+  kim: string | null
+}
+
 export interface MonitoringStatus {
-  ishlayapti: boolean
+  ishlayapti: boolean // avtomatik tsikl ishlayapti
+  rejim?: MonitorMode
   oxirgi_tekshiruv: string | null
   keyingi: string | null
   interval_daqiqa: number
@@ -539,6 +548,23 @@ export const startScan = (perSource = 1) => scanRequest(`/api/monitoring/poll?li
 
 /** Ketayotgan tekshiruvni to'xtatish: hozir tahlil qilinayotgan post tugaydi, qolganlari keyingi tekshiruvda. */
 export const stopScan = () => scanRequest('/api/monitoring/poll/stop')
+
+/** Kuzatuv rejimini o'zgartirish (audit logga yoziladi). */
+export async function setMonitorMode(rejim: MonitorMode['rejim'], daqiqa?: number): Promise<MonitorMode> {
+  const { key, name } = getAdmin()
+  const res = await fetch('/api/monitoring/rejim', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(key ? { Authorization: `Bearer ${key}` } : {}),
+      ...(name ? { 'X-Admin-Ism': encodeURIComponent(name) } : {}),
+    },
+    body: JSON.stringify({ rejim, ...(daqiqa ? { daqiqa } : {}) }),
+  })
+  const d = (await res.json().catch(() => null)) as (MonitorMode & { detail?: unknown }) | null
+  if (!res.ok || !d) throw new Error(typeof d?.detail === 'string' ? d.detail : `Server xatosi (${res.status})`)
+  return d
+}
 
 async function scanRequest(url: string): Promise<void> {
   const res = await fetch(url, { method: 'POST' })
