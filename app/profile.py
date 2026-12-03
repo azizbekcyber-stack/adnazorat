@@ -71,8 +71,9 @@ def remote(mon: Any, item: dict, refresh: bool = False) -> dict:
         out["xato"] = f"{type(e).__name__}: {str(e)[:160]}"
         if p.exists():  # keep the last good data, with the error
             old = json.loads(p.read_text(encoding="utf-8"))
-            out.update({"profil": old.get("profil") or {}, "postlar": old.get("postlar") or [],
-                        "oldingi_vaqt": old.get("vaqt")})
+            # the time of the last successful fetch (a failed attempt's own time is not it)
+            good = old.get("oldingi_vaqt") if old.get("xato") else old.get("vaqt")
+            out.update({"profil": old.get("profil") or {}, "postlar": old.get("postlar") or [], "oldingi_vaqt": good})
     p.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     return out
 

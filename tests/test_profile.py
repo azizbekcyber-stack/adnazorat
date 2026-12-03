@@ -87,6 +87,10 @@ class TestProfile(unittest.TestCase):
         d = self.c.get("/api/monitoring/sources/ig-bloger1/profil?yangilash=1").json()
         self.assertIn("limit", d["xato"])
         self.assertEqual(d["profil"]["obunachilar"], 120000)  # the last good data stays
+        good = d["yangilangan"]
+        self.assertTrue(good)
+        again = self.c.get("/api/monitoring/sources/ig-bloger1/profil?yangilash=1").json()
+        self.assertEqual(again["yangilangan"], good)  # a second failure keeps the last good time
         self.c.patch("/api/monitoring/sources/ig-bloger1", json={"turi": "brend"})
         hist = self.c.get("/api/monitoring/sources/ig-bloger1/profil").json()["tarix"]
         self.assertTrue(any(h["amal"] == "ozgartirildi" for h in hist))
