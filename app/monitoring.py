@@ -46,8 +46,8 @@ VIDEO_MAX_S = 600.0
 def post_classification(t: dict) -> dict:
     """The classification stored in a report's dalil: type, form, advertiser, reason, and the model's original
     answer when a rule (brand account) changed it."""
-    return {k: t.get(k) for k in ("turi", "reklama_shakli", "reklama_beruvchi", "sabab", "manba", "llm_asl",
-                                  "brend_qoidasi") if t.get(k) is not None}
+    return {k: t.get(k) for k in ("turi", "reklama_shakli", "reklama_beruvchi", "belgi_bor", "sabab", "manba",
+                                  "llm_asl", "brend_qoidasi") if t.get(k) is not None}
 
 
 def _now() -> str:
@@ -438,7 +438,7 @@ class InstagramSource:
     RATE_LIMIT_CODES = (4, 17, 32, 613, 80001, 80002)
     RATE_LIMIT_WAITS = (30.0, 60.0, 120.0)  # Graph API "too many calls": wait and try again
 
-    def _get_with_retry(self, fields: str, log: Callable[[str], None] | None = None) -> dict:
+    def _get_with_retry(self, fields: str, log: Callable[[str], None] | None = None, retry: bool = True) -> dict:
         """One Business Discovery call; HTTP 429 or a rate-limit code -> wait (RATE_LIMIT_WAITS) and retry, the
         reason in the log. SourceError after the last try or on any other error."""
         for attempt in range(len(self.RATE_LIMIT_WAITS) + 1):
@@ -454,7 +454,7 @@ class InstagramSource:
             if r.status_code == 200 and not err:
                 return data
             limited = r.status_code == 429 or err.get("code") in self.RATE_LIMIT_CODES
-            if limited and attempt < len(self.RATE_LIMIT_WAITS):
+            if limited and retry and attempt < len(self.RATE_LIMIT_WAITS):
                 wait = self.RATE_LIMIT_WAITS[attempt]
                 if log:
                     log(f"Instagram API cheklovi (HTTP {r.status_code}, kod {err.get('code')}: "
@@ -478,6 +478,21 @@ class InstagramSource:
         posts = [_ig_post(username, x) for x in m.get("data") or [] if x.get("id")]
         nxt = ((m.get("paging") or {}).get("cursors") or {}).get("after") if (m.get("paging") or {}).get("next") else None
         return posts, nxt
+
+    PROFILE_FIELDS = "username,name,profile_picture_url,followers_count,follows_count,media_count,biography,website"
+
+    def profile(self, username: str, media: int = 30) -> dict:
+        """The account's profile (Business Discovery) and its newest `media` posts. -> {"profil": {...}, "postlar"}."""
+        # a page waits for this: no waiting on the rate limit (the last saved data is shown instead)
+        data = self._get_with_retry(f"business_discovery.username({username}){{{self.PROFILE_FIELDS},"
+                                    f"media.limit({media}){{{IG_FIELDS}}}}}", retry=False)
+        bd = data.get("business_discovery") or {}
+        prof = {k: bd.get(k) for k in self.PROFILE_FIELDS.split(",")}
+        posts = [_ig_post(username, m) for m in (bd.get("media") or {}).get("data") or [] if m.get("id")]
+        return {"profil": prof, "postlar": posts}
+
+    def avatar(self, url: str) -> bytes:
+        return self._download(url, 5 * 1024 * 1024)
 
     def verify(self, username: str) -> dict:
         """Before adding: is it a Business/Creator account? -> {"nomi", "obunachilar"}. IgNotBusiness otherwise."""

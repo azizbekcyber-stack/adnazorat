@@ -2006,6 +2006,28 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             raise HTTPException(409 if "allaqachon" in str(e) else 422, str(e)) from e
         return {"manba": mon._registry_row(item), "ogohlantirish": warning}
 
+    @app.get("/api/monitoring/sources/{sid}/profil", tags=["kuzatuv"])
+    def monitoring_source_profile(sid: str, yangilash: bool = Query(False, description="Keshni chetlab o'tish")) -> dict:
+        """Manba profili: Business Discovery / t.me ma'lumoti (6 soat keshlanadi), postlar to'ri holati bilan, ochiq
+        ishlar, aniqlangan brendlar, audit tarixi va bizning ko'rsatkichlar."""
+        from .profile import build
+
+        out = build(svc.get_monitor(), sid, yangilash)
+        if out is None:
+            raise HTTPException(404, "Manba topilmadi")
+        return out
+
+    @app.get("/api/monitoring/sources/{sid}/avatar", tags=["kuzatuv"])
+    def monitoring_source_avatar(sid: str):
+        from fastapi.responses import FileResponse
+
+        from .profile import avatar_path
+
+        p = avatar_path(svc.get_monitor(), sid) if re.fullmatch(r"(ig|tg)-[\w.]{1,64}", sid) else None
+        if p is None or not p.exists():
+            raise HTTPException(404, "Rasm yo'q")
+        return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "max-age=3600"})
+
     @app.patch("/api/monitoring/sources/{sid}", tags=["kuzatuv"])
     def monitoring_source_patch(sid: str, req: SourcePatch, request: Request) -> dict:
         """faol, izoh, nom yoki til (ADMIN_TOKEN). Har o'zgarish audit logga yoziladi."""

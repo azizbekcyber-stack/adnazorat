@@ -1,5 +1,6 @@
 // Kuzatiladigan manbalarni boshqarish: qo'shish, yoqish/o'chirish, izoh, til. Serverda ADMIN_TOKEN bo'lmasa (demo)
 // kalitsiz; bo'lsa, kalit maydoni server 401 qaytarganda ochiladi. Har amal serverda audit logga yoziladi. Manba butunlay o'chirilmaydi: faolsizlantiriladi, tarixi qoladi.
+import { Link } from 'react-router'
 import { useState, type FormEvent } from 'react'
 import { relativeTime, shortNumber } from '../lib/format'
 import {
@@ -284,7 +285,9 @@ export function SourceManager({ sources, sample }: { sources: MonitoringSource[]
                     <div className="flex items-start gap-2">
                       <PlatformIcon platform={m.platforma} className="mt-0.5 size-4 shrink-0" />
                       <div className="min-w-0">
-                        <div className="font-medium break-words text-slate-900">{m.nomi}</div>
+                        <Link to={`/manba/${m.id}`} className="font-medium break-words text-slate-900 hover:text-brand hover:underline">
+                          {m.nomi}
+                        </Link>
                         <div className="text-xs break-words text-slate-500">
                           {PLATFORM[m.platforma]} · @{m.username}
                           {m.izoh && ` · ${m.izoh}`}

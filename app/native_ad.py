@@ -260,8 +260,12 @@ def history_texts(data_dir: Path, channel: str | None, exclude: set[str], limit:
         if r.get("kanal") != channel or d.get("manba") == "fuqaro" or r.get("id") in exclude \
                 or (d.get("havola") and d.get("havola") in exclude):
             continue
+        # the brands found in the post (its classification's advertiser, the native check's brand): the profile page's
+        # "Brendlar" tab counts the same ones
+        found = " ".join(x for x in ((d.get("post_tasnifi") or {}).get("reklama_beruvchi"),
+                                     (r.get("yashirin_reklama") or {}).get("brend")) if x)
         rows.append({"havola": d.get("havola") or r.get("id"), "sana": d.get("post_sanasi") or r.get("yaratilgan") or "",
-                     "matn": f"{d.get('izoh_matn') or ''}\n{(r.get('matn') or '')[:3000]}"})
+                     "matn": f"{d.get('izoh_matn') or ''}\n{found}\n{(r.get('matn') or '')[:3000]}"})
     by_post: dict[str, dict] = {}
     for r in sorted(rows, key=lambda x: x["sana"], reverse=True):  # one row per post (re-analyses share a link)
         by_post.setdefault(r["havola"], r)

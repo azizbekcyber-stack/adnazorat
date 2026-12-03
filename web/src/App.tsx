@@ -15,6 +15,7 @@ import { LawPage } from './pages/Law'
 import { HistoryPage } from './pages/History'
 import { CheckPage } from './pages/Check'
 import { LinkCheckPage } from './pages/LinkCheck'
+import { SourceProfilePage } from './pages/SourceProfile'
 
 // Benchmark va Kanal tarixi menyuda emas: footer'da va Tarix sahifasida havola.
 const SECTIONS = [
@@ -54,6 +55,7 @@ export default function App() {
           <Route path="/kuzatuv" element={<MonitoringPage section="bildirishnomalar" />} />
           <Route path="/manbalar" element={<MonitoringPage section="manbalar" />} />
           <Route path="/kuzatuv/:id" element={<AlertPage />} />
+          <Route path="/manba/:id" element={<SourceProfilePage />} />
           <Route path="/tarix" element={<HistoryPage />} />
           <Route path="/kanal" element={<ChannelHistoryPage />} />
           <Route path="/qonun" element={<LawPage />} />

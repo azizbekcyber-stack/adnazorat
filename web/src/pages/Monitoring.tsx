@@ -529,7 +529,9 @@ function SourceList({ sources }: { sources: MonitoringSource[] }) {
                 <PlatformIcon platform={m.platforma} className="size-5" />
               </span>
               <div className="min-w-0 flex-1 basis-52">
-                <div className="font-semibold break-words text-slate-900">{m.nomi}</div>
+                <Link to={`/manba/${m.id}`} className="font-semibold break-words text-slate-900 hover:text-brand hover:underline">
+                  {m.nomi}
+                </Link>
                 <div className="text-sm break-words text-slate-500">
                   {PLATFORM[m.platforma]}
                   {m.handle && ` · ${m.handle}`} · {kind(m.tur)}

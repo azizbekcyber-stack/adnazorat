@@ -247,7 +247,11 @@ def fetch_channel_info(channel: str) -> dict | None:
             num = re.match(r"([\d.,]+)\s*([KM]?)", t)
             if num:
                 subs = int(float(num.group(1).replace(",", "")) * {"K": 1e3, "M": 1e6}.get(num.group(2), 1))
-    return {"nomi": title.text(strip=True), "obunachilar": subs}
+    desc = tree.css_first(".tgme_channel_info_description")
+    photo = tree.css_first(".tgme_page_photo_image img") or tree.css_first(".tgme_channel_info_header img")
+    return {"nomi": title.text(strip=True), "obunachilar": subs,
+            "tavsif": desc.text(strip=True) if desc is not None else None,
+            "rasm_url": photo.attributes.get("src") if photo is not None else None}
 
 
 def post_exists(channel: str, pid: int | str) -> bool | None:

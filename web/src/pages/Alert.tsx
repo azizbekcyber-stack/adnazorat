@@ -118,10 +118,10 @@ function AlertView({ id }: { id: string }) {
         <h1 className="mt-3 text-xl leading-snug font-bold tracking-tight sm:text-2xl">{native ? NATIVE_TITLE : title(h)}</h1>
         {/* ajratuvchi "·" faqat sm dan: telefonda qator boshiga tushmasin */}
         <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600 sm:gap-x-2">
-          <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+          <Link to={`/manba/${b.manba.id}`} className="inline-flex items-center gap-1.5 font-medium text-slate-800 hover:text-brand hover:underline">
             <PlatformIcon platform={b.manba.platforma} />
             {b.manba.nomi}
-          </span>
+          </Link>
           <span className="sm:before:mr-2 sm:before:content-['·']">{MATERIAL[b.material.tur]}</span>
           <span className="sm:before:mr-2 sm:before:content-['·']">{relativeTime(b.yaratilgan)} aniqlandi</span>
           {b.tahlil_rejimi && <span className="sm:before:mr-2 sm:before:content-['·']">tahlil: {b.tahlil_rejimi}</span>}
@@ -175,7 +175,9 @@ function AlertView({ id }: { id: string }) {
                 <PlatformIcon platform={b.manba.platforma} className="size-5" />
               </span>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold">{b.manba.nomi}</div>
+                <Link to={`/manba/${b.manba.id}`} className="block truncate text-sm font-semibold hover:text-brand hover:underline">
+                  {b.manba.nomi}
+                </Link>
                 <div className="truncate text-xs text-slate-500">{b.manba.handle ?? PLATFORM[b.manba.platforma]}</div>
               </div>
               <span className="shrink-0 text-xs text-slate-500">
