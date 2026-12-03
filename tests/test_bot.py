@@ -636,3 +636,22 @@ class TestInstagramLinks(unittest.TestCase):
         _bot(world).handle(_msg("https://www.instagram.com/casino_uz/"))
         self.assertEqual(world.api(), [])
         self.assertIn("post yoki reel havolasini", world.sent_texts()[0])
+
+
+class TestWhatWasChecked(unittest.TestCase):
+    def test_report_says_what_was_read(self):
+        from app.bot import checked_line, format_report
+
+        self.assertIn("video 17 s (nutq va 5 ta kadr", checked_line(
+            {"kirish_turi": "video", "video": {"davomiylik_s": 17.0, "olingan_kadrlar": 5}}))
+        self.assertEqual(checked_line({"kirish_turi": "havola", "ocr": {}, "matn": "TO'YDAN KEYIN.."}),
+                         "Tekshirildi: rasm (OCR) va matn, 15 belgi")
+        text = format_report({"daraja": "YASHIL", "kirish_turi": "havola", "matn": "x",
+                              "dalil": {"video_qolda": "Video tekshirilmadi (katta video)"}})
+        self.assertIn("⚠️ Video tekshirilmadi", text)
+
+    def test_private_channel_link_asks_for_a_forward(self):
+        from app.bot import PRIVATE_POST, link_problem
+
+        self.assertEqual(link_problem("https://t.me/c/2458025585/7016", True), PRIVATE_POST)
+        self.assertEqual(link_problem("https://t.me/c/2458025585/7016", False), PRIVATE_POST)

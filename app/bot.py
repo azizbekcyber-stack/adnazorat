@@ -54,6 +54,10 @@ LEVELS = {"QIZIL": "🔴 QIZIL: qonunbuzarlik", "SARIQ": "🟡 SARIQ: tekshirish
 POST_LINK = re.compile(r"https?://(?:www\.)?t\.me/(?:s/)?([A-Za-z][A-Za-z0-9_]{3,})/(\d+)")
 REPORT_ID = re.compile(r"^[0-9a-f]{12}$")
 ONLY_LINK = re.compile(r"^\s*(https?://\S+|(?:www\.)?[\w-]+\.[a-z]{2,}/\S*)\s*$", re.IGNORECASE)
+PRIVATE_LINK = re.compile(r"^(?:https?://)?(?:www\.)?t\.me/c/\d+/\d+", re.IGNORECASE)
+PRIVATE_POST = ("Bu yopiq kanal yoki guruh posti (t.me/c/...): uni faqat a'zolar ko'radi, ochiq sahifasi yo'q, shuning "
+                "uchun bot havoladan o'qiy olmaydi. Postni shu botga forward qiling: video yoki rasmi bilan birga "
+                "tekshiraman. Forward taqiqlangan bo'lsa, ekran yozuvini yuboring.")
 CHANNEL_LINK = re.compile(r"^(?:https?://)?(?:www\.)?t\.me/(?:s/)?([A-Za-z][A-Za-z0-9_]{3,})/?$", re.IGNORECASE)
 ACCOUNT_NAME = re.compile(r"^@?([A-Za-z0-9._]{1,30})$")
 INSTAGRAM_ACCOUNT_LINK = re.compile(r"^(?:https?://)?(?:www\.)?instagram\.com/([A-Za-z0-9._]{1,30})/?(?:\?\S*)?$",
@@ -112,6 +116,8 @@ def link_problem(text: str | None, inspector: bool) -> str | None:
     m = ONLY_LINK.match(text or "")
     if not m or post_link(m.group(1)):
         return None
+    if PRIVATE_LINK.match(m.group(1)):
+        return PRIVATE_POST
     ch = CHANNEL_LINK.match(m.group(1))
     if ch:
         return (f"Bu kanal havolasi. Kanalning oxirgi postlari: /kanal {ch.group(1)}. Bitta post uchun post havolasini "
@@ -170,13 +176,26 @@ def format_sanction(s: dict | None) -> str | None:
     return f"Jami sanksiya: {bhm} BHM ({som} so'm)" + (f". {s['izoh']}" if s.get("izoh") else "")
 
 
+def checked_line(rep: dict) -> str:
+    """What the system actually read, so an inspector sees a short answer is not an unchecked one."""
+    if rep.get("kirish_turi") == "video" and rep.get("video"):
+        v = rep["video"]
+        return (f"Tekshirildi: video {v.get('davomiylik_s', 0):g} s (nutq va {v.get('olingan_kadrlar', 0)} ta kadr "
+                f"yozuvi)")
+    n = len(" ".join((rep.get("matn") or "").split()))
+    if rep.get("ocr") is not None or rep.get("kirish_turi") == "rasm":
+        return f"Tekshirildi: rasm (OCR) va matn, {n} belgi"
+    return f"Tekshirildi: matn, {n} belgi"
+
+
 def format_report(rep: dict) -> str:
     """A report of the API (models/namuna_natija.json format) as a short Uzbek message."""
     lines = [LEVELS.get(rep.get("daraja", ""), rep.get("daraja", "")),
              f"Kategoriya: {(rep.get('kategoriya') or 'boshqa').replace('_', ' ')}"]
-    if rep.get("kirish_turi") == "video" and rep.get("video"):
-        v = rep["video"]
-        lines.append(f"Video: {v.get('davomiylik_s', 0):g} s, {v.get('olingan_kadrlar', 0)} kadr o'qildi")
+    lines.append(checked_line(rep))
+    note = (rep.get("dalil") or {}).get("video_qolda")
+    if note:
+        lines.append(f"⚠️ {note}")
     found = rep.get("topilmalar") or []
     for i, f in enumerate(found[:3], 1):
         arts = ", ".join(f"{a}-m." for a in f.get("moddalar") or [])

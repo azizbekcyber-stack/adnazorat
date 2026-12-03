@@ -89,6 +89,8 @@ DEFAULT_MODELS_DIR = ROOT / "models"  # evaluation reports for /api/benchmark
 DEFAULT_WEB_DIST = ROOT / "web" / "dist"  # Lochinbek's built UI (npm run build); the code session never writes web/
 MAX_UPLOAD = 15 * 1024 * 1024
 MAX_TEXT = 20_000
+VIDEO_NOT_CHECKED = ("Video tekshirilmadi ({sabab}): faqat muqova rasmi va post matni tekshirildi. Videoni yuklab "
+                     "olib, alohida yuboring.")
 IG_NEED_ACCOUNT = ("Bu Instagram havolasida akkaunt nomi yo'q. Instagram API postni faqat akkaunt nomi bo'yicha topadi: "
                    "akkaunt nomini ham yuboring (akkaunt maydoni).")
 IG_NOT_BUSINESS_BOT = ("@{u} Business yoki Creator akkaunt emas (yoki bunday akkaunt yo'q): Instagram API uning "
@@ -1311,8 +1313,26 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             raise HTTPException(404, "Vazifa topilmadi")
         return job
 
+    def link_video(data: bytes, extra: dict, citizen: bool, **kw) -> dict | None:
+        """A linked post's video -> the video pipeline (speech + frames). None, with the reason in
+        extra["video_xato"], if it cannot be analysed: the caller checks the thumbnail and the caption instead.
+        Citizens: one video at a time."""
+        from .video import VideoError
+
+        lock = svc.citizen_video_lock if citizen else None
+        if lock is not None and not lock.acquire(blocking=False):
+            raise HTTPException(429, "Hozir boshqa video tekshirilmoqda. 2-3 daqiqadan keyin qayta yuboring.")
+        try:
+            return svc.analyze_video(data, ".mp4", dalil_extra=extra, **kw)
+        except VideoError as e:  # too long or broken
+            extra["video_xato"] = str(e)
+            return None
+        finally:
+            if lock is not None:
+                lock.release()
+
     def analyze_instagram(havola: str, akkaunt: str | None, majburiy: bool, dalil_extra: dict | None,
-                          llm: str) -> dict:
+                          llm: str, citizen: bool = False) -> dict:
         """One Instagram post or reel through the Graph API (Business Discovery, the server's IG_ACCESS_TOKEN): the
         account's last IG_SEARCH_LIMIT media are read and the post is found by its shortcode, so the account name is
         needed (from the link or `akkaunt`). Video -> the video pipeline, else the image, else the caption."""
@@ -1351,13 +1371,13 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
               "majburiy": majburiy, "dalil_extra": extra, "llm": llm}
         caption = post.get("matn") or ""
         if post.get("video"):
-            from .video import VideoError
-
-            try:
-                return svc.analyze_video(post["video"], post.get("video_ext") or ".mp4", izoh_matn=caption,
-                                         fayl_nomi=f"{user}_{post['id']}.mp4", egasi=[user], **kw)
-            except VideoError as e:  # too long or broken: the caption is still checked
-                extra["video_xato"] = str(e)
+            kw_video = {k: v for k, v in kw.items() if k != "dalil_extra"}
+            rep = link_video(post["video"], extra, citizen, izoh_matn=caption, fayl_nomi=f"{user}_{post['id']}.mp4",
+                             egasi=[user], **kw_video)
+            if rep is not None:
+                return rep
+        if post.get("media_turi") == "VIDEO":
+            extra["video_qolda"] = VIDEO_NOT_CHECKED.format(sabab=extra.get("video_xato") or "video yuklab olinmadi")
         if post.get("rasm"):
             return svc.analyze_image(post["rasm"], post.get("rasm_ext") or ".jpg", izoh_matn=caption,
                                      kirish_turi="havola", **kw)
@@ -1366,12 +1386,13 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         raise HTTPException(502, "Post media'si yuklab olinmadi va matni yo'q: reklamaning ekran yozuvini yuboring.")
 
     def analyze_link(havola: str, majburiy: bool, dalil_extra: dict | None = None, llm: str = "full",
-                     akkaunt: str | None = None) -> dict:
+                     akkaunt: str | None = None, citizen: bool = False) -> dict:
         from . import telegram
+        from .complaints import CITIZEN_VIDEO_MAX_S
         from .link_check import IG_POST_RE
 
         if IG_POST_RE.match((havola or "").strip()):
-            return analyze_instagram(havola, akkaunt, majburiy, dalil_extra, llm)
+            return analyze_instagram(havola, akkaunt, majburiy, dalil_extra, llm, citizen)
         if telegram.parse_post_link(havola) is None:
             raise HTTPException(422, "Ochiq Telegram post havolasi (https://t.me/<kanal>/<id>) yoki Instagram post "
                                      "havolasi (https://www.instagram.com/reel/<kod>/) kerak. TikTok hozircha yo'q: "
@@ -1380,15 +1401,30 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         if post is None:
             raise HTTPException(502, "Post olinmadi: kanal ochiq emas, post o'chirilgan yoki internet yo'q")
         extra = {"post_sanasi": post.get("sana"), "korishlar": post.get("korishlar"), **(dalil_extra or {})}
-        image = telegram.download_image(post["rasm_urllar"][0]) if post.get("rasm_urllar") else None
         sana = (post.get("sana") or "")[:10] or None
+        if post.get("video"):  # the video itself (speech + frames), not only its thumbnail
+            seconds = post.get("video_s") or 0
+            if citizen and seconds > CITIZEN_VIDEO_MAX_S:
+                extra["video_xato"] = f"video {seconds:.0f} soniya, fuqaro uchun {CITIZEN_VIDEO_MAX_S:.0f} soniyagacha"
+            else:
+                data = telegram.download_video(post.get("video_url")) if post.get("video_url") else None
+                if data:
+                    rep = link_video(data, extra, citizen, izoh_matn=post.get("matn") or "", kanal=post.get("kanal"),
+                                     sana=sana, havola=post.get("havola"), majburiy=majburiy, llm=llm,
+                                     fayl_nomi=f"{post.get('kanal')}_{post.get('id')}.mp4")
+                    if rep is not None:
+                        return rep
+                else:
+                    extra.setdefault("video_xato", "Telegram video faylini bermadi (katta video)")
+            extra["video_qolda"] = VIDEO_NOT_CHECKED.format(sabab=extra["video_xato"])
+        image = telegram.download_image(post["rasm_urllar"][0]) if post.get("rasm_urllar") else None
         if image:
             ext = ".png" if image[:8] == b"\x89PNG\r\n\x1a\n" else ".jpg"
             return svc.analyze_image(image, ext, izoh_matn=post.get("matn") or "", kanal=post.get("kanal"),
                                      sana=sana, havola=post.get("havola"), majburiy=majburiy,
                                      kirish_turi="havola", dalil_extra=extra, llm=llm)
         if not (post.get("matn") or "").strip():
-            raise HTTPException(422, "Postda matn ham, rasm ham yo'q (video: keyingi bosqich)")
+            raise HTTPException(422, "Postda tekshiriladigan matn, rasm yoki video yo'q")
         return svc.analyze_text(post["matn"], kanal=post.get("kanal"), sana=sana, havola=post.get("havola"),
                                 majburiy=majburiy, kirish_turi="havola", dalil_extra=extra, llm=llm)
 
@@ -1975,17 +2011,8 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         if bool(text) == bool(req.havola):
             raise HTTPException(422, "Reklama matnini yoki post havolasini yuboring (bittasini)")
         gate_call(svc.get_complaints().admit, req.telegram_id)  # per-citizen limits, before any analysis
-        from .link_check import IG_POST_RE
-
-        if req.havola and IG_POST_RE.match(req.havola.strip()):  # a reel is a video: one citizen video at a time
-            if not svc.citizen_video_lock.acquire(blocking=False):
-                raise HTTPException(429, "Hozir boshqa video tekshirilmoqda. 2-3 daqiqadan keyin qayta yuboring.")
-            try:
-                report = analyze_link(req.havola, True, citizen_mark, llm=citizen_llm(), akkaunt=req.akkaunt)
-            finally:
-                svc.citizen_video_lock.release()
-        elif req.havola:
-            report = analyze_link(req.havola, True, citizen_mark, llm=citizen_llm())
+        if req.havola:  # a video in the post: one citizen video at a time (link_video)
+            report = analyze_link(req.havola, True, citizen_mark, llm=citizen_llm(), akkaunt=req.akkaunt, citizen=True)
         else:
             report = svc.analyze_text(text, majburiy=True, dalil_extra=citizen_mark, llm=citizen_llm())
         draft = svc.get_complaints().submit(counted(report), citizen(req.telegram_id, req.username),

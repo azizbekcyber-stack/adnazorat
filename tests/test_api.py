@@ -688,3 +688,40 @@ class TestAdminGuards(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestLinkedVideo(unittest.TestCase):
+    """A Telegram post with a video: the video itself goes to the video pipeline, not only its thumbnail; when it
+    cannot, the report says so (dalil.video_qolda)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.app = create_app(data_dir=Path(cls.tmp.name) / "api", model_path="", llm_mode="none")
+        cls.c = TestClient(cls.app)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.app.state.svc.executor.shutdown(wait=True)
+        cls.tmp.cleanup()
+
+    POST = {"kanal": "bloger_demo", "id": 22, "havola": "https://t.me/bloger_demo/22", "sana": "2026-12-01T09:00:00+00:00",
+            "matn": "TO'YDAN KEYIN..", "rasm_urllar": [], "video": True, "video_url": "https://cdn.example/v.mp4",
+            "video_s": 17.0, "korishlar": "1K"}
+
+    def test_video_is_analysed_not_the_thumbnail(self):
+        svc = self.app.state.svc
+        fake = {"id": "v" * 12, "kirish_turi": "video", "daraja": "YASHIL", "video": {"davomiylik_s": 17.0}}
+        with mock.patch("app.telegram.fetch_post", return_value=dict(self.POST)), \
+                mock.patch("app.telegram.download_video", return_value=b"mp4") as dl, \
+                mock.patch.object(svc, "analyze_video", return_value=fake) as av:
+            rep = self.c.post("/api/analyze/url", json={"havola": self.POST["havola"]}).json()
+        self.assertEqual(rep["kirish_turi"], "video")
+        dl.assert_called_once_with(self.POST["video_url"])
+        self.assertEqual(av.call_args.kwargs["izoh_matn"], "TO'YDAN KEYIN..")
+
+    def test_no_video_file_is_reported(self):
+        with mock.patch("app.telegram.fetch_post", return_value=dict(self.POST)), \
+                mock.patch("app.telegram.download_video", return_value=None):
+            rep = self.c.post("/api/analyze/url", json={"havola": self.POST["havola"]}).json()
+        self.assertIn("Video tekshirilmadi", rep["dalil"]["video_qolda"])
