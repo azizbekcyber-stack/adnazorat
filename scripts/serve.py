@@ -18,11 +18,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+LOOPBACK = ("127.0.0.1", "localhost", "::1")
 
 
 def main(argv: list[str] | None = None) -> int:
-    import uvicorn
-
     ap = argparse.ArgumentParser(description="Reklama nazorati API serveri")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8000)
@@ -31,6 +30,21 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
+    import os
+
+    try:
+        from dotenv import load_dotenv
+
+        load_dotenv(ROOT / ".env", override=False)
+    except ImportError:  # pragma: no cover
+        pass
+    if args.host not in LOOPBACK and not os.environ.get("ADMIN_TOKEN"):
+        # open to the network: without a key anybody there could change decisions and sources (docs/17, X1)
+        print(f"Server {args.host} manzilida (tarmoqqa ochiq) ADMIN_TOKEN siz ishga tushmaydi: .env ga ADMIN_TOKEN "
+              f"yozing yoki --host 127.0.0.1 bilan ishga tushiring.", file=sys.stderr)
+        return 2
+    import uvicorn
+
     from app.api import app, warm_up
 
     if not args.no_warmup:
@@ -43,11 +57,9 @@ def main(argv: list[str] | None = None) -> int:
         for f in mon.feeds:
             print(f"[kuzatuv] {f.platform} ({f.source.name}): {', '.join(f.channels)}; har {mon.interval_min:g} daqiqada"
                   + (f" ({f.note})" if f.note else ""), flush=True)
-    import os
-
     if not os.environ.get("ADMIN_TOKEN"):
-        print("[kuzatuv] ADMIN_TOKEN yo'q: manbalarni kalitsiz o'zgartirish mumkin (audit log yoziladi)"
-              + ("; DIQQAT: server tarmoqqa ochiq" if args.host not in ("127.0.0.1", "localhost") else ""), flush=True)
+        print("[kuzatuv] ADMIN_TOKEN yo'q: qarorlar va manbalarni kalitsiz o'zgartirish mumkin (faqat shu kompyuter, "
+              "audit log yoziladi)", flush=True)
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
     return 0
 

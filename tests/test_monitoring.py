@@ -442,7 +442,7 @@ class TestSourceRegistry(Base):
         self.assertEqual(self.add("telegram", "x y").status_code, 422)
         rows = self.c.get("/api/monitoring/sources").json()
         self.assertEqual([r["id"] for r in rows], ["tg-savdo_demo"])
-        audit = self.c.get("/api/monitoring/audit").json()
+        audit = self.c.get("/api/monitoring/audit", headers=HDR).json()  # the audit log needs the key too (X1)
         self.assertEqual((audit[0]["amal"], audit[0]["manba"], audit[0]["kim"]), ("qoshildi", "tg-savdo_demo",
                                                                                      "inspektor Aliyev"))
 
@@ -497,7 +497,7 @@ class TestSourceRegistry(Base):
         self.assertEqual((r.status_code, r.json()["manba"]["faol"], r.json()["manba"]["bildirishnomalar"]), (201, True, 1))
         r = self.c.patch("/api/monitoring/sources/tg-demo_kanal", json={"izoh": "qayta tekshirish"}, headers=HDR)
         self.assertEqual(r.json()["manba"]["izoh"], "qayta tekshirish")
-        actions = [a["amal"] for a in self.c.get("/api/monitoring/audit").json()]
+        actions = [a["amal"] for a in self.c.get("/api/monitoring/audit", headers=HDR).json()]
         self.assertEqual(actions, ["ozgartirildi", "qayta_yoqildi", "faolsizlantirildi", "qoshildi"])
         # speech language: default aralash, changed by PATCH, a wrong value is 422
         self.assertEqual(r.json()["manba"]["til"], "aralash")

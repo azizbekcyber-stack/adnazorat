@@ -1454,7 +1454,9 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
                         headers={"Content-Disposition": f'attachment; filename="hisobot_{rid}.pdf"'})
 
     @app.post("/api/reports/{rid}/review", tags=["hisobot"])
-    def review(rid: str, req: ReviewRequest) -> dict:
+    def review(rid: str, req: ReviewRequest, request: Request) -> dict:
+        """Inspektor qarori (ADMIN_TOKEN bo'lsa kalit bilan): o'qitish to'plamiga yoziladi, `kim` audit uchun."""
+        who, _ = admin(request)
         verdict = {"tasdiqlash": "tasdiqlash", "confirm": "tasdiqlash", "rad_etish": "rad_etish",
                    "reject": "rad_etish"}.get(req.qaror.strip().lower())
         if verdict is None:
@@ -1463,7 +1465,7 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         ids = {f.get("id") for f in report.get("topilmalar", [])} | {f["qoida_id"] for f in report.get("topilmalar", [])}
         if req.topilma not in ids:
             raise HTTPException(404, f"Topilma topilmadi: {req.topilma}")
-        item = {"topilma": req.topilma, "qaror": verdict, "izoh": req.izoh, "vaqt": _now()}
+        item = {"topilma": req.topilma, "qaror": verdict, "izoh": req.izoh, "vaqt": _now(), "kim": who}
         report.setdefault("korib_chiqish", []).append(item)
         svc.save(report)
         with svc.store_lock, (svc.data_dir / "reviews.jsonl").open("a", encoding="utf-8") as f:
@@ -1542,8 +1544,9 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         return {"manba": mon._registry_row(item)}
 
     @app.get("/api/monitoring/audit", tags=["kuzatuv"])
-    def monitoring_audit(limit: int = Query(200, ge=1, le=2000)) -> list[dict]:
-        """Kim, qachon, qaysi manbani qo'shdi, o'zgartirdi yoki faolsizlantirdi (yangisi birinchi)."""
+    def monitoring_audit(request: Request, limit: int = Query(200, ge=1, le=2000)) -> list[dict]:
+        """Kim, qachon, qaysi manbani qo'shdi, o'zgartirdi yoki faolsizlantirdi (yangisi birinchi). ADMIN_TOKEN."""
+        admin(request)
         mon = svc.get_monitor()
         return mon.registry.audit_rows(limit) if mon.registry is not None else []
 
@@ -1561,8 +1564,9 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         return a
 
     @app.post("/api/monitoring/alerts/{aid}", tags=["kuzatuv"])
-    def monitoring_alert_update(aid: str, req: AlertUpdate) -> dict:
-        """Holat: yangi | korilmoqda (ko'rildi) | tasdiqlangan | rad_etilgan; oqilgan; izoh."""
+    def monitoring_alert_update(aid: str, req: AlertUpdate, request: Request) -> dict:
+        """Holat: yangi | korilmoqda (ko'rildi) | tasdiqlangan | rad_etilgan; oqilgan; izoh. ADMIN_TOKEN."""
+        admin(request)
         try:
             a = svc.get_monitor().update(aid, holat=req.holat, oqilgan=req.oqilgan, izoh=req.izoh)
         except ValueError as e:
@@ -1579,11 +1583,14 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         return mon.status
 
     @app.post("/api/monitoring/poll", tags=["kuzatuv"])
-    def monitoring_poll(limit: int | None = Query(None, ge=1, le=50, description="Har manbadan nechta so'nggi post"),
+    def monitoring_poll(request: Request,
+                        limit: int | None = Query(None, ge=1, le=50, description="Har manbadan nechta so'nggi post"),
                         fon: bool = Query(False, description="true: fonda boshlanadi (202), jarayon GET /status da")):
         """Hozir tekshirish: yangi postlar, saralash, tahlil. Har post faqat bir marta tekshiriladi (seen.json).
-        Dashboard tugmasi: ?limit=1&fon=true, har manbadan eng so'nggi bitta post."""
+        Dashboard tugmasi: ?limit=1&fon=true, har manbadan eng so'nggi bitta post. ADMIN_TOKEN."""
         from fastapi.responses import JSONResponse
+
+        admin(request)
 
         mon = svc.get_monitor()
         if not fon:
@@ -1610,9 +1617,10 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             raise HTTPException(404 if "topilmadi" in str(e) else 422, str(e)) from e
 
     @app.post("/api/monitoring/poll/stop", tags=["kuzatuv"])
-    def monitoring_poll_stop() -> dict:
+    def monitoring_poll_stop(request: Request) -> dict:
         """Ketayotgan tekshiruvni to'xtatish: hozir tahlil qilinayotgan post tugaydi, qolganlari keyingi tekshiruvda.
-        Davriy kuzatuv to'xtamaydi."""
+        Davriy kuzatuv to'xtamaydi. ADMIN_TOKEN."""
+        admin(request)
         if not svc.get_monitor().stop_poll():
             raise HTTPException(409, "Hozir tekshiruv ketmayapti")
         return {"toxtatilmoqda": True}

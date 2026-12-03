@@ -2,10 +2,12 @@
 is a temporary folder. The response format must match models/namuna_natija.json (the UI is built on it)."""
 import importlib.util
 import json
+import os
 import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from fastapi.testclient import TestClient
 
@@ -461,6 +463,44 @@ class TestTelegramParsing(unittest.TestCase):
         p = parse_page(html)[0]
         self.assertEqual((p["kanal"], p["id"], p["matn"]), ("sinov", 12, "Salom\ndunyo"))
         self.assertEqual(p["rasm_urllar"], ["https://cdn/x.jpg"])
+
+
+class TestAdminGuards(unittest.TestCase):
+    """X1 (docs/17): with ADMIN_TOKEN set every changing endpoint needs it; the server does not open to the network
+    without it."""
+
+    def test_changing_endpoints_need_the_key(self):
+        env = {"ADMIN_TOKEN": "maxfiy", "TG_KANALLAR": "", "IG_AKKAUNTLAR": "", "DEMO_KANAL": ""}
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, env):
+            c = TestClient(create_app(data_dir=Path(d) / "api", model_path="", llm_mode="none"))
+            rep = c.post("/api/analyze/text", json={"matn": DOCS07}).json()  # analysis stays open (the UI's main path)
+            review = {"topilma": "T1", "qaror": "tasdiqlash"}
+            for method, url, kw in [("post", f"/api/reports/{rep['id']}/review", {"json": review}),
+                                    ("post", "/api/monitoring/alerts/" + "0" * 12, {"json": {"holat": "korilmoqda"}}),
+                                    ("post", "/api/monitoring/poll", {}),
+                                    ("post", "/api/monitoring/poll/stop", {}),
+                                    ("get", "/api/monitoring/audit", {})]:
+                self.assertEqual(getattr(c, method)(url, **kw).status_code, 401, url)
+            key = {"X-Admin-Token": "maxfiy"}
+            ok = c.post(f"/api/reports/{rep['id']}/review", json=review, headers={**key, "X-Admin-Ism": "Inspektor"})
+            self.assertEqual(ok.json()["korib_chiqish"][0]["kim"], "Inspektor")  # who decided, for the dataset
+            self.assertEqual(c.post("/api/monitoring/alerts/" + "0" * 12, json={"holat": "korilmoqda"},
+                                    headers=key).status_code, 404)
+            self.assertEqual(c.post("/api/monitoring/poll/stop", headers=key).status_code, 409)
+            self.assertEqual(c.get("/api/monitoring/audit", headers=key).status_code, 200)
+
+    def test_server_needs_a_key_off_loopback(self):
+        spec = importlib.util.spec_from_file_location("serve_script", ROOT / "scripts" / "serve.py")
+        serve = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(serve)
+        with mock.patch.dict(os.environ, {"ADMIN_TOKEN": ""}), mock.patch("dotenv.load_dotenv"), \
+                mock.patch("uvicorn.run") as run, mock.patch("app.monitoring.start_from_env", return_value=None):
+            self.assertEqual(serve.main(["--host", "0.0.0.0", "--no-warmup"]), 2)
+            run.assert_not_called()
+            self.assertEqual(serve.main(["--no-warmup"]), 0)  # this computer only: allowed without a key
+            self.assertEqual(run.call_args.kwargs["host"], "127.0.0.1")
+            with mock.patch.dict(os.environ, {"ADMIN_TOKEN": "maxfiy"}):
+                self.assertEqual(serve.main(["--host", "0.0.0.0", "--no-warmup"]), 0)
 
 
 if __name__ == "__main__":
