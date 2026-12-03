@@ -73,16 +73,61 @@ def skeleton(word: str) -> str:
     return re.sub(r"[aeiou]", "", phon(word))
 
 
+PHONETIC_MIN_RATIO = 75  # "modelli" ~ MODAILY (77); "xullas" vs HiOS (60) is not a match
+
+
+def syllables(word: str) -> int:
+    return len(re.findall(r"[aeiou]+", phon(word)))
+
+
 def sounds_like(word: str, brand: str) -> bool:
-    """ASR-tolerant match of a spoken word (or two joined words) with a brand read on screen."""
+    """ASR-tolerant match of a spoken word (or two joined words) with a brand read on screen: both at least 4
+    letters, the same number of syllables and a high similarity (no match on consonants alone)."""
     from rapidfuzz import fuzz
 
     a, b = phon(word), phon(brand)
-    if len(a) < 4 or len(b) < 4:
+    if len(a) < 4 or len(b) < 4 or syllables(word) != syllables(brand):
         return False
-    if fuzz.ratio(a, b) >= 80:
+    return fuzz.ratio(a, b) >= PHONETIC_MIN_RATIO
+
+
+def _tokens(text: str) -> list[str]:
+    """Folded words; "_", ".", "@", "#" split words ("modaily_cis" -> modaily, cis)."""
+    return re.findall(r"[a-z0-9']+", _fold(re.sub(r"[_.@#/-]", " ", text or "")))
+
+
+def exact_word(name: str, text: str) -> str | None:
+    """The brand written or said as it is: the whole name, or its first word (at least 4 letters, not a common
+    word) as a whole word of the text. -> the matched words or None."""
+    nt, tt = _tokens(name), _tokens(text)
+    if not nt or not tt:
+        return None
+    n = len(nt)
+    for i in range(len(tt) - n + 1):
+        if tt[i:i + n] == nt:
+            return " ".join(tt[i:i + n])
+    first = nt[0]
+    if len(re.sub(r"[^a-z]", "", first)) >= 4 and not _stop(first):
+        for i, w in enumerate(tt):
+            if w == first:
+                return " ".join(tt[i:i + 2]) if i + 1 < len(tt) and len(nt) > 1 and tt[i + 1] == nt[1] else w
+    return None
+
+
+UI_WORDS = ("hios", "ios", "android", "miui", "hyperos", "one ui", "oneui", "coloros", "funtouch", "originos",
+            "magicos", "harmonyos", "emui", "oxygenos", "xos", "settings", "battery", "storage", "мой телефон",
+            "настройки", "аккумулятор", "память", "модель", "процессор", "задняя камера", "фронтальная камера",
+            "имя устройства", "сообщение", "отмена", "wi-fi", "bluetooth", "sozlamalar", "batareya")
+
+
+def _ui(name: str) -> bool:
+    """Interface text on a phone or app screen (OS name, settings menu, clock, battery) is not a brand."""
+    from rapidfuzz import fuzz
+
+    n = phon(name)
+    if re.fullmatch(r"[\d\s:%.,/+-]+", name.strip()):
         return True
-    return skeleton(word) == skeleton(brand) and len(skeleton(brand)) >= 3 and fuzz.ratio(a, b) >= 60
+    return any(n == phon(u) or (len(n) >= 4 and fuzz.ratio(n, phon(u)) >= 85) for u in UI_WORDS)
 
 
 def _stop(name: str) -> bool:
@@ -93,8 +138,12 @@ def _words(text: str) -> list[str]:
     return re.findall(r"[\w'’]+", text or "")
 
 
-def find_spoken(brand: str, text: str) -> str | None:
-    """The word (or two joined words) of `text` that sounds like `brand`, or None."""
+def find_spoken(brand: str, text: str, phonetic: bool = True) -> str | None:
+    """The brand in `text`: written / said as it is (exact_word) first; else (phonetic=True) the word or two joined
+    words that sound like it. None: not there."""
+    exact = exact_word(brand, text)
+    if exact or not phonetic:
+        return exact
     ws = _words(text)
     for i, w in enumerate(ws):
         if sounds_like(w, brand):
@@ -152,8 +201,8 @@ def brand_candidates(inp: dict, owner: list[str], hint: str | None = None, min_f
     for ln in inp["lines"]:
         name = ln["matn"].strip()
         letters = re.sub(r"[^A-Za-zА-Яа-яЁё]", "", name)
-        # a brand is a name (1-2 words), not a sentence or an app's interface text
-        if len(letters) < 4 or len(name.split()) > 2 or _stop(name) or _owned(name, owner):
+        # a brand is a name (1-2 words), not a sentence or an app's interface text (OS, menus, clock, battery)
+        if len(letters) < 4 or len(name.split()) > 2 or _stop(name) or _owned(name, owner) or _ui(name):
             continue
         if len(set(ln["vaqtlar"])) < min_frames:  # a word read once on screen is not evidence of a brand ("Toza")
             continue
@@ -185,10 +234,11 @@ def pick_brand(cands: list[dict], inp: dict) -> dict | None:
     burned-in subtitles); then the most frames; then the rest."""
     speech = " ".join(t for _, t in inp["speech"])
     subs = has_subtitles(inp["lines"], speech)
-    for c in cands:
-        if c["manba"] == "kadr" and (find_spoken(c["nomi"], inp["caption"])
-                                     or (not subs and find_spoken(c["nomi"], speech))):
-            return c
+    screen = [c for c in cands if c["manba"] == "kadr"]
+    for phonetic in (False, True):  # written / said as it is first, sounding alike only if nothing matches exactly
+        for c in screen:
+            if find_spoken(c["nomi"], inp["caption"], phonetic) or (not subs and find_spoken(c["nomi"], speech, phonetic)):
+                return c
     return cands[0] if cands else None
 
 
@@ -384,7 +434,14 @@ def native_check(report: dict, *, owner: list[str] | None = None, hint: str | No
     speech = " ".join(t for _, t in inp["speech"])
     data, stats = (_llm(backend, inp, name) if backend is not None and (name or speech) else (None, {}))
     said = (data or {}).get("brend")
-    if said and not _owned(said, owner):  # the brand the LLM names wins when it is on screen too, or nothing else is
+    product = (data or {}).get("mahsulot") or ""
+    texts = (inp["caption"], speech, product)
+    if said and not _owned(said, owner) and not _ui(said) and any(exact_word(said, t) for t in texts):
+        # the LLM's brand, written or said as it is (TECNO in "tecno spark ellik pro"), wins over screen text
+        on_screen = next((c for c in cands if c["manba"] == "kadr" and (exact_word(said, c["nomi"])
+                                                                         or phon(c["nomi"]) == phon(said))), None)
+        name, brand = said, (on_screen or {"nomi": said, "manba": "llm"})
+    elif said and not _owned(said, owner):  # the brand the LLM names wins when it is on screen too, or nothing else is
         on_screen = next((c for c in cands if c["manba"] == "kadr" and sounds_like(c["nomi"], said)), None)
         if on_screen:
             name, brand = on_screen["nomi"], on_screen
@@ -401,13 +458,26 @@ def native_check(report: dict, *, owner: list[str] | None = None, hint: str | No
     signals: list[dict] = []
 
     # a: the same brand on screen in >= 2 frames: its name read by OCR, or its product seen (vision, also without text)
-    screen = next((c for c in cands if c["manba"] == "kadr" and name and phon(c["nomi"]) == phon(name)), None) \
-        or next((c for c in cands if c["manba"] == "kadr" and name and sounds_like(c["nomi"], name)), None)
-    times = sorted(set(screen["vaqtlar"])) if screen else []
+    def on_screen(c: dict) -> bool:  # the brand's or the product's name in this screen line
+        if not name:
+            return False
+        return bool(phon(c["nomi"]) == phon(name) or exact_word(name, c["nomi"])
+                    or exact_word(_tokens(c["nomi"])[0] if _tokens(c["nomi"]) else "", name)
+                    or (product and len(_tokens(c["nomi"])) > 0 and exact_word(c["nomi"], product))
+                    or sounds_like(c["nomi"], name))
+
+    # every screen line with the confirmed brand's / product's name counts (also one read in a single frame), not
+    # only the brand candidates (those need 2 frames, so that a random word is not taken for a brand)
+    screens = [{"nomi": ln["matn"], "vaqtlar": ln["vaqtlar"], "teskari": ln.get("teskari"), "manba": "kadr"}
+               for ln in inp["lines"] if not _ui(ln["matn"]) and len(re.sub(r"[^A-Za-zА-Яа-яЁё]", "", ln["matn"])) >= 3
+               and on_screen({"nomi": ln["matn"]})]
+    screen = screens[0] if screens else None
+    times = sorted({t for c in screens for t in c["vaqtlar"]})
     seen, vstats = ([], {})
     if confirmed and frames and backend is not None and getattr(backend, "vision", False) and not _is_platform(name):
         seen, vstats = _vision(backend, pick_frames(frames), name)
-    ev_a = [{"iqtibos": screen["nomi"], "manba": "kadr", "vaqt_s": t} for t in times] if screen else []
+    ev_a = sorted(({"iqtibos": c["nomi"], "manba": "kadr", "vaqt_s": t} for c in screens for t in sorted(set(c["vaqtlar"]))),
+                  key=lambda d: d["vaqt_s"])
     ev_a += [{"iqtibos": v["mahsulot"] + (" (yaqin plan)" if v["yaqin_plan"] else ""), "manba": "vision",
               "vaqt_s": v["vaqt_s"]} for v in seen]
     by_vision = len(seen) >= 2 or any(v["yaqin_plan"] for v in seen)
@@ -422,20 +492,24 @@ def native_check(report: dict, *, owner: list[str] | None = None, hint: str | No
     signals.append(_signal("a", (len(times) >= 2 or by_vision) and confirmed and not _is_platform(name), ev_a, note_a))
 
     # b: the brand / product name in the speech or the caption (ASR-tolerant)
-    ev_b = []
+    ev_b: list[dict] = []
+    how_b = ""
     if name:
-        # a brand found only as a caption tag is not "named in the caption" again (that is e): then the speech decides
-        w = find_spoken(name, inp["caption"]) if (brand or {}).get("manba") != "izoh" else None
-        if w:
-            ev_b.append({"iqtibos": w, "manba": "izoh", "vaqt_s": None})
-        for t, s in inp["speech"]:
-            w = find_spoken(name, s)
+        for phonetic in (False, True):  # an exact match anywhere: no sounding-alike evidence at all
+            # a brand found only as a caption tag is not "named in the caption" again (that is e): the speech decides
+            w = find_spoken(name, inp["caption"], phonetic) if (brand or {}).get("manba") != "izoh" else None
             if w:
-                ev_b.append({"iqtibos": w, "manba": "nutq", "vaqt_s": t})
+                ev_b.append({"iqtibos": w, "manba": "izoh", "vaqt_s": None})
+            for t, s in inp["speech"]:
+                w = find_spoken(name, s, phonetic)
+                if w:
+                    ev_b.append({"iqtibos": w, "manba": "nutq", "vaqt_s": t})
+                    break
+            if ev_b:
+                how_b = (f"«{name}» bilan fonetik moslik (nutqni avtomatik tanishda xato bo'lishi mumkin)" if phonetic
+                         else f"«{name}» aynan aytilgan yoki yozilgan")
                 break
-    signals.append(_signal("b", not _is_platform(name), ev_b,
-                           f"«{name}» bilan fonetik moslik (nutqni avtomatik tanishda xato bo'lishi mumkin)" if name else
-                           "brend topilmadi"))
+    signals.append(_signal("b", not _is_platform(name), ev_b, how_b or ("brend topilmadi" if not name else "")))
 
     source = "llm" if data else "qoidalar"
     # c: effect / benefit claims (verified quotes only)

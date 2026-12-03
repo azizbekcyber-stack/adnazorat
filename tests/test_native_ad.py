@@ -66,7 +66,13 @@ class TestSignals(unittest.TestCase):
         self.assertEqual([d["vaqt_s"] for d in a["dalil"]], [25.2, 35.03, 52.73, 59.2])  # frame times
         self.assertIn("teskari", a["izoh"])
         b = n["belgilar"][1]
-        self.assertIn(("modelli", "nutq", 15.0), [(d["iqtibos"], d["manba"], d["vaqt_s"]) for d in b["dalil"]])  # ASR
+        # the caption names it as it is ("modaily_cis"): no sounding-alike evidence then
+        self.assertEqual([(d["iqtibos"], d["manba"]) for d in b["dalil"]], [("modaily", "izoh")])
+        # without the caption, the ASR error "modelli" (same syllables, 77 %) is the evidence
+        r = modaily()
+        r["dalil"]["izoh_matn"] = "Ertalabki ritual"
+        b2 = native_check(r, owner=["asalshodieva"])["belgilar"][1]
+        self.assertIn(("modelli", "nutq", 15.0), [(d["iqtibos"], d["manba"], d["vaqt_s"]) for d in b2["dalil"]])
         self.assertIn("shartnoma", n["nima_qilish"])
 
     def test_modaily_llm_quotes_are_checked(self):
@@ -246,6 +252,65 @@ NIZAMOFF_SUBTITLES = [{"matn": "Mikrofonni yoqasiz va", "vaqtlar": [8.0]}, {"mat
                       {"matn": "Telegram sizni", "vaqtlar": [8.0]}, {"matn": "gapiraverasiz ularga yozgan", "vaqtlar": [16.0]}]
 NIZAMOFF_SPEECH_30 = ("endi telegramda tekstlarni qo'lda yozishingiz umuman shart emas. shundoq mikrofonni yoqasiz va "
                       "gapiraverasiz ularga yozgan audioingiz tekst bo'lib boradi. endi o'zingizni")
+
+
+TECNO_SPEECH = [
+    (0.0, "byudjet bo'lib smartfon olayotganingizda nimalarga e'tibor bersangiz kerakligini uchta qadam bilan o'rgataman."),
+    (15.0, "qo'limdagi tecno spark ellik pro mana shu uchta jihati bilan bizga mos keladi."),
+    (30.0, "ikkinchisi oltmish vatli tezkor quvvatlash, atigi o'ttiz daqiqada batareyani oltmish uch foizgacha to'ldiradi."),
+    (45.0, "xullas mana shu texno spark ellik pro kundalik foydalanish uchun judayam mos keladi."),
+]
+TECNO_LINES = [("HliOS", [13.87, 39.1], False), ("Мой телефон", [13.87, 39.1], False), ("21:12", [13.87, 39.1], False),
+               ("TECNO KOS", [13.87, 39.1], False), ("Задняя камера", [13.87, 39.1], False),
+               ("SPARK 50 Pro", [41.77], False)]
+
+
+class TestTecno(unittest.TestCase):
+    """n1zamoff, TECNO SPARK 50 Pro: the phone's interface text (HiOS, menus, clock) is not the brand; "xullas" does
+    not sound like HiOS; the brand said as it is wins."""
+
+    def test_phonetic_rule_is_strict(self):
+        from app.native_ad import exact_word, sounds_like
+
+        self.assertFalse(sounds_like("xullas", "HliOS"))  # same consonants, but 60 %
+        self.assertTrue(sounds_like("modelli", "MODAILY"))  # an ASR error: same syllables, 77 %
+        self.assertFalse(sounds_like("mod", "MODAILY"))  # under 4 letters
+        self.assertEqual(exact_word("TECNO SPARK 50 Pro", "qo'limdagi tecno spark ellik pro"), "tecno spark")
+        self.assertEqual(exact_word("MODAILY", "Krem modaily_cis"), "modaily")
+
+    def test_tecno_is_the_brand_not_hios(self):
+        from app.native_ad import brand_candidates, native_check
+
+        r = report("Hamyonbop smartfon olayotganda nimalarga e'tibor berish kerak? tecnouzbekistan", TECNO_SPEECH,
+                   TECNO_LINES, "n1zamoff")
+        names = [c["nomi"] for c in brand_candidates({"caption": "", "speech": TECNO_SPEECH,
+                                                      "lines": [{"matn": m, "vaqtlar": t} for m, t, _ in TECNO_LINES]},
+                                                     ["n1zamoff"])]
+        self.assertNotIn("HliOS", names)
+        self.assertNotIn("Мой телефон", names)
+        llm = FakeLlm({"brend": "TECNO", "mahsulot": "TECNO SPARK 50 Pro",
+                       "samara_davolari": [{"iqtibos": "atigi o'ttiz daqiqada batareyani oltmish uch foizgacha to'ldiradi",
+                                            "manba": "nutq"}],
+                       "sotiladigan_tovar": {"bor": True, "sabab": "smartfon", "iqtibos": "tecno spark ellik pro",
+                                             "manba": "nutq"}})
+        for backend in (None, llm):
+            n = native_check(r, owner=["n1zamoff", "Nizamoff | Odil Nizomov"], backend=backend)
+            sig = {s["kod"]: s for s in n["belgilar"]}
+            self.assertIn("TECNO", (n["brend"] or "").upper(), n)
+            b = [(d["iqtibos"], d["manba"]) for d in sig["b"]["dalil"]]
+            self.assertTrue(b and all("tecno" in q for q, _ in b), b)  # said as it is; no "xullas"
+            self.assertNotIn("xullas", str(b))
+            if backend:
+                self.assertEqual([d["vaqt_s"] for d in sig["a"]["dalil"]], [13.87, 39.1, 41.77])  # TECNO + SPARK 50 Pro
+                self.assertTrue(sig["a"]["bor"] and sig["c"]["bor"] and sig["d"]["bor"])
+
+    def test_category_is_electronics(self):
+        from app.rules import get_engine
+
+        res = get_engine().analyze(" ".join(t for _, t in TECNO_SPEECH) + " Hamyonbop smartfon", force=True)
+        self.assertEqual(res.primary_category, "elektronika")
+        res = get_engine().analyze("Chevrolet Spark 2019 sotiladi, probeg 80 ming km, narxi 7500$", force=True)
+        self.assertEqual(res.primary_category, "kochmas_mulk_avto")
 
 
 class TestCheapCheck(unittest.TestCase):

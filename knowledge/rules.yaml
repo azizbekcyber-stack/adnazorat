@@ -206,6 +206,22 @@ categories:
       - stems: [kraska, benzin, metan, propan, yoqilgi, dvigatel, motor, korobka, karobka, salarka, solyarka, "комнат", "площадь", "этаж", "этажность", "ремонт", "евроремонт", "кирпич", "sotix", "qavatli", "xona", "remont"]
         regex: ['\b\d+[.,]?\d*\s?kv\.?\s?m\b', '\b\d+\s?(?:m2|m²)\b', '\b\d+\s+sot\b']
         weight: 0.5
+  - id: elektronika
+    title: Elektronika
+    priority: 10
+    signals:
+      # smartfon, kompyuter va maishiy texnika; "spark" Tecno Spark ham, Chevrolet Spark ham: brend bilan birga
+      - stems: [smartfon, smartfoni, noutbuk, planshet, naushnik, quloqchin, televizor, konditsioner, "aqlli soat",
+                protsessor, "operativ xotira", megapiksel, "mah batareya", "milliamper", "zaryadlash", "tezkor quvvat",
+                "смартфон", "ноутбук", "планшет", "наушник", "процессор", "мегапиксел", "аккумулятор"]
+        regex: ['\b\d{3,5}\s?mah\b', '\b\d{2,3}\s?mp\b', '\b\d{2,4}\s?gb\b']
+        weight: 1.0
+      - stems: [iphone, samsung, xiaomi, redmi, poco, tecno, infinix, realme, huawei, honor, oneplus, "google pixel",
+                macbook, airpods, "galaxy s", "galaxy a"]
+        words: [oppo, vivo, itel, apple]
+        weight: 0.5
+      - stems: [telefon, kamera, batareya, batareyka, akkumulyator, ekran, displey, "телефон", "камера"]
+        weight: 0.25
   - id: aksiya_konkurs
     title: Aksiya va konkurs
     priority: 11
