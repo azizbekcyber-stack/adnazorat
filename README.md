@@ -51,6 +51,11 @@ bermaydigan vosita kerak.
   (SARIQ bo'lsa fuqaro dalili yoki bir nechta fuqaro kerak), takror emas. Fuqaro rozi bo'lsa, shikoyat uning nomidan
   xodimga yuboriladi, xodim tasdiqlaydi yoki rad etadi. Asossiz shikoyatlar xodimga yetmaydi
   (`GET /api/complaints/stats`).
+- **Televideniye efiri (jonli):** tizim telekanal oqimini o'zi kuzatadi (60 s bo'laklar), reklamani kadrlar, OCR,
+  nutq va qonun qoidalari bilan efir vaqtini hisobga olib tekshiradi: kunduzgi pivo reklamasi (39-m., faqat
+  23:00–07:00), 07:00–22:00 dagi energetik ichimlik reklamasi (37-m.). Qonunbuzarlikda klip kesiladi (kanal, efir
+  vaqti, SHA-256), inspektorga bildirishnoma boradi, inspektor tasdiqlaydi, rad etadi yoki klipni o'chiradi
+  (`/api/tv/*`).
 - **Benchmark (4 rejim):** LLM'siz, lokal LLM, noaniq holatlarda Claude, faqat Claude.
 - **Qonun sahifasi:** mundarija, qidiruv, lotin va kirill yozuvi.
 
@@ -160,7 +165,9 @@ cd web && npm install && npm run build && cd ..
 - [x] Telegram bot: post, rasm, video yoki havola yuboriladi, javob va PDF hisobot qaytadi
 - [x] Iste'molchi shikoyati darvozasi: ochiq bot, fuqaro roli, xodim navbati API, himoyalar
 - [x] Kanal kuzatuvi (Telethon, Instagram Graph API) va videoda nutq (Whisper, rubaiSTT)
+- [x] Televideniye efirini jonli kuzatish (MVP): bo'laklar, vaqt qoidalari, klip, bildirishnoma
 - [ ] Xodim navbati sahifasi (web)
+- [ ] TV: reklama blokini avtomatik topish, audio barmoq izi, 27-modda (reklama hajmi va tovushi)
 - [x] OCR sinovi kamera fotolarida (PP-OCRv6, server detektor, tiling solishtirildi): qiya fotolar va yozuv tanlash
   tuzatildi
 - [x] OCR tuzatishlari ishlab chiqarishda yoqildi
