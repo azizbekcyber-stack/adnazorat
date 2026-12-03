@@ -5,6 +5,7 @@ import { DarajaIkonka } from '../components/DarajaBelgi'
 import { Kreativ } from '../components/Kreativ'
 import { ManbalarBoshqaruvi } from '../components/ManbalarBoshqaruvi'
 import { PlatformaIkonka } from '../components/Platforma'
+import { TurBelgisi, TurSababi, TurTugmalari } from '../components/PostTuri'
 import { BoshHolat, Card, INPUT, Tugma, XatoBlok, Yuklanmoqda } from '../components/ui'
 import { metaOl } from '../lib/api'
 import { DARAJA_KLASS } from '../lib/daraja'
@@ -17,12 +18,14 @@ import {
   hammasiniOqilganQil,
   manbalarOl,
   MATERIAL,
+  oddiyPostlarOl,
   PLATFORMA,
   saralash,
   yangilanishniKuzat,
   type BFiltr,
   type BildirishnomaQator,
   type KuzatuvManbasi,
+  type OddiyPost,
   type Platforma,
   type Saralash,
 } from '../lib/kuzatuv'
@@ -161,7 +164,9 @@ function Royxat({
     platforma: (sp.get('platforma') as Platforma) || undefined,
     daraja: (sp.get('daraja') as Daraja) || undefined,
     q: sp.get('q') || undefined,
+    tur: sp.get('tur') === 'reklama' || sp.get('tur') === 'noaniq' ? (sp.get('tur') as BFiltr['tur']) : undefined,
   }
+  const oddiyRejim = sp.get('tur') === 'oddiy'
   const manbaId = sp.get('manba')
   const manba = manbaId ? manbalar.find((m) => m.id === manbaId) : undefined
   const asosiy = manbaId ? qatorlar.filter((q) => q.manba.id === manbaId) : qatorlar
@@ -171,7 +176,7 @@ function Royxat({
   const holatSoni = (k: string) => filtrla(asosiy, { ...f, holat: k === 'hammasi' ? undefined : (k as BFiltr['holat']) }).length
   const platformaSoni = (p?: Platforma) => filtrla(asosiy, { ...f, platforma: p }).length
   const platformalar = (Object.keys(PLATFORMA) as Platforma[]).filter((p) => asosiy.some((q) => q.manba.platforma === p))
-  const filtrBor = holatP !== 'faol' || f.platforma || f.daraja || f.q || manbaId || tartib !== 'ogir'
+  const filtrBor = holatP !== 'faol' || f.platforma || f.daraja || f.q || f.tur || oddiyRejim || manbaId || tartib !== 'ogir'
 
   async function hammasi() {
     setBelgilanmoqda(true)
@@ -221,6 +226,12 @@ function Royxat({
             </option>
           ))}
         </Tanlov>
+        <Tanlov label="Post turi" value={sp.get('tur') ?? ''} onChange={(v) => set('tur', v)}>
+          <option value="">Reklama va noaniq</option>
+          <option value="reklama">Faqat reklama</option>
+          <option value="noaniq">Faqat noaniq</option>
+          <option value="oddiy">Oddiy postlar (tahlil qilinmagan)</option>
+        </Tanlov>
         <Tanlov label="Daraja" value={f.daraja ?? ''} onChange={(v) => set('daraja', v)}>
           <option value="">Barcha darajalar</option>
           <option value="QIZIL">Faqat QIZIL</option>
@@ -257,7 +268,9 @@ function Royxat({
         )}
       </div>
 
-      {korinadi.length === 0 ? (
+      {oddiyRejim ? (
+        <OddiyRoyxat platforma={f.platforma} q={f.q} namuna={namuna} />
+      ) : korinadi.length === 0 ? (
         <BoshHolat title={holatP === 'faol' && !filtrBor ? "Ko'rib chiqilmagan bildirishnoma yo'q" : "Bu filtr bo'yicha bildirishnoma yo'q"}>
           Tizim kuzatishda davom etmoqda. Yangi qoidabuzarlik topilsa, shu yerda paydo bo'ladi.
         </BoshHolat>
@@ -269,6 +282,73 @@ function Royxat({
         </ul>
       )}
     </div>
+  )
+}
+
+/** Oddiy postlar: tasnif bo'yicha reklama emas, tahlil qilinmagan. Inspektor "Bu reklama" desa tahlil qilinadi. */
+function OddiyRoyxat({ platforma, q, namuna }: { platforma?: Platforma; q?: string; namuna: boolean }) {
+  const [royxat, setRoyxat] = useState<OddiyPost[] | null>(null)
+  useEffect(() => {
+    let bekor = false
+    const yukla = () =>
+      oddiyPostlarOl()
+        .then((r) => !bekor && setRoyxat(r))
+        .catch(() => !bekor && setRoyxat([]))
+    yukla()
+    const off = yangilanishniKuzat(yukla)
+    return () => {
+      bekor = true
+      off()
+    }
+  }, [])
+  if (royxat === null) return <Yuklanmoqda />
+  const qq = (q ?? '').trim().toLowerCase()
+  const korinadi = royxat.filter(
+    (r) =>
+      (!platforma || r.platforma === platforma) &&
+      (!qq || [r.manba.nomi, r.kanal, r.kirish.caption, r.tasnif.sabab].join(' ').toLowerCase().includes(qq)),
+  )
+  if (korinadi.length === 0)
+    return (
+      <BoshHolat title="Oddiy post yo'q">
+        Reklama emas deb topilgan postlar shu yerda sababi bilan ko'rinadi. Ular tahlil qilinmaydi.
+      </BoshHolat>
+    )
+  return (
+    <Card className="overflow-hidden p-0! sm:p-0!">
+      <ul className="divide-y divide-slate-100">
+        {korinadi.map((r) => (
+          <li key={r.id} className="flex flex-col gap-2 px-4 py-3.5 sm:px-5">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+              <PlatformaIkonka platforma={r.platforma} className="size-4 text-slate-500" />
+              <span className="font-semibold text-slate-900">{r.manba.nomi}</span>
+              <TurBelgisi tasnif={{ ...r.tasnif, inspektor_turi: r.inspektor_turi }} />
+              {r.demo && <span className="rounded bg-violet-700 px-1.5 py-0.5 text-[10px] font-bold text-white">DEMO</span>}
+              <span className="ml-auto text-xs text-slate-500">{nisbiyVaqt(r.vaqt)}</span>
+            </div>
+            {r.kirish.caption && <p className="line-clamp-2 text-sm text-slate-700">{r.kirish.caption}</p>}
+            <TurSababi tasnif={r.tasnif} />
+            <div className="flex flex-wrap items-center gap-3">
+              <TurTugmalari
+                tasnif={{ ...r.tasnif, inspektor_turi: r.inspektor_turi }}
+                post={{ platforma: r.platforma, kanal: r.kanal, post_id: r.post_id }}
+                namuna={namuna}
+              />
+              {r.qayta_tahlil && (
+                <Link to={`/natija/${r.qayta_tahlil.hisobot}`} className="text-xs font-semibold text-brand hover:underline">
+                  Tahlil: {r.qayta_tahlil.daraja} →
+                </Link>
+              )}
+              {r.havola && (
+                <a href={r.havola} target="_blank" rel="noreferrer" className="ml-auto text-xs font-medium text-slate-500 hover:text-brand hover:underline">
+                  Asl post ↗
+                </a>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
   )
 }
 
@@ -347,6 +427,12 @@ function Karta({ q }: { q: BildirishnomaQator }) {
           <h3 className={`line-clamp-2 leading-snug ${q.oqilgan ? 'font-medium text-slate-800' : 'font-semibold text-slate-900'}`}>
             {q.sarlavha}
           </h3>
+          {q.tasnif && (
+            <div className="flex items-start gap-2">
+              <TurBelgisi tasnif={q.tasnif} className="shrink-0" />
+              <TurSababi tasnif={q.tasnif} className="line-clamp-2" />
+            </div>
+          )}
 
           {q.parchalar.length > 0 && (
             <div className="flex flex-wrap gap-1.5">

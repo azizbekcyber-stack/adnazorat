@@ -116,6 +116,14 @@ class IgNotBusiness(SourceError):
 
 
 IG_NOT_BUSINESS = "Bu akkaunt Business/Creator emas, API orqali kuzatib bo'lmaydi"
+TASNIF_KEYS = ("turi", "reklama_shakli", "reklama_beruvchi", "belgi_bor", "dalil", "sabab", "ishonch", "belgilar",
+               "manba", "manba_turi", "muammolar")
+
+
+def post_key(platform: str, kanal: str, post_id: Any) -> str:
+    return f"{'tg' if platform == 'telegram' else 'ig'}-{kanal}/{post_id}"
+
+
 VIDEO_QOLDA_API = "Instagram API video faylini bermadi: caption va muqova tekshirildi, video qo'lda yuklansin"
 VIDEO_QOLDA_XATO = "Video 3 urinishda yuklanmadi: caption va muqova tekshirildi, video qo'lda yuklansin"
 
@@ -504,8 +512,9 @@ class SourceRegistry:
     used. A source is never removed: "delete" sets faol=false, so old alerts and evidence keep their source."""
 
     FIELDS = ("id", "platforma", "username", "nom", "izoh", "faol", "qoshgan", "qoshilgan_vaqt", "oxirgi_tekshiruv",
-              "oxirgi_xato", "auditoriya", "til")
+              "oxirgi_xato", "auditoriya", "til", "turi")
     TILLAR = ("uz", "ru", "aralash")  # speech language of the source's videos; aralash = detect per video
+    TURLAR = ("brend", "bloger", "ommaviy_kanal")  # source type for the post classification (app/post_turi.py)
 
     def __init__(self, folder: Path, seed: Callable[[], list[tuple[str, str]]] | None = None):
         self.dir = Path(folder)
@@ -530,7 +539,7 @@ class SourceRegistry:
         return {"id": f"{'tg' if platform == 'telegram' else 'ig'}-{username}", "platforma": platform,
                 "username": username, "nom": nom or username, "izoh": izoh, "faol": True, "qoshgan": who,
                 "qoshilgan_vaqt": _now(), "oxirgi_tekshiruv": None, "oxirgi_xato": None, "auditoriya": None,
-                "til": "aralash"}
+                "til": "aralash", "turi": "bloger"}
 
     def _read(self) -> list[dict]:
         try:
@@ -567,16 +576,23 @@ class SourceRegistry:
         item = self.get(f"{'tg' if platform == 'telegram' else 'ig'}-{username}")
         return (item or {}).get("til") or "aralash"
 
+    def source_type(self, platform: str, username: str) -> str:
+        """brend | bloger | ommaviy_kanal (post classification); unknown source -> bloger."""
+        item = self.get(f"{'tg' if platform == 'telegram' else 'ig'}-{username}")
+        return (item or {}).get("turi") or "bloger"
+
     def active(self, platform: str) -> list[str]:
         return [i["username"] for i in self.all() if i["platforma"] == platform and i["faol"]]
 
     def add(self, platform: str, raw: str, izoh: str | None, who: str, ip: str | None = None,
             verify: Callable[[str, str], tuple[dict | None, str | None]] | None = None,
-            til: str | None = None) -> tuple[dict, str | None]:
+            til: str | None = None, turi: str | None = None) -> tuple[dict, str | None]:
         """-> (source, warning). ValueError: bad name, bad language or duplicate. IgNotBusiness: not a
         Business/Creator account. til: uz | ru | aralash (default aralash)."""
         if til is not None and til not in self.TILLAR:
             raise ValueError("til: uz, ru yoki aralash")
+        if turi is not None and turi not in self.TURLAR:
+            raise ValueError("turi: brend, bloger yoki ommaviy_kanal")
         u = normalize_username(platform, raw)
         sid = f"{'tg' if platform == 'telegram' else 'ig'}-{u}"
         with self.lock:
@@ -588,7 +604,7 @@ class SourceRegistry:
             if old is not None:  # an inactive source is switched on again (its history stays)
                 before = dict(old)
                 old.update({"faol": True, "izoh": izoh if izoh is not None else old.get("izoh"),
-                            "til": til or old.get("til") or "aralash"})
+                            "til": til or old.get("til") or "aralash", "turi": turi or old.get("turi") or "bloger"})
                 if info:
                     old.update({"nom": info.get("nomi") or old["nom"], "auditoriya": info.get("obunachilar")})
                 self._write(items)
@@ -597,15 +613,18 @@ class SourceRegistry:
             item = self._new(platform, u, (info or {}).get("nomi"), izoh, who)
             item["auditoriya"] = (info or {}).get("obunachilar")
             item["til"] = til or "aralash"
+            item["turi"] = turi or "bloger"
             items.append(item)
             self._write(items)
             self.audit("qoshildi", sid, who, None, item, ip)
             return item, warning
 
     def update(self, sid: str, who: str, ip: str | None = None, **fields) -> dict | None:
-        allowed = {k: v for k, v in fields.items() if k in ("faol", "izoh", "nom", "til") and v is not None}
+        allowed = {k: v for k, v in fields.items() if k in ("faol", "izoh", "nom", "til", "turi") and v is not None}
         if "til" in allowed and allowed["til"] not in self.TILLAR:
             raise ValueError("til: uz, ru yoki aralash")
+        if "turi" in allowed and allowed["turi"] not in self.TURLAR:
+            raise ValueError("turi: brend, bloger yoki ommaviy_kanal")
         with self.lock:
             items = self._read()
             item = next((i for i in items if i["id"] == sid), None)
@@ -690,7 +709,8 @@ class Monitor:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._poll_thread: threading.Thread | None = None
-        self._cancel = threading.Event()  # stop_poll(): the running check stops after the current post
+        self._cancel = threading.Event()
+        self._tur_lock = threading.Lock()  # alert / oddiy_postlar.jsonl rewrites by the inspector  # stop_poll(): the running check stops after the current post
 
     # -- feeds (fixed, or rebuilt from the registry) --
     @property
@@ -893,27 +913,35 @@ class Monitor:
         self.status["xatolar"] = (self.status["xatolar"] + [f"{_now()} {text}"])[-20:]
 
     def _handle(self, post: dict, meta: dict, counts: dict) -> None:
+        """Media -> post classification (app/post_turi.py) -> reklama / noaniq: full analysis; oddiy: not analysed,
+        stored in oddiy_postlar.jsonl with its reason. The old keyword filter's reasons stay in the log (saralash)."""
         has_img = bool(post.get("rasm") or post.get("rasm_url") or post.get("thumbnail_url")
                        or (post.get("media_url") and not post.get("video_bor")))
         has_vid = bool(post.get("video_bor") or post.get("video"))
-        ok, reasons = triage(post.get("matn", ""), has_img, has_vid)
-        if not ok and post.get("media_korinmaydi"):
+        _ok, reasons = triage(post.get("matn", ""), has_img, has_vid)
+        if post.get("media_korinmaydi"):
             reasons = ["media t.me/s/ da ko'rinmaydi (katta video yoki boshqa turdagi media): Telethon bilan o'qiladi",
                        *reasons]
         row = {"vaqt": _now(), "platforma": post.get("platforma", "telegram"), "kanal": post["kanal"], "id": post["id"],
                "sana": post.get("sana"),
-               "havola": post.get("havola"), "saralash": {"otdi": ok, "sabablar": reasons}, "hisobot": None,
+               "havola": post.get("havola"), "saralash": {"otdi": None, "sabablar": reasons}, "hisobot": None,
                "daraja": None, "xato": None}
-        if not ok:
-            self._log(row)
-            return
-        counts["saralashdan_otdi"] += 1
         try:
             (post["_feed"].source if post.get("_feed") else self.source).load_media(post)
             if post.get("yuklash_xatosi"):  # the analysis goes on with the caption and the thumbnail
                 row["yuklash_xatosi"] = post["yuklash_xatosi"]
                 self._error(f"{post.get('platforma', 'telegram')}/{post['kanal']}/{post['id']}: yuklanmadi: "
                             f"{post['yuklash_xatosi'][:300]}")
+            tasnif, kirish = self._classify(post)
+            row["tasnif"] = {k: tasnif.get(k) for k in TASNIF_KEYS}
+            row["saralash"]["otdi"] = tasnif["turi"] != "oddiy"
+            if tasnif["turi"] == "oddiy":
+                counts["oddiy"] = counts.get("oddiy", 0) + 1
+                self._save_ordinary(post, tasnif, kirish)
+                self._log(row)
+                return
+            counts["saralashdan_otdi"] += 1
+            post["_tasnif"] = tasnif
             rep = self._analyze(post)
             counts["tahlil"] += 1
             row.update({"hisobot": rep["id"], "daraja": rep["daraja"], "kirish": rep["kirish_turi"],
@@ -929,9 +957,204 @@ class Monitor:
             self._error(f"{post.get('platforma', 'telegram')}/{post['kanal']}/{post['id']}: {row['xato']}")
         self._log(row)
 
+    # -- post classification (app/post_turi.py) --
+    def _source_type(self, post: dict) -> str:
+        pl = post.get("platforma", "telegram")
+        return self.registry.source_type(pl, post["kanal"]) if self.registry is not None else "bloger"
+
+    def _owner(self, post: dict) -> list[str]:
+        feed = post.get("_feed")
+        names = [post["kanal"], post.get("kanal_nomi"),
+                 (self.meta.get(feed.key(post["kanal"])) or {}).get("nomi") if feed else None]
+        return [x for x in names if x]
+
+    def _llm_backend(self):
+        """The configured provider for the classification, or None (rules mode, or the provider is unavailable)."""
+        from .video_ads import LLM_MODES
+
+        if getattr(self.svc, "llm_mode", "none") not in LLM_MODES:
+            return None
+        try:
+            return self.svc.claude_backend()
+        except Exception as e:  # noqa: BLE001 - no key / provider down: rules decide
+            self._error(f"tasnif: LLM ishlamadi ({type(e).__name__}): qoidalar bilan")
+            return None
+
+    def _classify(self, post: dict) -> tuple[dict, dict]:
+        """-> (tasnif, kirish). kirish: caption, cover OCR text, first 30 s of the transcript (stored with an ordinary
+        post: an inspector who marks it as an ad gets it analysed from this text)."""
+        from .post_turi import classify
+
+        caption = post.get("matn") or ""
+        ocr_text, transcript = "", ""
+        try:
+            ocr_text = self._cover_ocr(post)
+        except Exception as e:  # noqa: BLE001 - OCR is optional for the classification
+            self._error(f"tasnif OCR: {type(e).__name__}: {str(e)[:120]}")
+        if post.get("video"):
+            try:
+                transcript = self._first_seconds_transcript(post)
+            except Exception as e:  # noqa: BLE001 - ASR missing: caption and cover only
+                self._error(f"tasnif ASR: {type(e).__name__}: {str(e)[:120]}")
+        tasnif = classify(self._llm_backend(), self._source_type(post), caption, ocr_text, transcript,
+                          own=self._owner(post))
+        tasnif["manba_turi"] = self._source_type(post)
+        return tasnif, {"caption": caption, "ocr": ocr_text, "transkript": transcript}
+
+    def _cover_ocr(self, post: dict) -> str:
+        import tempfile
+
+        img = post.get("rasm")
+        with tempfile.TemporaryDirectory() as d:
+            if not img and post.get("video"):  # the first second of the video as the cover
+                from .video_ads import _bin, _run
+
+                vp = Path(d) / f"v{post.get('video_ext') or '.mp4'}"
+                vp.write_bytes(post["video"])
+                jp = Path(d) / "muqova.jpg"
+                _run([_bin("ffmpeg"), "-y", "-v", "error", "-ss", "1", "-i", str(vp), "-frames:v", "1", str(jp)], 60)
+                if not jp.exists():
+                    return ""
+                path = jp
+            elif img:
+                path = Path(d) / f"rasm{post.get('rasm_ext') or '.jpg'}"
+                path.write_bytes(img)
+            else:
+                return ""
+            lock = getattr(self.svc, "ocr_lock", None)
+            if lock is None:
+                return ""
+            with lock:
+                o = self.svc.ocr(str(path))
+            return " / ".join(ln.text for ln in o.lines)
+
+    def _first_seconds_transcript(self, post: dict) -> str:
+        import tempfile
+
+        from .post_turi import TRANSCRIPT_S
+        from .video_ads import _bin, _run, transcribe
+
+        til = self.registry.language(post.get("platforma", "telegram"), post["kanal"]) \
+            if self.registry is not None else "aralash"
+        with tempfile.TemporaryDirectory() as d:
+            vp = Path(d) / f"v{post.get('video_ext') or '.mp4'}"
+            vp.write_bytes(post["video"])
+            wav = Path(d) / "a.wav"
+            _run([_bin("ffmpeg"), "-y", "-v", "error", "-i", str(vp), "-t", str(TRANSCRIPT_S), "-vn", "-ac", "1",
+                  "-ar", "16000", "-f", "wav", str(wav)], 120)
+            if not wav.exists() or wav.stat().st_size < 3200:
+                return ""
+            out = transcribe(wav, til if til in ("uz", "ru") else None)
+            return " ".join(seg["matn"] for seg in out.get("segmentlar", []))
+
+    def _save_ordinary(self, post: dict, tasnif: dict, kirish: dict) -> None:
+        rec = {"id": post_key(post.get("platforma", "telegram"), post["kanal"], post["id"]), "vaqt": _now(),
+               "platforma": post.get("platforma", "telegram"), "kanal": post["kanal"], "post_id": str(post["id"]),
+               "sana": post.get("sana"), "havola": post.get("havola"),
+               "material_turi": post.get("material_turi") or ("video" if post.get("video_bor") else "post"),
+               "tasnif": {k: tasnif.get(k) for k in TASNIF_KEYS}, "kirish": kirish, "inspektor_turi": None,
+               "demo": bool(post.get("demo"))}
+        with open(self.dir / "oddiy_postlar.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+    def ordinary_posts(self, limit: int = 200) -> list[dict]:
+        """"Oddiy postlar": not analysed, newest first, with the source row and the reason."""
+        p = self.dir / "oddiy_postlar.jsonl"
+        rows = [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()] if p.exists() else []
+        rows = rows[::-1][:limit]
+        for r in rows:
+            r["manba"] = self.source_row(r["kanal"], r["platforma"])
+        return rows
+
+    def set_post_type(self, platform: str, kanal: str, post_id: str, turi: str, who: str, ip: str | None = None,
+                      izoh: str | None = None) -> dict:
+        """Inspector: "Bu reklama" / "Bu oddiy post". Written to tur_tuzatishlar.jsonl (the future evaluation set)
+        and to the audit log. An ordinary post marked as an ad is analysed in the background from its stored text.
+        -> {"oldingi", "yangi", "tahlil"}. ValueError: unknown post or type."""
+        if turi not in ("reklama", "oddiy"):
+            raise ValueError("turi: reklama yoki oddiy")
+        key = post_key(platform, kanal, post_id)
+        old, found, ordinary = None, False, None
+        with self._tur_lock:  # not self.lock: a running check holds it for minutes
+            for a in self._alerts_raw():
+                if a.get("platforma", "telegram") == platform and a["kanal"] == kanal and str(a["post_id"]) == str(post_id):
+                    t = a.setdefault("tasnif", {})
+                    old = t.get("inspektor_turi") or t.get("turi")
+                    t["inspektor_turi"] = turi
+                    self._save(f"alerts/{a['id']}.json", a)
+                    found = True
+            p = self.dir / "oddiy_postlar.jsonl"
+            if p.exists():
+                rows = [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
+                for r in rows:
+                    if r["id"] == key:
+                        old = old or r.get("inspektor_turi") or r["tasnif"].get("turi")
+                        r["inspektor_turi"] = turi
+                        ordinary, found = r, True
+                if ordinary is not None:
+                    tmp = p.with_suffix(".jsonl.tmp")
+                    tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+                    tmp.replace(p)
+        if not found:
+            raise ValueError("Post topilmadi (bildirishnomalar va oddiy postlar orasida yo'q)")
+        row = {"vaqt": _now(), "kim": who, "ip": ip, "platforma": platform, "kanal": kanal, "post_id": str(post_id),
+               "model_turi": (ordinary or {}).get("tasnif", {}).get("turi") if ordinary else old, "oldingi": old,
+               "inspektor_turi": turi, "izoh": izoh}
+        with open(self.dir / "tur_tuzatishlar.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        with open(self.dir / "audit.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps({"vaqt": _now(), "kim": who, "ip": ip, "amal": "post_turi_ozgartirildi", "manba": key,
+                                "oldin": {"turi": old}, "keyin": {"turi": turi, "izoh": izoh}}, ensure_ascii=False) + "\n")
+        started = False
+        if ordinary is not None and turi == "reklama" and not ordinary.get("qayta_tahlil"):
+            threading.Thread(target=self._analyze_marked, args=(ordinary,), daemon=True).start()
+            started = True
+        return {"oldingi": old, "yangi": turi, "tahlil": started}
+
+    def _analyze_marked(self, rec: dict) -> None:
+        """An ordinary post the inspector marked as an ad: text analysis of caption + cover OCR + transcript."""
+        from .post_turi import ident_applies
+
+        k = rec.get("kirish") or {}
+        text = "\n".join(x for x in (k.get("caption"), k.get("ocr"), k.get("transkript")) if x)
+        try:
+            tasnif = {**rec["tasnif"], "turi": "reklama"}
+            rep = self.svc.analyze_text(text or "(matn yo'q)", kanal=rec["kanal"], havola=rec.get("havola"),
+                                        sana=(rec.get("sana") or "")[:10] or None, kirish_turi="havola",
+                                        dalil_extra={"manba": "kuzatuv", "platforma": rec["platforma"],
+                                                     "inspektor_belgiladi": True},
+                                        ident=ident_applies(self._source_type({"platforma": rec["platforma"],
+                                                                               "kanal": rec["kanal"]}), tasnif),
+                                        reklama_beruvchi=tasnif.get("reklama_beruvchi"))
+            aid = None
+            if rep["daraja"] in ("QIZIL", "SARIQ"):
+                post = {"platforma": rec["platforma"], "kanal": rec["kanal"], "id": rec["post_id"],
+                        "sana": rec.get("sana"), "havola": rec.get("havola"), "material_turi": rec.get("material_turi"),
+                        "_tasnif": {**tasnif, "inspektor_turi": "reklama"}}
+                aid = self._alert(post, rep, ["inspektor: bu reklama"])
+            self._update_ordinary(rec["id"], {"qayta_tahlil": {"hisobot": rep["id"], "daraja": rep["daraja"],
+                                                               "bildirishnoma": aid}})
+        except Exception as e:  # noqa: BLE001
+            self._error(f"inspektor belgilagan post tahlili: {type(e).__name__}: {str(e)[:200]}")
+
+    def _update_ordinary(self, key: str, fields: dict) -> None:
+        p = self.dir / "oddiy_postlar.jsonl"
+        rows = [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
+        for r in rows:
+            if r["id"] == key:
+                r.update(fields)
+        tmp = p.with_suffix(".jsonl.tmp")
+        tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+        tmp.replace(p)
+
     def _analyze(self, post: dict) -> dict:
+        from .post_turi import ident_applies
+
         svc, kw = self.svc, {"kanal": post["kanal"], "sana": (post.get("sana") or "")[:10] or None,
                              "havola": post.get("havola")}
+        tasnif = post.get("_tasnif")
+        ident = ident_applies(self._source_type(post), tasnif) if tasnif else None
+        who = (tasnif or {}).get("reklama_beruvchi")
         extra = {"post_sanasi": post.get("sana"), "korishlar": post.get("korishlar"), "manba": "kuzatuv",
                  "platforma": post.get("platforma", "telegram")}
         if post.get("demo"):
@@ -951,13 +1174,15 @@ class Monitor:
             try:
                 return svc.analyze_video(post["video"], post.get("video_ext") or ".mp4", izoh_matn=post.get("matn") or "",
                                          fayl_nomi=f"{post['kanal']}_{post['id']}{post.get('video_ext') or '.mp4'}",
-                                         dalil_extra=extra, til=til, egasi=[x for x in owner if x], **kw)
+                                         dalil_extra=extra, til=til, egasi=[x for x in owner if x], ident=ident,
+                                         **kw)
             except VideoError as e:  # too long / broken: the text and thumbnail are still checked
                 extra["video_xato"] = str(e)
         if post.get("rasm"):
             return svc.analyze_image(post["rasm"], post.get("rasm_ext") or ".jpg", izoh_matn=post.get("matn") or "",
-                                     kirish_turi="havola", dalil_extra=extra, **kw)
-        return svc.analyze_text(post.get("matn") or "", kirish_turi="havola", dalil_extra=extra, **kw)
+                                     kirish_turi="havola", dalil_extra=extra, ident=ident, reklama_beruvchi=who, **kw)
+        return svc.analyze_text(post.get("matn") or "", kirish_turi="havola", dalil_extra=extra, ident=ident,
+                                reklama_beruvchi=who, **kw)
 
     def _alert(self, post: dict, rep: dict, reasons: list[str]) -> str:
         aid = uuid.uuid4().hex[:12]
@@ -989,7 +1214,9 @@ class Monitor:
                  "platforma": post.get("platforma", "telegram"), "kanal": post["kanal"], "post_id": post["id"],
                  "post_sanasi": post.get("sana"), "video_qolda": bool(post.get("video_qolda")),
                  "demo": bool(post.get("demo")),
-                 "material": material, "hisobot_id": rep["id"], "saralash": reasons}
+                 "material": material, "hisobot_id": rep["id"], "saralash": reasons,
+                 "tasnif": {k: (post.get("_tasnif") or {}).get(k) for k in TASNIF_KEYS + ("inspektor_turi",)}
+                 if post.get("_tasnif") else None}
         self._save(f"alerts/{aid}.json", alert)
         return aid
 
@@ -1054,6 +1281,7 @@ class Monitor:
                     "username": item["username"], "nom": item.get("nom"), "izoh": item.get("izoh"),
                     "qoshgan": item.get("qoshgan"), "qoshilgan_vaqt": item.get("qoshilgan_vaqt"),
                     "oxirgi_xato": item.get("oxirgi_xato"), "til": item.get("til") or "aralash",
+                    "turi": item.get("turi") or "bloger",
                     "bildirishnomalar": n})
         return row
 
@@ -1106,6 +1334,7 @@ class Monitor:
                 "izoh": a["izoh"], "manba": self.source_row(a["kanal"], pl), "material": a["material"],
                 "takroriy": earlier, "post_sanasi": a.get("post_sanasi"), "saralash": a.get("saralash", []),
                 "video_qolda": bool(a.get("video_qolda")),
+                "tasnif": a.get("tasnif"), "kanal": a["kanal"], "post_id": str(a.get("post_id")),
                 "demo": bool(a.get("demo") or (rep.get("dalil") or {}).get("demo")),
                 "tahlil_rejimi": mode_label(rep), "hisobot": rep}
 

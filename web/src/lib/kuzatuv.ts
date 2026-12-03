@@ -36,7 +36,53 @@ export interface KuzatuvManbasi {
   qoshilgan_vaqt?: string | null
   oxirgi_xato?: string | null
   til?: ManbaTili // videolardagi nutq tili (ASR): aralash = har videoda aniqlanadi
+  turi?: ManbaTuri // post tasnifi uchun: brend (o'z mahsuloti) | bloger | ommaviy_kanal
   bildirishnomalar?: number
+}
+
+export type ManbaTuri = 'brend' | 'bloger' | 'ommaviy_kanal'
+export const MANBA_TURI: Record<ManbaTuri, string> = { bloger: 'Bloger', brend: 'Brend', ommaviy_kanal: 'Ommaviy kanal' }
+
+/** Post tasnifi (app/post_turi.py): reklama / oddiy / noaniq, sababi va dalili bilan. */
+export type PostTuri = 'reklama' | 'oddiy' | 'noaniq'
+export const POST_TURI: Record<PostTuri, string> = { reklama: 'Reklama', noaniq: 'Noaniq', oddiy: 'Oddiy post' }
+export const REKLAMA_SHAKLI: Record<string, string> = {
+  oz_mahsuloti: "o'z mahsuloti",
+  homiylik_integratsiya: 'homiylik / integratsiya',
+  hamkorlik_havola: 'hamkorlik havolasi',
+}
+export interface Tasnif {
+  turi: PostTuri
+  reklama_shakli: string | null
+  reklama_beruvchi: string | null
+  belgi_bor: boolean
+  dalil: string[]
+  sabab: string
+  ishonch: number
+  belgilar?: { belgi: string; iqtibos: string }[]
+  manba?: 'llm' | 'qoidalar'
+  manba_turi?: ManbaTuri
+  muammolar?: string[]
+  inspektor_turi?: 'reklama' | 'oddiy' | null
+}
+/** Inspektor tuzatgan bo'lsa uning qarori, aks holda model tasnifi. */
+export const amaldagiTur = (t?: Tasnif | null): PostTuri | null => (t ? (t.inspektor_turi ?? t.turi) : null)
+
+export interface OddiyPost {
+  id: string
+  vaqt: string
+  platforma: Platforma
+  kanal: string
+  post_id: string
+  sana: string | null
+  havola: string | null
+  material_turi: Material['tur']
+  tasnif: Tasnif
+  kirish: { caption: string; ocr: string; transkript: string }
+  inspektor_turi: 'reklama' | 'oddiy' | null
+  qayta_tahlil?: { hisobot: string; daraja: Daraja; bildirishnoma: string | null }
+  manba: KuzatuvManbasi
+  demo?: boolean
 }
 
 export type ManbaTili = 'uz' | 'ru' | 'aralash'
@@ -67,6 +113,9 @@ export interface Bildirishnoma {
   hisobot: Hisobot
   demo?: boolean // demo manbadan (DEMO_KANAL / DEMO_INSTAGRAM): haqiqiy qoidabuzarlik emas
   tahlil_rejimi?: string // "Claude" | "Lokal: <model>" | "Qoidalar" | "Qoidalar (zaxira)"
+  tasnif?: Tasnif | null // kuzatuv posti tasnifi (eski bildirishnomalarda yo'q)
+  kanal?: string // manba username (inspektor tur tuzatishi uchun)
+  post_id?: string
 }
 
 export interface BildirishnomaQator extends Omit<Bildirishnoma, 'hisobot'> {
@@ -85,6 +134,7 @@ export interface BFiltr {
   platforma?: Platforma
   daraja?: Daraja
   q?: string // manba, sarlavha yoki matn bo'yicha qidiruv
+  tur?: 'reklama' | 'noaniq' // post tasnifi (oddiy postlar alohida ro'yxatda)
 }
 
 export type Saralash = 'yangi' | 'ogir' | 'auditoriya'
@@ -262,6 +312,7 @@ export function filtrla(qatorlar: BildirishnomaQator[], f: BFiltr) {
       (!f.holat || (f.holat === 'faol' ? b.holat === 'yangi' || b.holat === 'korilmoqda' : b.holat === f.holat)) &&
       (!f.platforma || b.manba.platforma === f.platforma) &&
       (!f.daraja || b.daraja === f.daraja) &&
+      (!f.tur || amaldagiTur(b.tasnif) === f.tur) &&
       (!f.q || norm([b.manba.nomi, b.manba.handle, b.sarlavha, b.matn_boshi, ...b.parchalar].join(' ')).includes(norm(f.q.trim()))),
   )
 }
@@ -446,10 +497,45 @@ async function adminSorov(url: string, method: string, body?: unknown): Promise<
   return data as ManbaJavob
 }
 
-export const manbaQosh = (b: { platforma: 'telegram' | 'instagram'; username: string; izoh?: string; til?: ManbaTili }) =>
+export const manbaQosh = (b: {
+  platforma: 'telegram' | 'instagram'
+  username: string
+  izoh?: string
+  til?: ManbaTili
+  turi?: ManbaTuri
+}) =>
   adminSorov('/api/monitoring/sources', 'POST', { ...b, qoshgan: adminOl().ism || undefined })
 
-export const manbaYangila = (id: string, o: { faol?: boolean; izoh?: string; nom?: string; til?: ManbaTili }) =>
+export const manbaYangila = (
+  id: string,
+  o: { faol?: boolean; izoh?: string; nom?: string; til?: ManbaTili; turi?: ManbaTuri },
+) =>
   adminSorov(`/api/monitoring/sources/${encodeURIComponent(id)}`, 'PATCH', { ...o, qoshgan: adminOl().ism || undefined })
 
 export const manbaOchir = (id: string) => adminSorov(`/api/monitoring/sources/${encodeURIComponent(id)}`, 'DELETE')
+
+// ------------------------------------------------------------------ post tasnifi: oddiy postlar va inspektor tuzatishi
+
+/** "Oddiy postlar": tasnif bo'yicha reklama emas, tahlil qilinmagan (sababi bilan). Server yo'q bo'lsa bo'sh. */
+export async function oddiyPostlarOl(): Promise<OddiyPost[]> {
+  return (await serverdan<OddiyPost[]>('/api/monitoring/posts?turi=oddiy&limit=200')) ?? []
+}
+
+/** Inspektor: "Bu reklama" / "Bu oddiy post". Audit logga va baholash to'plamiga yoziladi. */
+export async function postTuriniOzgartir(p: {
+  platforma: Platforma
+  kanal: string
+  post_id: string
+  turi: 'reklama' | 'oddiy'
+}): Promise<{ oldingi: string | null; yangi: string; tahlil: boolean }> {
+  const { ism } = adminOl()
+  const res = await fetch('/api/monitoring/posts/turi', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(ism ? { 'X-Admin-Ism': encodeURIComponent(ism) } : {}) },
+    body: JSON.stringify(p),
+  })
+  const d = (await res.json().catch(() => null)) as { detail?: unknown } | null
+  if (!res.ok) throw new Error(typeof d?.detail === 'string' ? d.detail : `Server xatosi (${res.status})`)
+  xabarBer()
+  return d as unknown as { oldingi: string | null; yangi: string; tahlil: boolean }
+}

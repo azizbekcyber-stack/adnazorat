@@ -7,6 +7,7 @@ import { DarajaBelgi, DarajaIkonka } from '../components/DarajaBelgi'
 import { IqtibosBlok } from '../components/Iqtiboslar'
 import { Kreativ } from '../components/Kreativ'
 import { PlatformaIkonka } from '../components/Platforma'
+import { TurBelgisi, TurSababi, TurTugmalari } from '../components/PostTuri'
 import { Card, INPUT, Sarlavha, Tugma, XatoBlok, Yuklanmoqda } from '../components/ui'
 import { metaOl, pdfManzil } from '../lib/api'
 import { DARAJA_KLASS } from '../lib/daraja'
@@ -110,6 +111,7 @@ function Sahifa({ id }: { id: string }) {
             </span>
           )}
         </p>
+        {b.tasnif && <TasnifBlok b={b} namuna={namuna} setB={setB} />}
         <Qaror b={b} namuna={namuna} setB={setB} />
       </header>
 
@@ -320,6 +322,44 @@ function Buzilish({ t, tanlangan, tanla }: { t: Topilma; tanlangan: boolean; tan
 }
 
 /** Inspektor qarori: ko'rib chiqishga olish, tasdiqlash yoki asossiz deb topish. */
+/** Post tasnifi: tur, sabab, dalil iqtiboslari, belgilar; inspektor turini o'zgartira oladi. */
+function TasnifBlok({ b, namuna, setB }: { b: B; namuna: boolean; setB: (b: B) => void }) {
+  const t = b.tasnif!
+  return (
+    <div className="mt-4 space-y-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Post turi</span>
+        <TurBelgisi tasnif={t} />
+        <span className="text-xs text-slate-500">
+          {t.manba === 'llm' ? 'LLM tasnifi' : 'qoidalar'} · ishonch {Math.round((t.ishonch ?? 0) * 100)}%
+          {t.belgi_bor ? ' · reklama belgisi bor' : ' · reklama belgisi yo\'q'}
+        </span>
+      </div>
+      <TurSababi tasnif={t} className="text-sm!" />
+      {t.dalil.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {t.dalil.map((d) => (
+            <mark key={d} className="rounded bg-sariq-mark px-1.5 py-0.5 text-xs text-slate-900">«{d}»</mark>
+          ))}
+        </div>
+      )}
+      {!!t.belgilar?.length && (
+        <p className="text-xs text-slate-500">
+          Belgilar: {t.belgilar.map((x) => `${x.belgi} «${x.iqtibos}»`).join(' · ')}
+        </p>
+      )}
+      {b.kanal && b.post_id && (
+        <TurTugmalari
+          tasnif={t}
+          post={{ platforma: b.manba.platforma, kanal: b.kanal, post_id: b.post_id }}
+          namuna={namuna}
+          onOzgardi={(tur) => setB({ ...b, tasnif: { ...t, inspektor_turi: tur } })}
+        />
+      )}
+    </div>
+  )
+}
+
 function Qaror({ b, namuna, setB }: { b: B; namuna: boolean; setB: (b: B) => void }) {
   const [izoh, setIzoh] = useState(b.izoh ?? '')
   const [yuborilmoqda, setYuborilmoqda] = useState<BHolat | null>(null)

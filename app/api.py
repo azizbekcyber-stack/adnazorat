@@ -138,6 +138,8 @@ class SourceAdd(BaseModel):
     qoshgan: str | None = Field(None, max_length=100, description="Kim qo'shdi (audit uchun)")
     til: str | None = Field(None, pattern="^(uz|ru|aralash)$",
                             description="Videolardagi nutq tili: uz | ru | aralash (standart, til aniqlanadi)")
+    turi: str | None = Field(None, pattern="^(brend|bloger|ommaviy_kanal)$",
+                             description="Manba turi (post tasnifi uchun): brend | bloger (standart) | ommaviy_kanal")
 
 
 class SourcePatch(BaseModel):
@@ -145,7 +147,16 @@ class SourcePatch(BaseModel):
     izoh: str | None = Field(None, max_length=500)
     nom: str | None = Field(None, max_length=200)
     til: str | None = Field(None, pattern="^(uz|ru|aralash)$", description="Nutq tili: uz | ru | aralash")
+    turi: str | None = Field(None, pattern="^(brend|bloger|ommaviy_kanal)$", description="brend | bloger | ommaviy_kanal")
     qoshgan: str | None = Field(None, max_length=100, description="Kim o'zgartirdi (audit uchun)")
+
+
+class PostTuri(BaseModel):
+    platforma: str = Field(..., pattern="^(telegram|instagram)$")
+    kanal: str = Field(..., min_length=1, max_length=100)
+    post_id: str = Field(..., min_length=1, max_length=64)
+    turi: str = Field(..., pattern="^(reklama|oddiy)$", description="Inspektor qarori")
+    izoh: str | None = Field(None, max_length=500)
 
 
 class AlertUpdate(BaseModel):
@@ -440,7 +451,9 @@ class Service:
         return self.resolver if llm in ("full", "noaniq") else None
 
     def analyze_text(self, text: str, *, kanal=None, manba_turi=None, sana=None, havola=None, majburiy=True,
-                     kirish_turi="matn", dalil_extra: dict | None = None, llm: str = "full") -> dict:
+                     kirish_turi="matn", dalil_extra: dict | None = None, llm: str = "full",
+                     ident: bool | None = None, reklama_beruvchi: str | None = None) -> dict:
+        """ident: the monitor's post classification decides R-IDENT (app/post_turi.apply_ident); None: rules."""
         res = self.engine.analyze(text, source_type=manba_turi, channel=kanal or havola,
                                   extra_categories=self._extra(text), force=majburiy, reference_date=sana,
                                   reference_source="post sanasi" if sana else None)
@@ -448,7 +461,12 @@ class Service:
         resolver = self._resolver_for(llm)
         if resolver is not None:
             res, stats = resolver(text, res, {"source_type": manba_turi, "channel": res.channel})
+        from .post_turi import apply_ident
+
+        ident_izoh = apply_ident(self.engine, res, ident, reklama_beruvchi)
         dalil = {"sha256": _sha256(text.encode("utf-8")), "havola": havola, "olingan_vaqt": _now()}
+        if ident_izoh:
+            dalil["ident_izoh"] = ident_izoh
         dalil.update(dalil_extra or {})
         report = self.build_report(res.to_dict(), kirish_turi, dalil, stats)
         self.save(report)
@@ -456,7 +474,7 @@ class Service:
 
     def analyze_image(self, data: bytes, ext: str, *, izoh_matn="", kanal=None, manba_turi=None, sana=None,
                       havola=None, majburiy=True, kirish_turi="rasm", dalil_extra: dict | None = None,
-                      llm: str = "full") -> dict:
+                      llm: str = "full", ident: bool | None = None, reklama_beruvchi: str | None = None) -> dict:
         from .ocr import analyze_image
 
         path, digest = self.save_upload(data, ext)
@@ -466,7 +484,12 @@ class Service:
                               reference_date=sana, reference_source="post sanasi" if sana else None,
                               model=model, force=majburiy, ocr=self.ocr, engine=self.engine,
                               resolver=self._resolver_for(llm), reader=self.image_reader if llm == "full" else None)
+        from .post_turi import apply_ident
+
+        ident_izoh = apply_ident(self.engine, a.result, ident, reklama_beruvchi)
         dalil = {"sha256": digest, "fayl": path.name, "havola": havola, "olingan_vaqt": _now()}
+        if ident_izoh:
+            dalil["ident_izoh"] = ident_izoh
         dalil.update(dalil_extra or {})
         report = self.build_report(a.to_dict(), kirish_turi, dalil, a.llm)
         self.save(report)
@@ -484,7 +507,7 @@ class Service:
     def analyze_video(self, data: bytes, ext: str, *, izoh_matn="", kanal=None, manba_turi=None, sana=None,
                       havola=None, majburiy=True, fayl_nomi: str | None = None, progress=None,
                       dalil_extra: dict | None = None, til: str | None = None,
-                      egasi: list[str] | None = None, llm: str = "full") -> dict:
+                      egasi: list[str] | None = None, llm: str = "full", ident: bool | None = None) -> dict:
         """app/video_ads.py: ffmpeg frames + audio -> speech -> ad segments (Claude) -> existing analysis per segment.
         VideoError -> 422 in the endpoint. The result is cached by the video's sha256.
         til: speech language of the source (uz | ru | aralash; None = .env / aralash). egasi: the account's names
@@ -507,7 +530,7 @@ class Service:
         with self.video_lock:
             result = pipe.run(path, digest, self.data_dir / "uploads" / f"{digest}_video", self.frames_dir(digest),
                               caption=izoh_matn or "", name=fayl_nomi, analyze_kw=analyze_kw,
-                              progress=progress or (lambda _: None), til=til, owner=egasi)
+                              progress=progress or (lambda _: None), til=til, owner=egasi, ident=ident)
         result = json.loads(json.dumps(result))  # a fresh copy (the cache may be reused)
         llm = result.pop("_llm", None) or {}
         a = (result.get("video") or {}).get("qismlarni_topish") or {}
@@ -1241,7 +1264,7 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         mon = registry()
         try:
             item, warning = mon.registry.add(req.platforma, req.username, req.izoh, req.qoshgan or who, ip,
-                                             verify=mon.verify_source, til=req.til)
+                                             verify=mon.verify_source, til=req.til, turi=req.turi)
         except IgNotBusiness as e:
             raise HTTPException(422, str(e)) from e
         except ValueError as e:
@@ -1255,7 +1278,7 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         mon = registry()
         try:
             item = mon.registry.update(sid, req.qoshgan or who, ip, faol=req.faol, izoh=req.izoh, nom=req.nom,
-                                       til=req.til)
+                                       til=req.til, turi=req.turi)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         if item is None:
@@ -1322,6 +1345,22 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         if not mon.start_poll(limit):
             raise HTTPException(409, "Tekshiruv allaqachon ketmoqda: tugashini kuting")
         return JSONResponse({"boshlandi": True, "har_manbadan": limit}, status_code=202)
+
+    @app.get("/api/monitoring/posts", tags=["kuzatuv"])
+    def monitoring_posts(turi: str = Query("oddiy", pattern="^oddiy$"),
+                         limit: int = Query(200, ge=1, le=1000)) -> list[dict]:
+        """"Oddiy postlar": tasnif bo'yicha reklama emas, tahlil qilinmagan (sababi bilan), yangisi birinchi."""
+        return svc.get_monitor().ordinary_posts(limit)
+
+    @app.post("/api/monitoring/posts/turi", tags=["kuzatuv"])
+    def monitoring_post_type(req: PostTuri, request: Request) -> dict:
+        """Inspektor: "Bu reklama" / "Bu oddiy post". tur_tuzatishlar.jsonl (baholash to'plami) va audit logga
+        yoziladi. Oddiy post reklama deb belgilansa, saqlangan matni bilan fonda tahlil qilinadi."""
+        who, ip = admin(request)
+        try:
+            return svc.get_monitor().set_post_type(req.platforma, req.kanal, req.post_id, req.turi, who, ip, req.izoh)
+        except ValueError as e:
+            raise HTTPException(404 if "topilmadi" in str(e) else 422, str(e)) from e
 
     @app.post("/api/monitoring/poll/stop", tags=["kuzatuv"])
     def monitoring_poll_stop() -> dict:

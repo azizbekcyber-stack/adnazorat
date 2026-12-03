@@ -691,9 +691,11 @@ class VideoAdsPipeline:
 
     def run(self, path: Path, digest: str, cache_dir: Path, frames_dir: Path, *, caption: str = "",
             name: str | None = None, analyze_kw: dict | None = None, progress: Progress = _noop,
-            til: str | None = None, owner: list[str] | None = None) -> dict:
+            til: str | None = None, owner: list[str] | None = None, ident: bool | None = None) -> dict:
         """til: speech language of the source (uz | ru | aralash/None). owner: the account's names (username, title);
-        None -> the channel of analyze_kw. An ad of the owner itself on its own page is not a hidden ad."""
+        None -> the channel of analyze_kw. An ad of the owner itself on its own page is not a hidden ad.
+        ident: the monitor's post classification (app/post_turi.ident_applies): True / False decides R-IDENT for
+        every segment; None (manual upload) keeps the rule above."""
         analyze_kw = analyze_kw or {}
         til = til if til in ("uz", "ru") else None
         owner = [x for x in (owner if owner is not None else [analyze_kw.get("channel")]) if x]
@@ -701,7 +703,7 @@ class VideoAdsPipeline:
         frames_dir.mkdir(parents=True, exist_ok=True)
         stages: dict[str, float] = {}
         key = hashlib.sha256(json.dumps([PIPELINE_VERSION, self.llm_mode, self.llm_model, caption, name, analyze_kw,
-                                         self.model is not None, til, sorted(owner)],
+                                         self.model is not None, til, sorted(owner), ident],
                                         sort_keys=True, default=str).encode()).hexdigest()[:16]
         final_p = cache_dir / f"natija_{key}.json"
         cached = self._load(final_p)
@@ -762,7 +764,7 @@ class VideoAdsPipeline:
         t = time.perf_counter()
         progress("tahlil")
         result = self._analyze(info, frames, transcript, lines, segments, seg_source, caption, analyze_kw, notes,
-                               owner)
+                               owner, ident)
         stages["tahlil_ms"] = (time.perf_counter() - t) * 1000
         stages["jami_ms"] = (time.perf_counter() - t0) * 1000
 
@@ -851,7 +853,7 @@ class VideoAdsPipeline:
         return segs, vt, stats, source_name
 
     def _analyze(self, info, frames, transcript, lines, segments, seg_source, caption, analyze_kw, notes,
-                 owner: list[str] | None = None) -> dict:
+                 owner: list[str] | None = None, ident: bool | None = None) -> dict:
         from .rules import _rank
 
         engine = self.engine
@@ -871,8 +873,16 @@ class VideoAdsPipeline:
                 seg["boshlanish_s"], seg["tugash_s"], transcript=transcript, lines=lines, frames=frames,
                 caption=caption if qi == 0 else "", engine=engine, model=self.model, resolver=self.resolver,
                 analyze_kw=kw, force_llm=seg_source in ("claude", "ollama", "deepseek") and not no_ads)
-            own = own_page_reason(engine, res, seg, owner or [])
-            if own:  # the owner's own page: every post is visibly its ad (knowledge/rules.yaml R-IDENT)
+            own = own_page_reason(engine, res, seg, owner or []) if ident is None else None
+            if ident is False:  # post classification: brand's own product, or marked, or not a sponsorship
+                if drop_rule(engine, res, HIDDEN_AD_RULE):
+                    notes.append(f"{mmss(seg['boshlanish_s'])} qism: post tasnifi bo'yicha yashirin reklama "
+                                 f"({HIDDEN_AD_RULE}) shartlari yo'q, qo'llanmadi.")
+            elif ident is True and not no_ads:  # blogger + sponsorship/partner link + no marker
+                hf = hidden_ad_finding(engine, seg)
+                if hf is not None and not any(f.rule_id == hf.rule_id for f in res.findings):
+                    engine.add_finding(res, hf)
+            elif own:  # the owner's own page: every post is visibly its ad (knowledge/rules.yaml R-IDENT)
                 if drop_rule(engine, res, HIDDEN_AD_RULE) or seg["reklama_belgisi"]["bor"] is False:
                     notes.append(f"{mmss(seg['boshlanish_s'])} qism: {own}, yashirin reklama ({HIDDEN_AD_RULE}, "
                                  "18-m.) qo'llanmadi.")

@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 import { DarajaIkonka } from '../components/DarajaBelgi'
 import { PlatformaIkonka } from '../components/Platforma'
 import { TekshirishTugmasi } from '../components/TekshirishTugmasi'
+import { TurBelgisi } from '../components/PostTuri'
 import { BoshHolat, Card, Sarlavha, XatoBlok, Yuklanmoqda } from '../components/ui'
 import { DARAJA_KLASS } from '../lib/daraja'
 import { davomiylik, nisbiyVaqt, son } from '../lib/format'
@@ -306,6 +307,7 @@ function NavbatQatori({ q, t }: { q: BildirishnomaQator; t?: Tafsilot }) {
           <span className="font-semibold text-slate-900">{q.manba.nomi}</span>
           <span className="text-xs text-slate-400">{PLATFORMA[q.manba.platforma]}</span>
           {q.demo && <span className="rounded bg-violet-700 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white">DEMO</span>}
+          <TurBelgisi tasnif={q.tasnif} />
           <span className="ml-auto text-xs text-slate-500">{nisbiyVaqt(q.yaratilgan)}</span>
         </div>
         <div className="text-sm text-slate-800">{q.sarlavha}</div>

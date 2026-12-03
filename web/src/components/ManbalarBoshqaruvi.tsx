@@ -6,11 +6,13 @@ import {
   adminOl,
   adminSaqla,
   MANBA_TILI,
+  MANBA_TURI,
   manbaQosh,
   manbaYangila,
   PLATFORMA,
   type KuzatuvManbasi,
   type ManbaTili,
+  type ManbaTuri,
 } from '../lib/kuzatuv'
 import { PlatformaIkonka } from './Platforma'
 import { TekshirishTugmasi } from './TekshirishTugmasi'
@@ -25,6 +27,7 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
   const [username, setUsername] = useState('')
   const [izoh, setIzoh] = useState('')
   const [til, setTil] = useState<ManbaTili>('aralash')
+  const [turi, setTuri] = useState<ManbaTuri>('bloger')
   const [band, setBand] = useState<string | null>(null)
   const [xato, setXato] = useState<string | null>(null)
   const [natija, setNatija] = useState<{ matn: string; ogoh?: string | null } | null>(null)
@@ -53,7 +56,7 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
     setXato(null)
     setNatija(null)
     try {
-      const r = await manbaQosh({ platforma, username: username.trim(), izoh: izoh.trim() || undefined, til })
+      const r = await manbaQosh({ platforma, username: username.trim(), izoh: izoh.trim() || undefined, til, turi })
       const m = r.manba
       const tasdiq =
         m.platforma === 'instagram'
@@ -63,6 +66,7 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
       setUsername('')
       setIzoh('')
       setTil('aralash')
+      setTuri('bloger')
     } catch (err) {
       xatoKorsat(err)
     } finally {
@@ -85,6 +89,24 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
       setBand(null)
     }
   }
+
+  async function turQoy(m: KuzatuvManbasi, yangi: ManbaTuri) {
+    setBand(m.id)
+    setXato(null)
+    try {
+      await manbaYangila(m.id, { turi: yangi })
+    } catch (err) {
+      xatoKorsat(err)
+    } finally {
+      setBand(null)
+    }
+  }
+
+  const turTanlovi = Object.entries(MANBA_TURI).map(([k, v]) => (
+    <option key={k} value={k}>
+      {v}
+    </option>
+  ))
 
   async function tilQoy(m: KuzatuvManbasi, yangi: ManbaTili) {
     setBand(m.id)
@@ -148,7 +170,7 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
         </form>
       )}
 
-      <form className="grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)] lg:grid-cols-[9rem_minmax(0,1.4fr)_minmax(0,1fr)_13rem_auto]" onSubmit={qosh}>
+      <form className="grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)] lg:grid-cols-[8.5rem_minmax(0,1.3fr)_minmax(0,1fr)_9rem_12.5rem_auto]" onSubmit={qosh}>
         <select className={INPUT} value={platforma} onChange={(e) => setPlatforma(e.target.value as Pl)} aria-label="Platforma">
           <option value="telegram">Telegram</option>
           <option value="instagram">Instagram</option>
@@ -167,6 +189,15 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
           onChange={(e) => setIzoh(e.target.value)}
         />
         <select
+          className={`${INPUT} sm:order-5 lg:order-none`}
+          value={turi}
+          onChange={(e) => setTuri(e.target.value as ManbaTuri)}
+          aria-label="Manba turi"
+          title="Brend: o'z mahsuloti reklamasi; bloger va ommaviy kanal: boshqa brendlar reklamasi (yashirin reklama tekshiriladi)"
+        >
+          {turTanlovi}
+        </select>
+        <select
           className={`${INPUT} sm:order-3 lg:order-none`}
           value={til}
           onChange={(e) => setTil(e.target.value as ManbaTili)}
@@ -175,7 +206,7 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
         >
           {tilTanlovi}
         </select>
-        <Tugma type="submit" className="sm:order-5 sm:col-span-2 lg:order-none lg:col-span-1" yuklanmoqda={band === 'qosh'} disabled={!username.trim()}>
+        <Tugma type="submit" className="sm:order-6 lg:order-none" yuklanmoqda={band === 'qosh'} disabled={!username.trim()}>
           + Manba qo'shish
         </Tugma>
       </form>
@@ -195,6 +226,7 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
               <tr className="border-b border-slate-200">
                 <th className="py-2 pr-3 font-semibold">Manba</th>
                 <th className="hidden py-2 pr-3 font-semibold md:table-cell">Holat</th>
+                <th className="hidden py-2 pr-3 font-semibold md:table-cell">Turi</th>
                 <th className="hidden py-2 pr-3 font-semibold md:table-cell">Nutq tili</th>
                 <th className="hidden py-2 pr-3 font-semibold md:table-cell">Oxirgi tekshiruv</th>
                 <th className="hidden py-2 pr-3 font-semibold lg:table-cell">Oxirgi xato</th>
@@ -222,6 +254,15 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
                           </span>
                           <select
                             className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-xs disabled:opacity-50"
+                            value={m.turi ?? 'bloger'}
+                            disabled={band === m.id}
+                            onChange={(e) => turQoy(m, e.target.value as ManbaTuri)}
+                            aria-label={`${m.nomi}: manba turi`}
+                          >
+                            {turTanlovi}
+                          </select>
+                          <select
+                            className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-xs disabled:opacity-50"
                             value={m.til ?? 'aralash'}
                             disabled={band === m.id}
                             onChange={(e) => tilQoy(m, e.target.value as ManbaTili)}
@@ -243,6 +284,17 @@ export function ManbalarBoshqaruvi({ manbalar, namuna }: { manbalar: KuzatuvManb
                     >
                       {m.faol ? 'Kuzatilmoqda' : 'Faol emas'}
                     </span>
+                  </td>
+                  <td className="hidden py-2 pr-3 md:table-cell">
+                    <select
+                      className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-xs disabled:opacity-50"
+                      value={m.turi ?? 'bloger'}
+                      disabled={band === m.id}
+                      onChange={(e) => turQoy(m, e.target.value as ManbaTuri)}
+                      aria-label={`${m.nomi}: manba turi`}
+                    >
+                      {turTanlovi}
+                    </select>
                   </td>
                   <td className="hidden py-2 pr-3 md:table-cell">
                     <select
