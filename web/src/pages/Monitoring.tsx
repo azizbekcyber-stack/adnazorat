@@ -32,6 +32,8 @@ import {
 import type { Meta } from '../lib/mock'
 import type { Severity } from '../lib/types'
 import { maskNumbers } from '../lib/mask'
+import { SourceCases } from '../components/SourceCases'
+import { byOpenCases } from '../lib/monitoring'
 
 /** section berilsa (menyudagi Navbat yoki Manbalar), faqat shu bo'lim ko'rinadi, ichki tablar yashiriladi. */
 export function MonitoringPage({ section }: { section?: 'bildirishnomalar' | 'manbalar' } = {}) {
@@ -280,7 +282,7 @@ function AlertGrid({
         <PlainPostList platform={f.platforma} q={f.q} sample={sample} />
       ) : visible.length === 0 ? (
         <EmptyState title={statusParam === 'faol' && !hasFilter ? "Ko'rib chiqilmagan bildirishnoma yo'q" : "Bu filtr bo'yicha bildirishnoma yo'q"}>
-          Tizim kuzatishda davom etmoqda. Yangi qoidabuzarlik topilsa, shu yerda paydo bo'ladi.
+          Tizim kuzatishda davom etmoqda. Yangi shubhali holat topilsa, shu yerda paydo bo'ladi.
         </EmptyState>
       ) : (
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -462,7 +464,7 @@ function AlertCard({ q }: { q: AlertRow }) {
               {q.moddalar.slice(0, 3).map((x) => `${x}-m.`).join(', ')}
               {q.moddalar.length > 3 && ` +${q.moddalar.length - 3}`}
             </span>
-            {q.topilmalar > 1 && <span className="text-slate-500">· {q.topilmalar} ta buzilish</span>}
+            {q.topilmalar > 1 && <span className="text-slate-500">· {q.topilmalar} ta topilma</span>}
             {q.tahlil_rejimi && <span className="text-slate-400">· {q.tahlil_rejimi}</span>}
             {!!q.taxminlar && <span className="text-slate-400">· {q.taxminlar} tekshirilmagan taxmin</span>}
             <span className="ml-auto flex gap-1.5">
@@ -486,13 +488,13 @@ function SourceList({ sources }: { sources: MonitoringSource[] }) {
     getMeta().then(setMeta)
   }, [])
   const kind = (t: string) => meta?.kanal_turlari[t] ?? t
-  const order = [...sources].sort((a, b) => b.qoidabuzarlik - a.qoidabuzarlik || a.nomi.localeCompare(b.nomi))
+  const order = [...sources].sort(byOpenCases)
   const total = sources.reduce((s, m) => s + m.tekshirilgan, 0)
 
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-600">
-        30 kunda <span className="font-semibold text-slate-900">{num(total)}</span> ta material tekshirildi. Qoidabuzarligi
+        30 kunda <span className="font-semibold text-slate-900">{num(total)}</span> ta material tahlil qilindi. Ochiq ishlar
         ko'p manbalar yuqorida.
       </p>
       <Card className="overflow-hidden p-0! sm:p-0!">
@@ -513,17 +515,8 @@ function SourceList({ sources }: { sources: MonitoringSource[] }) {
               <div className="text-sm text-slate-500 tabular-nums">
                 {num(m.tekshirilgan)} material · {relativeTime(m.oxirgi_tekshiruv)}
               </div>
-              <div className="ml-auto sm:w-32 sm:text-right">
-                {m.qoidabuzarlik > 0 ? (
-                  <Link
-                    to={`/kuzatuv?manba=${m.id}&holat=hammasi`}
-                    className="text-sm font-semibold text-qizil hover:underline"
-                  >
-                    {m.qoidabuzarlik} qoidabuzarlik →
-                  </Link>
-                ) : (
-                  <span className="text-sm text-slate-400">Qoidabuzarlik yo'q</span>
-                )}
+              <div className="ml-auto sm:w-56 sm:text-right">
+                <SourceCases m={m} className="sm:items-end" />
               </div>
             </li>
           ))}

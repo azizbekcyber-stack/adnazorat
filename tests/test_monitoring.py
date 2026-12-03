@@ -172,7 +172,8 @@ class TestDemoAndQueue(Base):
         self.assertEqual(len(c.get("/api/monitoring/alerts?holat=faol").json()["bildirishnomalar"]), q["jami"] - 1)
         src = c.get("/api/monitoring/sources").json()
         self.assertEqual(src[0]["id"], "tg-demo_kanal")
-        self.assertEqual(src[0]["qoidabuzarlik"], q["jami"])
+        self.assertEqual(src[0]["qoidabuzarlik"], 1)  # only the confirmed one is a "qoidabuzarlik"
+        self.assertEqual(src[0]["ochiq"], q["jami"] - 1)  # the others wait for the inspector
         self.assertEqual(c.get("/api/monitoring/status").json()["manba"], "demo")
 
 

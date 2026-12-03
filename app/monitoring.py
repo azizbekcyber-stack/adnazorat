@@ -38,6 +38,7 @@ from typing import Any, Callable
 from .law import ROOT
 
 LEVEL_ORDER = {"QIZIL": 0, "SARIQ": 1, "YASHIL": 2}
+NOT_COUNTED = ("rad_etilgan", "bekor_qilindi")  # app/stats.NOT_COUNTED: "Asossiz" / cancelled, in no count
 STATES = ("yangi", "korilmoqda", "tasdiqlangan", "rad_etilgan")
 VIDEO_MAX_S = 600.0
 
@@ -1205,8 +1206,9 @@ class Monitor:
         rows = [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()] if p.exists() else []
         rows = [r for r in rows if (r.get("inspektor_turi") or r["tasnif"].get("turi")) == turi
                 or (r.get("inspektor_turi") and r["tasnif"].get("turi") == turi)][::-1][:limit]
+        counts = self.case_counts() if rows else None
         for r in rows:
-            r["manba"] = self.source_row(r["kanal"], r["platforma"])
+            r["manba"] = self.source_row(r["kanal"], r["platforma"], counts)
         return rows
 
     def set_post_type(self, platform: str, kanal: str, post_id: str, turi: str, who: str, ip: str | None = None,
@@ -1403,14 +1405,33 @@ class Monitor:
         self.status["ishlayapti"] = False
 
     # -- queue (shapes of web/src/lib/kuzatuv.ts) --
-    def source_row(self, ch: str, platform: str = "telegram") -> dict:
+    def case_counts(self, raw: list[dict] | None = None) -> dict:
+        """Every count of the Sources list, the Panel and the queue (app/stats.case_counts), in one pass."""
+        from .stats import case_counts
+
+        pairs = []
+        for a in self._alerts_raw() if raw is None else raw:
+            try:
+                pairs.append((a, self.svc.load(a["hisobot_id"])))
+            except Exception:  # noqa: BLE001 - a report file was removed: the alert is not shown, not counted
+                continue
+        reports = [r for r in (self.svc.summary(p) for p in (self.svc.data_dir / "reports").glob("*.json")) if r]
+        return case_counts(pairs, reports)
+
+    def source_row(self, ch: str, platform: str = "telegram", counts: dict | None = None) -> dict:
+        from .stats import source_key
+
         key = ch if platform == "telegram" else f"ig:{ch}"
         m = self.meta.get(key, {})
-        since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30)).isoformat()
         active = any(f.platform == platform and ch in f.channels for f in self.feeds)
+        c = ((counts if counts is not None else self.case_counts())["manbalar"].get(source_key(platform, ch))
+             or {"ochiq_qizil": 0, "ochiq_sariq": 0, "ochiq": 0, "tasdiqlangan": 0, "material": 0,
+                 "bildirishnomasiz": 0})
         common = {"oxirgi_tekshiruv": m.get("oxirgi_tekshiruv") or "", "faol": active,
-                  "tekshirilgan": sum(1 for x in m.get("tekshirilgan", []) if x >= since),
-                  "qoidabuzarlik": sum(1 for x in m.get("qoidabuzarlik", []) if x >= since)}
+                  "tekshirilgan": c["material"],  # the analyses in the history (Tarix), 30 days
+                  "qoidabuzarlik": c["tasdiqlangan"],  # confirmed by the inspector only
+                  "ochiq": c["ochiq"], "ochiq_qizil": c["ochiq_qizil"], "ochiq_sariq": c["ochiq_sariq"],
+                  "bildirishnomasiz": c["bildirishnomasiz"]}
         if platform == "instagram":
             return {"id": f"ig-{ch}", "platforma": "instagram", "nomi": m.get("nomi") or ch, "handle": f"@{ch}",
                     "havola": f"https://www.instagram.com/{ch}/", "auditoriya": m.get("auditoriya"), "tur": "bloger",
@@ -1423,16 +1444,19 @@ class Monitor:
     def sources(self) -> list[dict]:
         if self.registry is not None:  # every registered source, the inactive ones too (their history stays)
             alerts = self._alerts_raw()
-            return [self._registry_row(i, alerts) for i in self.registry.all()]
+            counts = self.case_counts(alerts)
+            return [self._registry_row(i, alerts, counts) for i in self.registry.all()]
+        counts = self.case_counts()
         pairs = [(f.platform, ch) for f in self.feeds for ch in f.channels]
         pairs += [("instagram", k[3:]) if k.startswith("ig:") else ("telegram", k) for k in self.meta]
-        return [self.source_row(ch, pl) for pl, ch in dict.fromkeys(pairs)]
+        return [self.source_row(ch, pl, counts) for pl, ch in dict.fromkeys(pairs)]
 
-    def _registry_row(self, item: dict, alerts: list[dict] | None = None) -> dict:
+    def _registry_row(self, item: dict, alerts: list[dict] | None = None, counts: dict | None = None) -> dict:
         """The queue's source shape (web/src/lib/kuzatuv.ts KuzatuvManbasi) + the registry fields."""
-        row = self.source_row(item["username"], item["platforma"])
+        row = self.source_row(item["username"], item["platforma"], counts)
         alerts = self._alerts_raw() if alerts is None else alerts
-        n = sum(1 for a in alerts if a["kanal"] == item["username"] and a.get("platforma", "telegram") == item["platforma"])
+        n = sum(1 for a in alerts if a["kanal"] == item["username"] and a.get("platforma", "telegram") == item["platforma"]
+                and a.get("holat") not in NOT_COUNTED)  # "Asossiz" / cancelled: in no count
         row.update({"nomi": item.get("nom") or row["nomi"], "faol": item["faol"],
                     "auditoriya": item.get("auditoriya") if item.get("auditoriya") is not None else row["auditoriya"],
                     "oxirgi_tekshiruv": item.get("oxirgi_tekshiruv") or row["oxirgi_tekshiruv"],
@@ -1482,15 +1506,16 @@ class Monitor:
                 continue
         return out
 
-    def _full(self, a: dict, report: dict | None = None, earlier: int | None = None) -> dict:
+    def _full(self, a: dict, report: dict | None = None, earlier: int | None = None,
+              counts: dict | None = None) -> dict:
         rep = report or self.svc.load(a["hisobot_id"])
         since = a["yaratilgan"]
         pl = a.get("platforma", "telegram")
         if earlier is None:  # one alert: one pass over the files (alerts() counts all of them at once)
-            earlier = sum(1 for x in self._alerts_raw() if x["kanal"] == a["kanal"]
+            earlier = sum(1 for x in self._alerts_raw() if x["kanal"] == a["kanal"] and x.get("holat") not in NOT_COUNTED
                           and x.get("platforma", "telegram") == pl and x["yaratilgan"] < since)
         return {"id": a["id"], "yaratilgan": a["yaratilgan"], "holat": a["holat"], "oqilgan": a["oqilgan"],
-                "izoh": a["izoh"], "manba": self.source_row(a["kanal"], pl), "material": a["material"],
+                "izoh": a["izoh"], "manba": self.source_row(a["kanal"], pl, counts), "material": a["material"],
                 "takroriy": earlier, "post_sanasi": a.get("post_sanasi"), "saralash": a.get("saralash", []),
                 "video_qolda": bool(a.get("video_qolda")),
                 "tasnif": a.get("tasnif"), "kanal": a["kanal"], "post_id": str(a.get("post_id")),
@@ -1499,12 +1524,12 @@ class Monitor:
                 "demo": bool(a.get("demo") or (rep.get("dalil") or {}).get("demo")),
                 "tahlil_rejimi": mode_label(rep), "hisobot": rep}
 
-    def row(self, a: dict, earlier: int | None = None) -> dict:
-        full = self._full(a, earlier=earlier)
+    def row(self, a: dict, earlier: int | None = None, counts: dict | None = None) -> dict:
+        full = self._full(a, earlier=earlier, counts=counts)
         h = full.pop("hisobot")
         tops = sorted(h.get("topilmalar", []), key=lambda f: (LEVEL_ORDER.get(f["daraja"], 3), len(f["moddalar"])))
         parts = list(dict.fromkeys(p["matn"] for f in tops for p in f.get("parchalar", [])))[:4]
-        return {**full, "daraja": h["daraja"], "sarlavha": tops[0]["nomi"] if tops else "Qoidabuzarlik ehtimoli",
+        return {**full, "daraja": h["daraja"], "sarlavha": tops[0]["nomi"] if tops else "Shubhali holat",
                 "moddalar": sorted({m for f in h.get("topilmalar", []) for m in f["moddalar"]}),
                 "topilmalar": len(h.get("topilmalar", [])), "taxminlar": len(h.get("taxminlar") or []),
                 "hisobot_id": h["id"], "parchalar": parts,
@@ -1514,21 +1539,26 @@ class Monitor:
                platforma: str | None = None) -> dict:
         from bisect import bisect_left
 
+        from .stats import is_open
+
         raw = self._alerts_raw()  # read once (docs/17, T4: before, every row read every file again)
         times: dict[tuple, list[str]] = {}
         for x in raw:
+            if x.get("holat") in NOT_COUNTED:  # "Asossiz" / cancelled: not an earlier case
+                continue
             times.setdefault((x.get("kanal"), x.get("platforma", "telegram")), []).append(x.get("yaratilgan") or "")
         for v in times.values():
             v.sort()
+        counts = self.case_counts(raw)
         rows = []
         for a in raw:
             try:
-                same = times[(a.get("kanal"), a.get("platforma", "telegram"))]
-                rows.append(self.row(a, earlier=bisect_left(same, a.get("yaratilgan") or "")))
+                same = times.get((a.get("kanal"), a.get("platforma", "telegram")), [])
+                rows.append(self.row(a, earlier=bisect_left(same, a.get("yaratilgan") or ""), counts=counts))
             except Exception:  # noqa: BLE001 - a report file was removed: skip the alert
                 continue
-        if holat == "faol":
-            rows = [r for r in rows if r["holat"] in ("yangi", "korilmoqda")]
+        if holat == "faol":  # the same rule as the counts (app/stats.is_open)
+            rows = [r for r in rows if is_open(r, r["daraja"])]
         elif holat:
             rows = [r for r in rows if r["holat"] == holat]
         if daraja:
@@ -1538,7 +1568,8 @@ class Monitor:
         # QIZIL first, then SARIQ; newest first inside a level
         rows.sort(key=lambda r: r["yaratilgan"], reverse=True)
         rows.sort(key=lambda r: LEVEL_ORDER.get(r["daraja"], 3))
-        return {"jami": len(rows), "oqilmagan": sum(1 for r in rows if not r["oqilgan"]), "bildirishnomalar": rows[:limit]}
+        return {"jami": len(rows), "oqilmagan": sum(1 for r in rows if not r["oqilgan"]), "bildirishnomalar": rows[:limit],
+                "sanoqlar": {"navbat": counts["navbat"], "moddalar_7kun": counts["moddalar_7kun"]}}
 
     def alert_status_for_report(self, rid: str) -> str | None:
         """The alert's state (yangi | korilmoqda | tasdiqlangan | rad_etilgan) for a report, None if no alert:

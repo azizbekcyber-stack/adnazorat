@@ -26,8 +26,12 @@ export interface MonitoringSource {
   tur: string // meta.kanal_turlari kaliti
   faol: boolean
   oxirgi_tekshiruv: string
-  tekshirilgan: number // 30 kunda tekshirilgan material
-  qoidabuzarlik: number // 30 kunda
+  tekshirilgan: number // 30 kunda tahlil qilingan material (Tarix'dagi tahlillar)
+  qoidabuzarlik: number // inspektor tasdiqlagan bildirishnomalar (faqat shular "qoidabuzarlik")
+  ochiq?: number // ochiq SARIQ/QIZIL: tekshiruv kutilmoqda
+  ochiq_qizil?: number
+  ochiq_sariq?: number
+  bildirishnomasiz?: number // noaniq post: tahlilda SARIQ/QIZIL, bildirishnoma yo'q
   // Manbalarni boshqarish (server registri; namunada yo'q)
   username?: string
   nom?: string | null
@@ -109,7 +113,7 @@ export interface Alert {
   izoh: string | null
   manba: MonitoringSource
   material: Material
-  takroriy: number // shu manbaning 30 kundagi oldingi qoidabuzarliklari
+  takroriy: number // shu manbaning oldingi bildirishnomalari (bekor qilingan va "Asossiz"lar sanalmaydi)
   hisobot: Report
   demo?: boolean // demo manbadan (DEMO_KANAL / DEMO_INSTAGRAM): haqiqiy qoidabuzarlik emas
   tahlil_rejimi?: string // "Claude" | "Lokal: <model>" | "Qoidalar" | "Qoidalar (zaxira)"
@@ -186,7 +190,7 @@ export function rank(h: Report) {
 
 /** Bildirishnoma sarlavhasi: eng muhim topilma nomi. */
 export function title(h: Report): string {
-  return rank(h)[0]?.nomi ?? 'Qoidabuzarlik ehtimoli'
+  return rank(h)[0]?.nomi ?? 'Shubhali holat'
 }
 
 export function toRow(b: Alert): AlertRow {
@@ -311,10 +315,14 @@ async function fromServer<T>(url: string, init?: RequestInit): Promise<T | null>
 const UPDATED_EVENT = 'kuzatuv:yangilandi'
 const notify = () => window.dispatchEvent(new Event(UPDATED_EVENT))
 
+/** Ochiq ish: inspektor hali qaror qilmagan SARIQ/QIZIL (server: app/stats.is_open bilan bir xil). */
+export const isOpen = (b: { holat: AlertStatus; daraja: Severity }) =>
+  (b.holat === 'yangi' || b.holat === 'korilmoqda') && (b.daraja === 'QIZIL' || b.daraja === 'SARIQ')
+
 export function filterAlerts(rows: AlertRow[], f: AlertFilter) {
   return rows.filter(
     (b) =>
-      (!f.holat || (f.holat === 'faol' ? b.holat === 'yangi' || b.holat === 'korilmoqda' : b.holat === f.holat)) &&
+      (!f.holat || (f.holat === 'faol' ? isOpen(b) : b.holat === f.holat)) &&
       (!f.platforma || b.manba.platforma === f.platforma) &&
       (!f.daraja || b.daraja === f.daraja) &&
       (!f.tur || effectiveKind(b.tasnif) === f.tur) &&
@@ -329,17 +337,24 @@ export function sortAlerts(rows: AlertRow[], s: SortOrder) {
   return q // 'yangi': serverdan kelgan tartib
 }
 
+/** Barcha sanoqlar bitta joyda (server: app/stats.case_counts). Bekor qilingan va "Asossiz" hech qayerda sanalmaydi. */
+export interface CaseCounts {
+  navbat: { ochiq: number; ochiq_qizil: number; ochiq_sariq: number; tasdiqlangan: number }
+  moddalar_7kun: { modda: number; shubha: number; tasdiqlangan: number }[]
+}
+
 export interface AlertList {
   bildirishnomalar: AlertRow[]
+  sanoqlar: CaseCounts | null // namunada null
   namuna: boolean
 }
 
 /** Hamma bildirishnomalar (yangisi birinchi). Filtrlash sahifada: sonlar tablarda ham kerak. */
 export async function getAlerts(): Promise<AlertList> {
-  const s = await fromServer<{ bildirishnomalar: AlertRow[] }>('/api/monitoring/alerts?limit=200')
+  const s = await fromServer<{ bildirishnomalar: AlertRow[]; sanoqlar: CaseCounts }>('/api/monitoring/alerts?limit=200')
   const rows = s ? s.bildirishnomalar : (await sampleAlerts()).map(toRow)
   rows.sort((a, b) => b.yaratilgan.localeCompare(a.yaratilgan))
-  return { bildirishnomalar: rows, namuna: !s }
+  return { bildirishnomalar: rows, sanoqlar: s?.sanoqlar ?? null, namuna: !s }
 }
 
 export async function getAlert(id: string): Promise<{ data: Alert | null; namuna: boolean }> {
@@ -543,4 +558,19 @@ export async function setPostKind(p: {
   if (!res.ok) throw new Error(typeof d?.detail === 'string' ? d.detail : `Server xatosi (${res.status})`)
   notify()
   return d as unknown as { oldingi: string | null; yangi: string; tahlil: boolean }
+}
+
+// Manbaning ishlari (server: app/stats.case_counts). Faqat tasdiqlangani "qoidabuzarlik".
+export const openCases = (m: MonitoringSource) => m.ochiq ?? 0
+export const openRed = (m: MonitoringSource) => m.ochiq_qizil ?? 0
+export const openYellow = (m: MonitoringSource) => m.ochiq_sariq ?? 0
+
+/** Tartib: avval ochiq QIZIL, keyin ochiq SARIQ, keyin tasdiqlangan. */
+export function byOpenCases(a: MonitoringSource, b: MonitoringSource) {
+  return (
+    openRed(b) - openRed(a) ||
+    openYellow(b) - openYellow(a) ||
+    b.qoidabuzarlik - a.qoidabuzarlik ||
+    a.nomi.localeCompare(b.nomi)
+  )
 }

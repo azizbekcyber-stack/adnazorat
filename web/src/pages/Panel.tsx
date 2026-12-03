@@ -25,18 +25,19 @@ import {
   type MonitoringSource,
 } from '../lib/monitoring'
 import type { Severity } from '../lib/types'
+import type { CaseCounts } from '../lib/monitoring'
 import { getPostStats, SOURCE_LABEL, KIND_LABEL, type PostStats, type PostSource, type PostKindCount } from '../lib/stats'
 import { maskNumbers } from '../lib/mask'
 
 const REFRESH_MS = 30_000
 const QUEUE_LIMIT = 10
-const DAYS_7 = 7 * 86_400_000
 
 interface Info {
   rows: AlertRow[]
   sources: MonitoringSource[]
   status: MonitoringStatus | null
   stats: PostStats | null
+  counts: CaseCounts | null // server: app/stats.case_counts (Manbalar va Navbat bilan bir xil)
   time: number
 }
 
@@ -70,7 +71,7 @@ export function Panel() {
         }
         setOffline(false)
         setError(null)
-        setM({ rows: b.bildirishnomalar, sources: s.data, status: h, stats: st, time: Date.now() })
+        setM({ rows: b.bildirishnomalar, sources: s.data, status: h, stats: st, counts: b.sanoqlar, time: Date.now() })
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : String(e))
       }
@@ -110,10 +111,10 @@ export function Panel() {
           <Cards m={m} />
           <div className="grid gap-6 lg:grid-cols-3">
             <div className="min-w-0 lg:col-span-2">
-              <Queue rows={m.rows} working={!!m.status?.ishlayapti} />
+              <Queue rows={m.rows} total={m.counts?.navbat.ochiq} working={!!m.status?.ishlayapti} />
             </div>
             <div className="min-w-0 space-y-6">
-              <Articles rows={m.rows} now={m.time} />
+              <Articles counts={m.counts} />
               <SourcesStatus sources={m.sources} />
             </div>
           </div>
@@ -151,8 +152,8 @@ function MonitoringRow({ status }: { status: MonitoringStatus }) {
 
 function Cards({ m }: { m: Info }) {
   const active = filterAlerts(m.rows, { holat: 'faol' })
-  const red = active.filter((q) => q.daraja === 'QIZIL').length
-  const yellow = active.filter((q) => q.daraja === 'SARIQ').length
+  const red = m.counts?.navbat.ochiq_qizil ?? active.filter((q) => q.daraja === 'QIZIL').length
+  const yellow = m.counts?.navbat.ochiq_sariq ?? active.filter((q) => q.daraja === 'SARIQ').length
   const activeSources = m.sources.filter((x) => x.faol)
   const tg = activeSources.filter((x) => x.platforma === 'telegram').length
   const ig = activeSources.filter((x) => x.platforma === 'instagram').length
@@ -165,7 +166,7 @@ function Cards({ m }: { m: Info }) {
         value={red}
         emphasis={red > 0 ? 'border-qizil/50 bg-qizil-bg' : undefined}
         color={red > 0 ? 'text-qizil' : undefined}
-        note="Aniq qoidabuzarlik ehtimoli"
+        note="Jiddiy shubha: birinchi navbatda"
       />
       <LinkCard
         to="/kuzatuv?daraja=SARIQ"
@@ -258,10 +259,10 @@ function LinkCard({
 
 // ------------------------------------------------------------------ navbat (chap, 2/3)
 
-function Queue({ rows, working }: { rows: AlertRow[]; working: boolean }) {
+function Queue({ rows, total: serverTotal, working }: { rows: AlertRow[]; total?: number; working: boolean }) {
   const list = sortAlerts(filterAlerts(rows, { holat: 'faol' }), 'ogir').slice(0, QUEUE_LIMIT)
   const detail = useDetails(list)
-  const total = filterAlerts(rows, { holat: 'faol' }).length
+  const total = serverTotal ?? filterAlerts(rows, { holat: 'faol' }).length
 
   return (
     <Card className="p-0! sm:p-0!">
@@ -276,7 +277,7 @@ function Queue({ rows, working }: { rows: AlertRow[]; working: boolean }) {
       {list.length === 0 ? (
         <div className="p-5">
           <EmptyState title={working ? "Hozircha bildirishnoma yo'q, kuzatuv ishlamoqda" : "Ko'rib chiqilmagan bildirishnoma yo'q"}>
-            Yangi qoidabuzarlik topilsa, shu yerda paydo bo'ladi.
+            Yangi shubhali holat topilsa, shu yerda paydo bo'ladi.
           </EmptyState>
         </div>
       ) : (
@@ -383,40 +384,45 @@ function QueueRow({ q, t }: { q: AlertRow; t?: Detail }) {
 
 // ------------------------------------------------------------------ o'ng ustun (1/3)
 
-/** hozir: ma'lumot yuklangan vaqt (render ichida Date.now() emas). */
-function Articles({ rows, now }: { rows: AlertRow[]; now: number }) {
-  const border = now - DAYS_7
-  const count = new Map<number, number>()
-  for (const q of rows) {
-    if (new Date(q.yaratilgan).getTime() < border) continue
-    for (const x of q.moddalar) count.set(x, (count.get(x) ?? 0) + 1)
-  }
-  const top = [...count.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 5)
-  const top1 = top[0]?.[1] ?? 1
+/** 7 kunda eng ko'p shubha qilingan moddalar: ochiq ishlar chiziqda, tasdiqlanganlar yonida alohida (server sanaydi). */
+function Articles({ counts }: { counts: CaseCounts | null }) {
+  const top = (counts?.moddalar_7kun ?? []).slice(0, 5)
+  const top1 = Math.max(1, ...top.map((x) => x.shubha))
 
   return (
     <Card>
-      <SectionTitle>7 kunda eng ko'p buzilgan moddalar</SectionTitle>
+      <SectionTitle>7 kunda eng ko'p shubha qilingan moddalar</SectionTitle>
       {top.length === 0 ? (
-        <p className="mt-3 text-sm text-slate-500">Oxirgi 7 kunda bildirishnoma yo'q.</p>
+        <p className="mt-3 text-sm text-slate-500">Oxirgi 7 kunda ochiq yoki tasdiqlangan ish yo'q.</p>
       ) : (
         <ul className="mt-3 space-y-2.5">
-          {top.map(([article, n]) => (
-            <li key={article}>
-              <Link to={`/qonun/${article}`} className="group block">
-                <div className="flex items-baseline justify-between text-sm">
-                  <span className="font-medium text-slate-800 group-hover:text-brand">{article}-modda</span>
-                  <span className="text-xs text-slate-500 tabular-nums">{n} ta</span>
+          {top.map((x) => (
+            <li key={x.modda}>
+              <Link to={`/qonun/${x.modda}`} className="group block">
+                <div className="flex items-baseline justify-between gap-2 text-sm">
+                  <span className="font-medium text-slate-800 group-hover:text-brand">{x.modda}-modda</span>
+                  <span className="text-xs text-slate-500 tabular-nums">{x.shubha} ta shubha</span>
                 </div>
-                <div className="mt-1 h-2 rounded-full bg-slate-100">
-                  <div className="h-2 rounded-full bg-brand" style={{ width: `${Math.max(6, (n / top1) * 100)}%` }} />
+                <div className="mt-1 flex items-center gap-2">
+                  <div className="h-2 flex-1 rounded-full bg-slate-100">
+                    {x.shubha > 0 && (
+                      <div className="h-2 rounded-full bg-sariq" style={{ width: `${Math.max(6, (x.shubha / top1) * 100)}%` }} />
+                    )}
+                  </div>
+                  <span
+                    className={`w-24 shrink-0 text-right text-xs tabular-nums ${x.tasdiqlangan > 0 ? 'font-semibold text-qizil' : 'text-slate-400'}`}
+                  >
+                    {x.tasdiqlangan} tasdiqlangan
+                  </span>
                 </div>
               </Link>
             </li>
           ))}
         </ul>
       )}
-      <p className="mt-3 text-xs text-slate-400">Bitta bildirishnoma har moddaga bir marta hisoblanadi.</p>
+      <p className="mt-3 text-xs text-slate-400">
+        Bitta bildirishnoma har moddaga bir marta. Bekor qilingan va «Asossiz» deb topilganlar sanalmaydi.
+      </p>
     </Card>
   )
 }

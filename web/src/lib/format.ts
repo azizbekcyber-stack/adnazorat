@@ -36,7 +36,7 @@ export function date(s: string): string {
 export const SEVERITY_TEXT: Record<Severity, { label: string; description: string }> = {
   QIZIL: { label: 'QIZIL', description: 'Qonunda aniq taqiqlangan' },
   SARIQ: { label: 'SARIQ', description: "Shubhali: dalil so'ralsin" },
-  YASHIL: { label: 'YASHIL', description: 'Qoidabuzarlik topilmadi' },
+  YASHIL: { label: 'YASHIL', description: 'Qoida buzilishi belgisi topilmadi' },
 }
 
 export const SEVERITY_ORDER: Record<Severity, number> = { QIZIL: 3, SARIQ: 2, YASHIL: 1 }

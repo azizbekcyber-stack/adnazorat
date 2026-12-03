@@ -106,3 +106,74 @@ def summary(data_dir: Path, now: dt.datetime | None = None) -> dict:
                      "turi": {k: sum(r["turi"] == k for r in sel) for k in KINDS}}
     out["vaqt"] = now.isoformat(timespec="seconds")
     return out
+
+
+# -- alert counts: the one place the Sources list, the Panel and the queue take their numbers from --
+OPEN_STATES = ("yangi", "korilmoqda")  # not decided by the inspector: "tekshiruv kutilmoqda"
+CONFIRMED = "tasdiqlangan"  # only these are "qoidabuzarlik"
+NOT_COUNTED = ("rad_etilgan", "bekor_qilindi")  # "Asossiz" and cancelled by the system: in no count
+LEVELS = ("QIZIL", "SARIQ")
+
+
+def source_key(platform: str | None, channel: str | None) -> str:
+    return f"{platform or 'telegram'}/{channel}"
+
+
+def _empty() -> dict:
+    return {"ochiq_qizil": 0, "ochiq_sariq": 0, "ochiq": 0, "tasdiqlangan": 0, "material": 0, "bildirishnomasiz": 0}
+
+
+def alert_rules(alert: dict, report: dict) -> list[dict]:
+    """The report's QIZIL/SARIQ findings, without the ones a rule re-evaluation removed (scripts/qayta_baholash.py)."""
+    gone = set((alert.get("qayta_baholash") or {}).get("olib_tashlandi") or [])
+    return [f for f in report.get("topilmalar") or [] if f.get("daraja") in LEVELS and f.get("qoida_id") not in gone]
+
+
+def is_open(alert: dict, level: str | None) -> bool:
+    return alert.get("holat") in OPEN_STATES and level in LEVELS
+
+
+def case_counts(alerts: list[tuple[dict, dict]], reports: list[dict], now: dt.datetime | None = None) -> dict:
+    """alerts: (alert, its report); reports: history rows {id, yaratilgan, daraja, kanal, platforma, manba}.
+    -> {"manbalar": {source_key: {ochiq_qizil, ochiq_sariq, ochiq, tasdiqlangan, material, bildirishnomasiz}},
+        "navbat": {ochiq_qizil, ochiq_sariq, ochiq, tasdiqlangan},
+        "moddalar_7kun": [{modda, shubha, tasdiqlangan}] (most first)}.
+    ochiq: an open alert with a QIZIL/SARIQ report; tasdiqlangan: confirmed by the inspector; rejected ("Asossiz")
+    and cancelled alerts count nowhere. material: the source's analyses in the history (30 days), the same reports
+    the Tarix page lists; bildirishnomasiz: those of them that are QIZIL/SARIQ without an alert (a "noaniq" post)."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    since30 = (now - dt.timedelta(days=30)).isoformat()
+    since7 = (now - dt.timedelta(days=7)).isoformat()
+    per: dict[str, dict] = {}
+    queue = {"ochiq_qizil": 0, "ochiq_sariq": 0, "ochiq": 0, "tasdiqlangan": 0}
+    articles: dict[int, dict] = {}
+    with_alert = set()
+    for a, rep in alerts:
+        with_alert.add(a.get("hisobot_id"))
+        st = a.get("holat")
+        if st in NOT_COUNTED:
+            continue
+        level = rep.get("daraja")
+        row = per.setdefault(source_key(a.get("platforma"), a.get("kanal")), _empty())
+        kind = None
+        if is_open(a, level):
+            kind = "shubha"
+            for c in (row, queue):
+                c["ochiq"] += 1
+                c["ochiq_qizil" if level == "QIZIL" else "ochiq_sariq"] += 1
+        elif st == CONFIRMED:
+            kind = "tasdiqlangan"
+            row["tasdiqlangan"] += 1
+            queue["tasdiqlangan"] += 1
+        if kind and (a.get("yaratilgan") or "") >= since7:
+            for m in sorted({m for f in alert_rules(a, rep) for m in f.get("moddalar") or []}):
+                articles.setdefault(m, {"modda": m, "shubha": 0, "tasdiqlangan": 0})[kind] += 1
+    for r in reports:
+        if r.get("manba") != "kuzatuv" or not r.get("kanal") or (r.get("yaratilgan") or "") < since30:
+            continue
+        row = per.setdefault(source_key(r.get("platforma"), r.get("kanal")), _empty())
+        row["material"] += 1
+        if r.get("daraja") in LEVELS and r.get("id") not in with_alert:
+            row["bildirishnomasiz"] += 1
+    top = sorted(articles.values(), key=lambda x: (-(x["shubha"] + x["tasdiqlangan"]), x["modda"]))
+    return {"manbalar": per, "navbat": queue, "moddalar_7kun": top}

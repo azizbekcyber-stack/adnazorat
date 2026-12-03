@@ -28,6 +28,7 @@ import type { Meta } from '../lib/mock'
 import type { Finding } from '../lib/types'
 import { TextSections } from '../components/TextSections'
 import { maskNumbers } from '../lib/mask'
+import { SourceCases } from '../components/SourceCases'
 
 export function AlertPage() {
   const { id = '' } = useParams()
@@ -239,14 +240,8 @@ function AlertView({ id }: { id: string }) {
                 <InfoRow k="Platforma">{PLATFORM[b.manba.platforma]}</InfoRow>
                 <InfoRow k="Turi">{meta?.kanal_turlari[b.manba.tur] ?? b.manba.tur}</InfoRow>
                 {b.manba.auditoriya !== null && <InfoRow k="Auditoriya">{shortNumber(b.manba.auditoriya)} obunachi</InfoRow>}
-                <InfoRow k="30 kunda">
-                  {b.manba.qoidabuzarlik > 0 ? (
-                    <Link to={`/kuzatuv?manba=${b.manba.id}&holat=hammasi`} className="font-medium text-qizil hover:underline">
-                      {b.manba.qoidabuzarlik} ta qoidabuzarlik →
-                    </Link>
-                  ) : (
-                    "qoidabuzarlik yo'q"
-                  )}
+                <InfoRow k="Ishlar">
+                  <SourceCases m={b.manba} />
                 </InfoRow>
               </dl>
               {b.manba.havola && (

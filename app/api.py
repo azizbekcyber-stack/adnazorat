@@ -447,7 +447,8 @@ class Service:
                "daraja": r.get("daraja"), "kategoriya": r.get("kategoriya"),
                "matn_boshi": text[:120] + ("…" if len(text) > 120 else ""),
                "topilmalar_soni": len(r.get("topilmalar") or []), "qaror": self.review_status(r),
-               "kanal": r.get("kanal"), "manba": (r.get("dalil") or {}).get("manba")}
+               "kanal": r.get("kanal"), "manba": (r.get("dalil") or {}).get("manba"),
+               "platforma": (r.get("dalil") or {}).get("platforma")}
         self._summaries[path.name] = (mtime, row)
         return row
 
