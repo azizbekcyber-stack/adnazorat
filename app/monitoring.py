@@ -259,6 +259,18 @@ TASNIF_KEYS = ("turi", "reklama_shakli", "reklama_beruvchi", "belgi_bor", "dalil
 NATIVE = "yashirin_reklama_ehtimoli"  # app/native_ad.CATEGORY: a likely hidden ad, the payment fact is not established
 
 
+LIST_KEYS = ("dalil", "belgilar", "tijoriy_dalil")
+
+
+def _tasnif_card(t: dict) -> dict:
+    """The alert's classification: every key present, the list fields as lists (a classification made by a rule
+    re-evaluation has only some of them; the card must not meet null where it expects a list)."""
+    out = {k: t.get(k) for k in TASNIF_KEYS + ("inspektor_turi",)}
+    for k in LIST_KEYS:
+        out[k] = list(out.get(k) or [])
+    return out
+
+
 def likely_hidden_ad(report: dict) -> bool:
     return (report.get("yashirin_reklama") or {}).get("xulosa") == NATIVE
 
@@ -1674,8 +1686,7 @@ class Monitor:
                  "post_sanasi": post.get("sana"), "video_qolda": bool(post.get("video_qolda")),
                  "demo": bool(post.get("demo")),
                  "material": material, "hisobot_id": rep["id"], "saralash": reasons,
-                 "tasnif": {k: (post.get("_tasnif") or {}).get(k) for k in TASNIF_KEYS + ("inspektor_turi",)}
-                 if post.get("_tasnif") else None,
+                 "tasnif": _tasnif_card(post.get("_tasnif")) if post.get("_tasnif") else None,
                  "ommaviy": post.get("_ommaviy"),  # "Ommaviy tekshiruv #id": the bulk check that found it
                  **({"toifa": NATIVE} if (post.get("_tasnif") or {}).get("turi") == NATIVE else {})}
         self._save(f"alerts/{aid}.json", alert)
@@ -2190,6 +2201,8 @@ class Monitor:
     def _full(self, a: dict, report: dict | None = None, earlier: int | None = None,
               counts: dict | None = None) -> dict:
         rep = report or self.svc.load(a["hisobot_id"])
+        if a.get("tasnif"):  # older / rule-made alerts stored null lists: the card always gets lists
+            a = {**a, "tasnif": {**a["tasnif"], **{k: list(a["tasnif"].get(k) or []) for k in LIST_KEYS}}}
         since = a["yaratilgan"]
         pl = a.get("platforma", "telegram")
         src = self.source_row(a["kanal"], pl, counts)

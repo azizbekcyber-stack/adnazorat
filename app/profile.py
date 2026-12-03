@@ -49,9 +49,13 @@ def remote(mon: Any, item: dict, refresh: bool = False) -> dict:
     pl, user = item["platforma"], item["username"]
     try:
         if pl == "instagram":
+            from .monitoring import IG_LIMITER
+
             src = mon.platform_sources.get("instagram")
             if not hasattr(src, "profile"):
                 raise RuntimeError("Instagram API sozlanmagan (IG_USER_ID / IG_ACCESS_TOKEN)")
+            if IG_LIMITER.percent() >= 90 and not refresh:  # a page view never spends the last 10 % of the quota
+                raise RuntimeError(f"Instagram API sarfi {IG_LIMITER.percent()}%: kuzatuv uchun saqlab qolindi")
             got = src.profile(user)
             out["profil"], out["postlar"] = got["profil"], got["postlar"]
             url = out["profil"].get("profile_picture_url")

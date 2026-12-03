@@ -1,0 +1,148 @@
+// Brauzer smoke testi: har sahifa render bo'ladimi, konsolda xato yo'qmi (paketsiz: o'rnatilgan Chrome, DevTools
+// protokoli, Node'ning WebSocket va fetch'i).
+//   node scripts/smoke.mjs [--web http://localhost:5173] [--json natija.json]
+// Ochiladi: Panel, Navbat, Manbalar, Tekshirish, Tarix, Benchmark, Qonun; navbatdagi BARCHA bildirishnomalar;
+// Tarix'dagi barcha natijalar; har manba profili. Sahifa xato: ushlanmagan istisno, React render xatosi
+// (console.error), xato chegarasi ("Sahifani ko'rsatishda xato") yoki bo'sh sahifa. Chiqish kodi 1, agar xato bo'lsa.
+import { spawn } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const arg = (k, d) => {
+  const i = process.argv.indexOf(k)
+  return i > 0 ? process.argv[i + 1] : d
+}
+const WEB = arg('--web', 'http://localhost:5173')
+const OUT = arg('--json', null)
+const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const PORT = 9300 + Math.floor(Math.random() * 500)
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+async function api(path) {
+  const r = await fetch(`${WEB}${path}`)
+  if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`)
+  return r.json()
+}
+
+async function pages() {
+  const list = ['/', '/kuzatuv', '/kuzatuv?holat=hammasi', '/manbalar', '/tekshirish', '/tarix', '/benchmark', '/qonun'].map(
+    (u) => ({ url: u, tur: 'sahifa' }),
+  )
+  const alerts = (await api('/api/monitoring/alerts?limit=1000')).bildirishnomalar
+  list.push(...alerts.map((a) => ({ url: `/kuzatuv/${a.id}`, tur: 'bildirishnoma', nom: `${a.kanal} ${a.holat}` })))
+  const reps = []  // the whole history, page by page (the API gives at most 100 at a time)
+  for (let off = 0; ; off += 100) {
+    const r = await api(`/api/reports?limit=100&offset=${off}`)
+    reps.push(...r.hisobotlar)
+    if (reps.length >= r.jami || !r.hisobotlar.length) break
+  }
+  list.push(...reps.map((r) => ({ url: `/natija/${r.id}`, tur: 'natija', nom: `${r.kirish_turi} ${r.daraja}` })))
+  const sources = await api('/api/monitoring/sources')
+  list.push(...sources.filter((s) => s.username).map((s) => ({ url: `/manba/${s.id}`, tur: 'profil', nom: s.nomi })))
+  return list
+}
+
+class Cdp {
+  constructor(ws) {
+    this.ws = ws
+    this.id = 0
+    this.wait = new Map()
+    this.on = () => {}
+    ws.addEventListener('message', (m) => {
+      const msg = JSON.parse(m.data)
+      if (msg.id && this.wait.has(msg.id)) {
+        this.wait.get(msg.id)(msg)
+        this.wait.delete(msg.id)
+      } else if (msg.method) this.on(msg)
+    })
+  }
+  send(method, params = {}) {
+    const id = ++this.id
+    this.ws.send(JSON.stringify({ id, method, params }))
+    return new Promise((r) => this.wait.set(id, r))
+  }
+}
+
+async function main() {
+  const profile = mkdtempSync(join(tmpdir(), 'smoke-'))
+  const flags = ['--headless=new', '--disable-gpu', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`,
+    '--no-first-run', '--window-size=1280,1600', 'about:blank']
+  // an x64 Node (Rosetta) on Apple silicon would start Chrome as x64 too: slow and unsupported -> start it native
+  const native = process.platform === 'darwin' && process.arch === 'x64'
+  const chrome = native ? spawn('/usr/bin/arch', ['-arm64', CHROME, ...flags], { stdio: 'ignore' }) : spawn(CHROME, flags, { stdio: 'ignore' })
+  let target
+  for (let i = 0; i < 150 && !target; i++) {
+    await sleep(200)
+    try {
+      target = (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find((t) => t.type === 'page')
+    } catch {
+      /* Chrome hali ochilmoqda */
+    }
+  }
+  if (!target) throw new Error('Chrome ochilmadi')
+  const ws = new WebSocket(target.webSocketDebuggerUrl)
+  await new Promise((r) => ws.addEventListener('open', r))
+  const cdp = new Cdp(ws)
+  let cur = null
+  cdp.on = (m) => {
+    if (!cur) return
+    if (m.method === 'Runtime.exceptionThrown') {
+      const d = m.params.exceptionDetails
+      cur.xatolar.push(`istisno: ${d.exception?.description?.split('\n')[0] ?? d.text}`)
+    } else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') {
+      const text = m.params.args.map((a) => a.value ?? a.description ?? '').join(' ')
+      // a React render error or our boundary's log is a failure; other console.error lines are warnings
+      if (/error occurred in the <|Uncaught|Sahifani ko'rsatishda xato|TypeError|ReferenceError/.test(text))
+        cur.xatolar.push(`konsol: ${text.slice(0, 200)}`)
+      else cur.ogohlantirishlar.push(text.slice(0, 200))
+    }
+  }
+  await cdp.send('Runtime.enable')
+  await cdp.send('Page.enable')
+  const list = await pages()
+  const results = []
+  for (const p of list) {
+    cur = { ...p, xatolar: [], ogohlantirishlar: [] }
+    await cdp.send('Page.navigate', { url: 'about:blank' })
+    await sleep(50)
+    await cdp.send('Page.navigate', { url: `${WEB}/#${p.url}` })
+    // wait until the page shows content and stays the same for a moment (data loaded)
+    let last = -1
+    let text = ''
+    for (let i = 0; i < 40; i++) {
+      await sleep(250)
+      const r = await cdp.send('Runtime.evaluate', {
+        expression: "(document.querySelector('main')?.innerText || '').trim()",
+        returnByValue: true,
+      })
+      text = r.result?.result?.value ?? ''
+      if (text.length > 40 && text.length === last && !/Yuklanmoqda|yuklanmoqda…/.test(text)) break
+      last = text.length
+    }
+    if (text.includes("Sahifani ko'rsatishda xato")) cur.xatolar.push('xato chegarasi ko\'rindi: ' + text.slice(0, 160))
+    if (text.length < 20) cur.xatolar.push(`bo'sh sahifa (${text.length} belgi)`)
+    cur.matn = text.length
+    results.push(cur)
+    process.stdout.write(cur.xatolar.length ? 'X' : '.')
+  }
+  ws.close()
+  chrome.kill()
+  await sleep(300)
+  rmSync(profile, { recursive: true, force: true })
+  const bad = results.filter((r) => r.xatolar.length)
+  const by = {}
+  for (const r of results) by[r.tur] = (by[r.tur] ?? 0) + 1
+  console.log(`\n\n${results.length} ta sahifa ochildi:`, by)
+  for (const r of bad) console.log(`XATO ${r.url} (${r.nom ?? r.tur}):\n  - ${r.xatolar.join('\n  - ')}`)
+  const warned = results.filter((r) => r.ogohlantirishlar.length)
+  for (const r of warned.slice(0, 10)) console.log(`ogohlantirish ${r.url}: ${r.ogohlantirishlar[0]}`)
+  console.log(bad.length ? `\n${bad.length} ta sahifada xato.` : '\nHamma sahifa xatosiz ochildi.')
+  if (OUT) writeFileSync(OUT, JSON.stringify(results, null, 1))
+  process.exit(bad.length ? 1 : 0)
+}
+
+main().catch((e) => {
+  console.error(e)
+  process.exit(2)
+})

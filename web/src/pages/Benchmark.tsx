@@ -14,6 +14,9 @@ const METRICS = [
 
 type Metric = (typeof METRICS)[number]['k']
 
+/** Bir rejim bir necha model bilan o'lchanishi mumkin (masalan, ikki Ollama modeli): kalit rejim + model. */
+const rowKey = (r: BenchmarkMode) => `${r.rejim}:${r.model ?? ''}`
+
 function unfounded(r: BenchmarkMode): string {
   const a = r.asossiz_ayblov
   return a ? `${a.soni} / ${a.jami}` : '—'
@@ -81,7 +84,7 @@ export function Benchmark() {
             <p className="mb-4 text-xs text-slate-500">{m.description}</p>
             <ul className="space-y-3">
               {b.rejimlar.map((r) => (
-                <MetricRow key={r.rejim} r={r} k={m.k} top1={r.rejim === 'none'} />
+                <MetricRow key={rowKey(r)} r={r} k={m.k} top1={r.rejim === 'none'} />
               ))}
             </ul>
           </Card>
@@ -109,18 +112,18 @@ export function Benchmark() {
               const pending = r.holat === 'kutilmoqda'
               const collections = Object.entries(r.toplamlar ?? {})
               return (
-                <Fragment key={r.rejim}>
+                <Fragment key={rowKey(r)}>
                   <tr className={pending ? 'text-slate-400' : ''}>
                     <td className="px-4 py-3">
                       <button
                         type="button"
                         disabled={collections.length === 0}
-                        onClick={() => setOpen(open === r.rejim ? null : r.rejim)}
+                        onClick={() => setOpen(open === rowKey(r) ? null : rowKey(r))}
                         className="text-left disabled:cursor-default"
                       >
                         <span className="font-semibold text-slate-900">
                           {collections.length > 0 && (
-                            <Chevron className={`mr-1 inline size-3.5 align-[-2px] ${open === r.rejim ? '' : '-rotate-90'}`} />
+                            <Chevron className={`mr-1 inline size-3.5 align-[-2px] ${open === rowKey(r) ? '' : '-rotate-90'}`} />
                           )}
                           {r.nomi}
                         </span>
@@ -142,11 +145,11 @@ export function Benchmark() {
                       )}
                     </td>
                   </tr>
-                  {open === r.rejim &&
+                  {open === rowKey(r) &&
                     collections.map(([name, t]) => {
                       const x = t as Record<string, number | null>
                       return (
-                        <tr key={name} className="bg-slate-50 text-xs text-slate-600">
+                        <tr key={`${rowKey(r)}-${name}`} className="bg-slate-50 text-xs text-slate-600">
                           <td className="px-4 py-2 pl-9">
                             {name === 'C' ? 'C: Telegram postlari' : name === 'B' ? "B: ko'cha bannerlari" : name} · {x.n} ta
                           </td>

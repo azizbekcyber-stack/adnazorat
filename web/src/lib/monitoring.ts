@@ -69,11 +69,12 @@ export interface Classification {
   turi: PostKind
   reklama_shakli: string | null
   reklama_beruvchi: string | null
-  belgi_bor: boolean
-  dalil: string[]
+  // older alerts and rule re-evaluations may lack these (null): never assume they are there
+  belgi_bor: boolean | null
+  dalil?: string[] | null
   sabab: string
-  ishonch: number
-  belgilar?: { belgi: string; iqtibos: string }[]
+  ishonch?: number | null
+  belgilar?: { belgi: string; iqtibos: string }[] | null
   manba?: 'llm' | 'qoidalar'
   manba_turi?: SourceKind
   muammolar?: string[]

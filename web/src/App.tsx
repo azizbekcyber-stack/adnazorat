@@ -1,8 +1,10 @@
 // HashRouter: server web/dist ni o'zi beradi, qo'shimcha sozlamasiz har qanday sahifa to'g'ridan-to'g'ri ochiladi.
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router'
 import { NotificationBell } from './components/NotificationBell'
 import { UserBadge } from './components/UserBadge'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { health } from './lib/api'
 import { LLM_MODE } from './lib/format'
 import type { Health } from './lib/types'
@@ -31,6 +33,16 @@ const SECTIONS = [
 /** LLM qayerda ishlaydi: Claude va DeepSeek - bulut (noaniq holatlar chetga chiqadi), Ollama va qoidalar - lokal. */
 const CLOUD = new Set(['claude', 'claude_only', 'deepseek'])
 
+/** Har bir sahifa o'z xato chegarasida (yangi manzilda qayta tiklanadi): bitta sahifa yiqilsa, menyu ishlayveradi. */
+function PageBoundary({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation()
+  return (
+    <ErrorBoundary key={pathname} scope={pathname}>
+      {children}
+    </ErrorBoundary>
+  )
+}
+
 export default function App() {
   return (
     <HashRouter>
@@ -49,7 +61,8 @@ export default function App() {
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
-        <Routes>
+        <PageBoundary>
+          <Routes>
           <Route path="/" element={<Panel />} />
           <Route path="/tekshirish" element={<CheckPage />} />
           <Route path="/natija/:id" element={<ResultPage />} />
@@ -64,7 +77,8 @@ export default function App() {
           <Route path="/qonun/:modda" element={<LawPage />} />
           <Route path="/benchmark" element={<Benchmark />} />
           <Route path="*" element={<p className="py-16 text-center text-slate-500">Sahifa topilmadi.</p>} />
-        </Routes>
+          </Routes>
+        </PageBoundary>
       </main>
       <footer className="no-print border-t border-slate-200">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-4 text-xs text-slate-500">

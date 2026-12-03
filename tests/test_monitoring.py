@@ -233,6 +233,26 @@ class TestAlertsReadOnce(Base):
         self.assertEqual({r["id"]: r["takroriy"] for r in rows}, single)
 
 
+class TestAlertNullLists(Base):
+    """A rule-made / older alert stored its classification lists as null: the card got null.length -> white page."""
+
+    def test_null_classification_lists_read_as_lists(self):
+        m = self.monitor(FakeSource(POSTS))
+        m.poll_once()
+        p = sorted((m.dir / "alerts").glob("*.json"))[0]
+        a = json.loads(p.read_text(encoding="utf-8"))
+        a["tasnif"] = {"turi": "reklama", "dalil": None, "belgilar": None, "tijoriy_dalil": None, "brend_qoidasi": "x"}
+        p.write_text(json.dumps(a), encoding="utf-8")
+        t = m.alert(a["id"])["tasnif"]
+        self.assertEqual((t["dalil"], t["belgilar"], t["tijoriy_dalil"]), ([], [], []))
+        self.assertEqual(t["brend_qoidasi"], "x")  # the other stored keys stay
+
+    def test_new_alert_card_has_lists(self):
+        from app.monitoring import _tasnif_card
+
+        t = _tasnif_card({"turi": "reklama", "dalil": None})
+        self.assertEqual((t["dalil"], t["belgilar"], t["tijoriy_dalil"]), ([], [], []))
+
 class TestViews(unittest.TestCase):
     def test_views(self):
         from app.monitoring import _views

@@ -232,8 +232,8 @@ function ResultView({ id, initial }: { id: string; initial: Report | null }) {
           {h.eslatmalar.length > 0 && (
             <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-100 p-5">
               <SectionTitle>Eslatmalar · topilma emas, inspektor e'tiboriga</SectionTitle>
-              {h.eslatmalar.map((e) => (
-                <div key={e.id} id={`topilma-${e.id}`} className="scroll-mt-24 space-y-2">
+              {h.eslatmalar.map((e, i) => (
+                <div key={`${e.id}-${i}`} id={`topilma-${e.id}`} className="scroll-mt-24 space-y-2">
                   <h3 className="font-semibold text-slate-800">{e.nomi}</h3>
                   <p className="text-sm leading-relaxed text-slate-700">{e.matn}</p>
                   <Quotes quotes={e.iqtiboslar} />

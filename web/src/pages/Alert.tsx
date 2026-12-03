@@ -417,9 +417,9 @@ function ClassificationBlock({ b, sample, setB }: { b: B; sample: boolean; setB:
         </span>
       </div>
       <KindReason classification={t} className="text-sm!" />
-      {t.dalil.length > 0 && (
+      {!!t.dalil?.length && (
         <div className="flex flex-wrap gap-1.5">
-          {t.dalil.map((d) => (
+          {(t.dalil ?? []).map((d) => (
             <mark key={d} className="rounded bg-sariq-mark px-1.5 py-0.5 text-xs text-slate-900">«{maskNumbers(d)}»</mark>
           ))}
         </div>
