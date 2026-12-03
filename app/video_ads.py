@@ -1,7 +1,7 @@
 """Video ads: find the advertising segments first, then check each with the existing text analysis (mentor advice).
 
 Pipeline (one path for a full ad roll and for a long video with an embedded ad):
-  1. ffprobe: duration (more than 10 minutes -> VideoError, 422).
+  1. ffprobe: duration (more than 3 minutes -> VideoError, 422).
   2. ffmpeg (subprocess only, no Python bindings, the binary is not in the repo: LGPL): 16 kHz mono wav and key
      frames (scene > 0.3 or every 5 s, at most 12, long side 1024 px), each with its timestamp.
   3. Speech -> text: the source's language (uz | ru) or, for "aralash" and uploads, Whisper's language id (ru only
@@ -39,7 +39,7 @@ from .video import VIDEO_NOTE, VideoError
 
 PIPELINE_VERSION = "va3"
 LLM_MODES = ("claude", "claude_only", "local", "deepseek")
-MAX_SECONDS = 600.0
+MAX_SECONDS = 180.0  # inspector videos (docs/17, X9); a citizen's video: 60 s (app/complaints.py)
 MAX_FRAMES = 12
 EVERY_S = 5.0
 SCENE = 0.3
@@ -109,7 +109,7 @@ def probe(path: str | Path) -> dict:
     if not dur or dur <= 0:
         raise VideoError("Videoning davomiyligi aniqlanmadi: fayl buzilgan bo'lishi mumkin")
     if dur > MAX_SECONDS + 0.5:
-        raise VideoError(f"Video {mmss(dur)} davom etadi: 10 daqiqadan uzun videolar qabul qilinmaydi")
+        raise VideoError(f"Video {mmss(dur)} davom etadi: 3 daqiqadan uzun videolar qabul qilinmaydi")
     num, _, den = str(video.get("avg_frame_rate") or video.get("r_frame_rate") or "0/1").partition("/")
     try:
         fps = float(num) / float(den or 1)

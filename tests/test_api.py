@@ -630,6 +630,24 @@ class TestAtomicWrites(unittest.TestCase):
             svc.executor.shutdown(wait=True)
 
 
+class TestPdfSlots(unittest.TestCase):
+    """X9 (docs/17): at most two browsers print PDFs at once; the next request gets 429 instead of a third Chrome."""
+
+    def test_third_pdf_waits_then_429(self):
+        api_module.PDF_SLOTS.acquire()
+        api_module.PDF_SLOTS.acquire()  # two PDFs are being printed
+        try:
+            with mock.patch.object(api_module, "find_browser", return_value="chrome.exe"), \
+                    mock.patch.object(api_module, "PDF_WAIT_S", 0.05), mock.patch("subprocess.run") as run:
+                with self.assertRaises(api_module.HTTPException) as e:
+                    api_module.html_to_pdf("<p>hisobot</p>")
+            self.assertEqual(e.exception.status_code, 429)
+            run.assert_not_called()  # no third browser was started
+        finally:
+            api_module.PDF_SLOTS.release()
+            api_module.PDF_SLOTS.release()
+
+
 class TestAdminGuards(unittest.TestCase):
     """X1 (docs/17): with ADMIN_TOKEN set every changing endpoint needs it; the server does not open to the network
     without it."""

@@ -1020,11 +1020,25 @@ def find_browser() -> str | None:
     return None
 
 
+PDF_SLOTS = threading.BoundedSemaphore(2)  # browsers printing at the same time (docs/17, X9)
+PDF_WAIT_S = 60.0
+
+
 def html_to_pdf(html_text: str, timeout: float = 90.0) -> bytes:
-    """Print HTML to PDF with a headless Chromium browser (Edge or Chrome), no extra Python package."""
+    """Print HTML to PDF with a headless Chromium browser (Edge or Chrome), no extra Python package. At most two
+    browsers at once; the next request waits PDF_WAIT_S, then 429."""
     browser = find_browser()
     if browser is None:
         raise HTTPException(501, "PDF uchun Edge yoki Chrome topilmadi (AI17_BROWSER). HTML hisobotni brauzerda chop eting.")
+    if not PDF_SLOTS.acquire(timeout=PDF_WAIT_S):
+        raise HTTPException(429, "PDF navbati band: birozdan keyin qayta urinib ko'ring")
+    try:
+        return _print_pdf(browser, html_text, timeout)
+    finally:
+        PDF_SLOTS.release()
+
+
+def _print_pdf(browser: str, html_text: str, timeout: float) -> bytes:
     with tempfile.TemporaryDirectory() as d:
         src, out = Path(d) / "hisobot.html", Path(d) / "hisobot.pdf"
         src.write_text(html_text, encoding="utf-8")
@@ -1220,7 +1234,7 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
                             fayl_nomi: str | None = Query(None, max_length=200,
                                                           description="Asl fayl nomi (zaxira transkript uchun)"),
                             fon: bool = Query(False, description="true: 202 va vazifa ID, holat GET /api/vazifa/{id}")):
-        """Video so'rov tanasida (multipart emas), 10 daqiqagacha. ffmpeg: kalit kadrlar (sahna almashishi yoki har
+        """Video so'rov tanasida (multipart emas), 3 daqiqagacha. ffmpeg: kalit kadrlar (sahna almashishi yoki har
         5 s, ko'pi bilan 12) va ovoz; nutq faster-whisper bilan matnga; Claude (LLM_MODE=claude) reklama qismlarini
         topadi; har bir qism mavjud matn tahlilidan o'tadi. Kalit bo'lmasa butun video bitta qism. Natija keshlanadi."""
         from .video import VideoError

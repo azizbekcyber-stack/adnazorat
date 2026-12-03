@@ -120,8 +120,8 @@ class TestFfmpeg(unittest.TestCase):
         from app.video import VideoError
         from app.video_ads import probe
 
-        long_video = lavfi_video(Path(self.tmp.name) / "long.mp4", 601, size="64x36", rate=1, audio=False)
-        with self.assertRaisesRegex(VideoError, "10 daqiqadan uzun"):
+        long_video = lavfi_video(Path(self.tmp.name) / "long.mp4", 181, size="64x36", rate=1, audio=False)
+        with self.assertRaisesRegex(VideoError, "3 daqiqadan uzun"):
             probe(long_video)
         broken = Path(self.tmp.name) / "broken.mp4"
         broken.write_bytes(self.video.read_bytes()[:3000])
@@ -136,10 +136,10 @@ class TestFfmpeg(unittest.TestCase):
         c = TestClient(create_app(data_dir=Path(self.tmp.name) / "api", model_path="", llm_mode="none"))
         long_video = Path(self.tmp.name) / "long.mp4"
         if not long_video.exists():
-            lavfi_video(long_video, 601, size="64x36", rate=1, audio=False)
+            lavfi_video(long_video, 181, size="64x36", rate=1, audio=False)
         r = c.post("/api/analyze/video", content=long_video.read_bytes(), headers={"Content-Type": "video/mp4"})
         self.assertEqual(r.status_code, 422)
-        self.assertIn("10 daqiqadan uzun", r.json()["detail"])
+        self.assertIn("3 daqiqadan uzun", r.json()["detail"])
         r = c.post("/api/analyze/video", content=self.video.read_bytes()[:3000], headers={"Content-Type": "video/mp4"})
         self.assertEqual(r.status_code, 422)
         # background job: the same error comes back in the job, not as a 500
