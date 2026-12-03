@@ -173,7 +173,15 @@ function ProfileView({ id }: { id: string }) {
               <tbody className="divide-y divide-slate-100">
                 {d.brendlar.map((b) => (
                   <tr key={b.brend}>
-                    <td className="py-1.5 font-medium text-slate-800">{b.brend}</td>
+                    <td className="py-1.5 font-medium text-slate-800">
+                      {b.beruvchi ? (
+                        <Link to={`/beruvchi/${encodeURIComponent(b.beruvchi)}`} className="hover:text-brand hover:underline">
+                          {b.brend}
+                        </Link>
+                      ) : (
+                        b.brend
+                      )}
+                    </td>
                     <td className="py-1.5 text-right tabular-nums">{b.postlar}</td>
                     <td className="py-1.5 text-right text-slate-500">{b.oxirgi ? relativeTime(b.oxirgi) : '—'}</td>
                     <td className="py-1.5 text-right text-xs">
@@ -187,7 +195,8 @@ function ProfileView({ id }: { id: string }) {
             </table>
           )}
           <p className="mt-3 text-xs text-slate-400">
-            Bir brend bir necha postda takrorlansa, native integratsiya tekshiruvida «f» belgisi shu ro'yxatdan olinadi.
+            Bir brend bir necha postda takrorlansa, native integratsiya tekshiruvida «f» belgisi shu ro'yxatdan olinadi
+            {d.brendlar.some((b) => b.beruvchi) ? " (reklama beruvchilar tarmog'i: brendning barcha yozuvlari birlashtirilgan)" : ''}.
           </p>
         </Card>
       )}

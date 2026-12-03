@@ -1,0 +1,152 @@
+{
+ "asl": "2c26d478fedf",
+ "chegaralar": {
+  "kadr_hamming": 10,
+  "kadr_juftlar": 3,
+  "kadr_ulush": 0.4,
+  "nutq_jaccard": 0.5,
+  "rasm_hamming": 8,
+  "ocr_jaccard": 0.5,
+  "fps": 1.0
+ },
+ "variantlar": [
+  {
+   "tur": "variant",
+   "nomi": "720p",
+   "mos": true,
+   "sabab": "72 ta kadr juftligi mos (Hamming <= 10, siljish 0 s, qisqa videoning 100%)",
+   "kadr_juftlari": 72,
+   "nutq_jaccard": 0.32,
+   "ms": 20721
+  },
+  {
+   "tur": "variant",
+   "nomi": "5% kesilgan",
+   "mos": true,
+   "sabab": "70 ta kadr juftligi mos (Hamming <= 10, siljish 0 s, qisqa videoning 97%)",
+   "kadr_juftlari": 70,
+   "nutq_jaccard": 0.32,
+   "ms": 11347
+  },
+  {
+   "tur": "variant",
+   "nomi": "qayta kodlangan",
+   "mos": true,
+   "sabab": "72 ta kadr juftligi mos (Hamming <= 10, siljish 0 s, qisqa videoning 100%)",
+   "kadr_juftlari": 72,
+   "nutq_jaccard": 0.32,
+   "ms": 10977
+  },
+  {
+   "tur": "variant",
+   "nomi": "burchakda watermark",
+   "mos": true,
+   "sabab": "72 ta kadr juftligi mos (Hamming <= 10, siljish 0 s, qisqa videoning 100%)",
+   "kadr_juftlari": 72,
+   "nutq_jaccard": 0.32,
+   "ms": 11921
+  },
+  {
+   "tur": "variant",
+   "nomi": "boshidan 2 s kesilgan",
+   "mos": true,
+   "sabab": "70 ta kadr juftligi mos (Hamming <= 10, siljish 1 s, qisqa videoning 100%)",
+   "kadr_juftlari": 70,
+   "nutq_jaccard": 0.273,
+   "ms": 11612
+  },
+  {
+   "tur": "variant",
+   "nomi": "ovozsiz",
+   "mos": true,
+   "sabab": "72 ta kadr juftligi mos (Hamming <= 10, siljish 0 s, qisqa videoning 100%)",
+   "kadr_juftlari": 72,
+   "nutq_jaccard": null,
+   "ms": 4071
+  }
+ ],
+ "boshqalar": [
+  {
+   "tur": "boshqa",
+   "nomi": "otabekmahkamov_ 144fedbecf46",
+   "mos": false,
+   "sabab": null,
+   "kadr_juftlari": 0,
+   "nutq_jaccard": 0
+  },
+  {
+   "tur": "boshqa",
+   "nomi": "asalshodieva 1743e1f7cf1a",
+   "mos": false,
+   "sabab": null,
+   "kadr_juftlari": 0,
+   "nutq_jaccard": 0
+  },
+  {
+   "tur": "boshqa",
+   "nomi": "rahimabramov 1b8abbf7ee57",
+   "mos": false,
+   "sabab": null,
+   "kadr_juftlari": 0,
+   "nutq_jaccard": 0
+  },
+  {
+   "tur": "boshqa",
+   "nomi": "None 253b85b06e74",
+   "mos": false,
+   "sabab": null,
+   "kadr_juftlari": 0,
+   "nutq_jaccard": 0
+  },
+  {
+   "tur": "boshqa",
+   "nomi": "makhmud_muradov 274dd5cdf570",
+   "mos": false,
+   "sabab": null,
+   "kadr_juftlari": 0,
+   "nutq_jaccard": 0
+  },
+  {
+   "tur": "boshqa",
+   "nomi": "alifshop.uz 2b408c4d4a0e",
+   "mos": false,
+   "sabab": null,
+   "kadr_juftlari": 0,
+   "nutq_jaccard": 0
+  },
+  {
+   "tur": "boshqa",
+   "nomi": "n1zamoff 313eb825c56a",
+   "mos": false,
+   "sabab": null,
+   "kadr_juftlari": 0,
+   "nutq_jaccard": 0
+  },
+  {
+   "tur": "boshqa",
+   "nomi": "1x_uzbekistan 5171caed5455",
+   "mos": false,
+   "sabab": null,
+   "kadr_juftlari": 0,
+   "nutq_jaccard": 0
+  },
+  {
+   "tur": "boshqa",
+   "nomi": "alifshop.uz 5398e72525a1",
+   "mos": false,
+   "sabab": null,
+   "kadr_juftlari": 0,
+   "nutq_jaccard": 0
+  },
+  {
+   "tur": "boshqa",
+   "nomi": "togenhere 6936ee796efd",
+   "mos": false,
+   "sabab": null,
+   "kadr_juftlari": 0,
+   "nutq_jaccard": 0
+  }
+ ],
+ "recall": "6/6",
+ "yolgon_moslik": "0/10"
+}

@@ -121,7 +121,17 @@ export interface NativeCheck {
   nima_qilish: string | null
 }
 
+/** KREATIV=1: shu post ma'lum kreativga mos keldi, asl tahlil qayta ishlatildi (LLM chaqirilmadi). */
+export interface CreativeReuse {
+  id: string | null
+  asos_hisobot: string
+  qayta_ishlatildi: boolean
+  moslik: { sabab: string | null; ball: number }
+  tejaldi: { llm_chaqiruvlar: number; narx_usd: number; vaqt_ms: number }
+}
+
 export interface Report {
+  kreativ?: CreativeReuse
   id: string
   kirish_turi: 'matn' | 'rasm' | 'havola' | 'video'
   yaratilgan: string

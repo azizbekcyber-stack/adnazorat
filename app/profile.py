@@ -223,6 +223,21 @@ def brands(mon: Any, item: dict) -> list[dict]:
     return out
 
 
+def _brands(mon: Any, item: dict) -> list[dict]:
+    """TARMOQ=1: the "Brendlar" tab from the advertiser network (aliases grouped, a link to the advertiser);
+    otherwise as before (brands())."""
+    import os
+
+    if os.environ.get("TARMOQ", "0") == "1":
+        try:
+            from .tarmoq import source_brands
+
+            return source_brands(mon, item["platforma"], item["username"])
+        except Exception:  # noqa: BLE001 - the old list
+            pass
+    return brands(mon, item)
+
+
 def history(mon: Any, item: dict, alert_ids: set[str], limit: int = 50) -> list[dict]:
     pl, user = item["platforma"], item["username"]
     keys = {item["id"]} | {f"bildirishnoma/{a}" for a in alert_ids}
@@ -274,7 +289,7 @@ def build(mon: Any, sid: str, refresh: bool = False) -> dict | None:
                           "ochiq_qizil": row.get("ochiq_qizil", 0), "ochiq_sariq": row.get("ochiq_sariq", 0),
                           "ehtimol": row.get("ehtimol", 0), "tasdiqlangan": row.get("qoidabuzarlik", 0),
                           "oxirgi_tekshiruv": row.get("oxirgi_tekshiruv") or None},
-        "postlar": grid, "ochiq_ishlar": open_rows, "brendlar": brands(mon, item),
+        "postlar": grid, "ochiq_ishlar": open_rows, "brendlar": _brands(mon, item),
         "tarix": history(mon, item, {a["id"] for a in alerts}),
         # with an API error the platform data is the last saved one: its own time (None: never fetched)
         "yangilangan": rem.get("oldingi_vaqt") if rem.get("xato") else rem.get("vaqt"), "xato": rem.get("xato"),

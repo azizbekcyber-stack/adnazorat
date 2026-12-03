@@ -40,6 +40,17 @@ async function pages() {
   list.push(...reps.map((r) => ({ url: `/natija/${r.id}`, tur: 'natija', nom: `${r.kirish_turi} ${r.daraja}` })))
   const sources = await api('/api/monitoring/sources')
   list.push(...sources.filter((s) => s.username).map((s) => ({ url: `/manba/${s.id}`, tur: 'profil', nom: s.nomi })))
+  // feature-flag pages (.env TARMOQ=1 / KREATIV=1): only when the server has them on
+  const f = (await api('/api/health')).imkoniyatlar ?? {}
+  if (f.tarmoq) {
+    list.push({ url: '/beruvchilar', tur: 'sahifa', nom: 'Reklama beruvchilar' })
+    const net = await api('/api/tarmoq')
+    list.push(...net.beruvchilar.map((b) => ({ url: `/beruvchi/${encodeURIComponent(b.id)}`, tur: 'beruvchi', nom: b.nomi })))
+  }
+  if (f.kreativ) {
+    const k = await api('/api/kreativlar?limit=1000')
+    list.push(...k.kreativlar.map((c) => ({ url: `/kreativ/${c.id}`, tur: 'kreativ', nom: `${c.soni} joylashuv` })))
+  }
   return list
 }
 

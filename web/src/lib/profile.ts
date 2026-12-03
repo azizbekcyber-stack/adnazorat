@@ -50,7 +50,13 @@ export interface SourceProfile {
   }
   postlar: ProfilePost[]
   ochiq_ishlar: AlertRow[]
-  brendlar: { brend: string; postlar: number; oxirgi: string | null; belgi: { bor: number; yoq: number; nomalum: number } }[]
+  brendlar: {
+    brend: string
+    beruvchi?: string // TARMOQ=1: reklama beruvchi sahifasi (/beruvchi/:id)
+    postlar: number
+    oxirgi: string | null
+    belgi: { bor: number; yoq: number; nomalum: number }
+  }[]
   tarix: { vaqt: string; kim: string; amal: string; manba: string; oldin: unknown; keyin: unknown }[]
   yangilangan: string | null
   xato: string | null

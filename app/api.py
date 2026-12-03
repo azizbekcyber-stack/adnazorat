@@ -233,6 +233,16 @@ class PaymentDecision(BaseModel):
     izoh: str | None = Field(None, max_length=1000)
 
 
+class AdvertiserMerge(BaseModel):
+    manba: str = Field(..., description="birlashtiriladigan reklama beruvchi id")
+    ichiga: str = Field(..., description="qaysi reklama beruvchiga")
+
+
+class AdvertiserSplit(BaseModel):
+    beruvchi: str
+    aliaslar: list[str] = Field(..., min_length=1, description="alohida reklama beruvchi bo'ladigan nomlar")
+
+
 class MonitorMode(BaseModel):
     rejim: str = Field(..., description="qolda | avtomatik")
     daqiqa: float | None = Field(None, ge=1, le=1440, description="avtomatik: har necha daqiqada (standart 10)")
@@ -689,8 +699,17 @@ class Service:
         fdir = self.frames_dir(d["sha256"]) if d.get("sha256") else None
         frames = [(k["vaqt_s"], str(fdir / f"{k['indeks']}.jpg")) for k in (report.get("video") or {}).get("kadrlar") or []
                   ] if fdir else []
+        network = None
+        if os.environ.get("TARMOQ", "0") == "1" and kanal:  # signal f from the advertiser network (aliases grouped)
+            try:
+                from .tarmoq import recurring_posts
+
+                network = lambda brand: recurring_posts(self.get_monitor(), d.get("platforma"), kanal, brand,  # noqa: E731
+                                                        {report["id"], d.get("havola") or ""})
+            except Exception:  # noqa: BLE001 - the history texts alone
+                network = None
         n = native_check(report, owner=list(egasi or []) + ([kanal] if kanal else []), hint=hint, history=history,
-                         backend=backend, frames=frames)
+                         backend=backend, frames=frames, network=network)
         for stats in (n.get("llm") or {}, n.get("vision") or {}):
             if stats.get("narx_usd") is not None:
                 llm = report.setdefault("llm", {})
@@ -1374,7 +1393,10 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
                 "ocr": "yuklangan" if svc._ocr is not None else "birinchi rasmda yuklanadi",
                 "pdf": find_browser() is not None, "web": has_web(),
                 # presentation mode (.env TAQDIMOT=1): the UI hides source names, @usernames and avatars
-                "taqdimot": os.environ.get("TAQDIMOT", "0") == "1"}
+                "taqdimot": os.environ.get("TAQDIMOT", "0") == "1",
+                # feature flags (.env KREATIV=1, TARMOQ=1; default off): the UI shows their pages only when on
+                "imkoniyatlar": {"kreativ": os.environ.get("KREATIV", "0") == "1",
+                                 "tarmoq": os.environ.get("TARMOQ", "0") == "1"}}
 
     @app.get("/api/meta", tags=["tizim"])
     def meta() -> dict:
@@ -2031,6 +2053,84 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         out = build(svc.get_monitor(), sid, yangilash)
         if out is None:
             raise HTTPException(404, "Manba topilmadi")
+        return out
+
+    # ------------------------------------------------ advertiser network (app/tarmoq.py) and creatives (app/kreativ.py)
+    def need(flag: str) -> None:
+        if os.environ.get(flag, "0") != "1":
+            raise HTTPException(404, f"Bu imkoniyat o'chiq (.env {flag}=1)")
+
+    @app.get("/api/tarmoq", tags=["tarmoq"])
+    def network() -> dict:
+        """Reklama beruvchilar jadvali va reklama beruvchi <-> manba bog'lanishlari (graf uchun). TARMOQ=1."""
+        need("TARMOQ")
+        from . import tarmoq
+
+        net = tarmoq.build(svc.get_monitor())
+        net.pop("postlar", None)
+        return net
+
+    @app.get("/api/tarmoq/beruvchi/{bid}", tags=["tarmoq"])
+    def network_advertiser(bid: str) -> dict:
+        """Reklama beruvchi profili: blogerlar, kreativlar, barcha postlar, vaqt chizig'i. TARMOQ=1."""
+        need("TARMOQ")
+        from . import tarmoq
+
+        out = tarmoq.profile(svc.get_monitor(), bid)
+        if out is None:
+            raise HTTPException(404, "Reklama beruvchi topilmadi")
+        return out
+
+    @app.post("/api/tarmoq/birlashtirish", tags=["tarmoq"])
+    def network_merge(req: AdvertiserMerge, request: Request) -> dict:
+        """Ikki reklama beruvchi bitta (barcha aliaslari ko'chadi). Audit logga yoziladi. ADMIN_TOKEN, TARMOQ=1."""
+        need("TARMOQ")
+        who, ip = admin(request)
+        from . import tarmoq
+
+        try:
+            return tarmoq.merge(svc.get_monitor(), req.manba, req.ichiga, who, ip)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+
+    @app.post("/api/tarmoq/ajratish", tags=["tarmoq"])
+    def network_split(req: AdvertiserSplit, request: Request) -> dict:
+        """Aliaslarni alohida reklama beruvchiga ajratish. Audit logga yoziladi. ADMIN_TOKEN, TARMOQ=1."""
+        need("TARMOQ")
+        who, ip = admin(request)
+        from . import tarmoq
+
+        try:
+            return tarmoq.split(svc.get_monitor(), req.beruvchi, req.aliaslar, who, ip)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+
+    def creative_state(mon):
+        alerts = {a["id"]: a for a in mon._alerts_raw()}
+
+        def state(pl: dict) -> str | None:
+            a = alerts.get(pl.get("bildirishnoma") or "")
+            return a.get("holat") if a else pl.get("turi")
+        return state
+
+    @app.get("/api/kreativlar", tags=["kreativ"])
+    def creatives(limit: int = Query(100, ge=1, le=1000)) -> dict:
+        """Kreativlar (bir xil reklama): joylashuvlar, reklama beruvchi, qamrov. KREATIV=1."""
+        need("KREATIV")
+        from .kreativ import KreativStore
+
+        mon = svc.get_monitor()
+        rows = KreativStore(svc.data_dir).all_views(creative_state(mon))
+        return {"jami": len(rows), "takrorlangan": sum(r["soni"] > 1 for r in rows), "kreativlar": rows[:limit]}
+
+    @app.get("/api/kreativlar/{cid}", tags=["kreativ"])
+    def creative(cid: str) -> dict:
+        need("KREATIV")
+        from .kreativ import KreativStore
+
+        out = KreativStore(svc.data_dir).view(cid, creative_state(svc.get_monitor()))
+        if out is None:
+            raise HTTPException(404, "Kreativ topilmadi")
         return out
 
     @app.get("/api/monitoring/sources/{sid}/avatar", tags=["kuzatuv"])

@@ -162,6 +162,24 @@ oralig'i uzayadi, chegara xatosida esa barcha so'rovlar eksponensial kutish bila
 60 daqiqa yoki Meta aytgan vaqt). Bu paytda manbalar "kutilmoqda (API chegarasi)" holatida turadi va keyingi
 muvaffaqiyatli tekshiruvda xato yozuvi o'chadi. Profil ma'lumoti 6 soat keshlanadi.
 
+## Kreativ barmoq izi va reklama beruvchilar tarmog'i (bayroq ortida)
+
+Ikkalasi standart o'chiq; o'chiq bo'lsa tizim avvalgidek ishlaydi (hech narsa hisoblanmaydi va saqlanmaydi).
+
+- `KREATIV=1`: har tahlil qilingan post uchun barmoq izi saqlanadi (`app/kreativ.py`):
+  - kalit kadrlar dHash (sekundiga 1 kadr);
+  - nutq va ekrandagi matn MinHash (128);
+  - rasm postida dHash va OCR.
+
+  Bir xil reklama (kreativ) yangi postda ko'rinsa, LLM chaqirilmaydi. Asl tahlil topilmalari qo'riqchidan qayta o'tadi: har iqtibos yangi postda tekshiriladi, vaqtlar yangi postdan olinadi. Reklama belgisi va akkaunt egasi har post uchun alohida baholanadi.
+  - `scripts/kreativ_backfill.py`: mavjud tahlillar uchun (LLM'siz).
+  - `scripts/kreativ_sinov.py`: FFmpeg variantlari bilan recall va yolg'on moslik.
+  - Chegaralar: `KREATIV_KADR_HAMMING=10`, `KREATIV_KADR_JUFT=3`, `KREATIV_KADR_ULUSH=0.4`, `KREATIV_NUTQ_JACCARD=0.5`, `KREATIV_RASM_HAMMING=8`, `KREATIV_OCR_JACCARD=0.5`.
+- `TARMOQ=1`: «Reklama beruvchilar» sahifasi (`app/tarmoq.py`).
+  - Brend nomlari normallashtiriladi va o'xshashlari bitta reklama beruvchiga birlashadi («1XBET», «IXBET OATANS», «1xBet Özbekiston» → 1xBet).
+  - Reklama beruvchi ↔ bloger grafi; qo'lda birlashtirish va ajratish audit logga yoziladi.
+  - Manba profilidagi «Brendlar» tabi va native «f» belgisi shu ma'lumotdan olinadi.
+
 ## Tuzilma
 
 | Papka | Mazmuni |

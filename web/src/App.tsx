@@ -19,6 +19,10 @@ import { HistoryPage } from './pages/History'
 import { CheckPage } from './pages/Check'
 import { LinkCheckPage } from './pages/LinkCheck'
 import { SourceProfilePage } from './pages/SourceProfile'
+import { AdvertisersPage } from './pages/Advertisers'
+import { AdvertiserPage } from './pages/Advertiser'
+import { CreativePage } from './pages/Creative'
+import { useFeatures } from './lib/network'
 
 // Benchmark va Kanal tarixi menyuda emas: footer'da va Tarix sahifasida havola.
 const SECTIONS = [
@@ -29,6 +33,12 @@ const SECTIONS = [
   { to: '/tarix', label: 'Tarix' },
   { to: '/qonun', label: 'Qonun' },
 ]
+// TARMOQ=1 bo'lsagina (serverdagi .env): Manbalar dan keyin
+const ADVERTISERS: { to: string; label: string; end?: boolean; title?: string } = {
+  to: '/beruvchilar',
+  label: 'Beruvchilar',
+  title: 'Reklama beruvchilar',
+}
 
 /** LLM qayerda ishlaydi: Claude va DeepSeek - bulut (noaniq holatlar chetga chiqadi), Ollama va qoidalar - lokal. */
 const CLOUD = new Set(['claude', 'claude_only', 'deepseek'])
@@ -76,6 +86,9 @@ export default function App() {
           <Route path="/qonun" element={<LawPage />} />
           <Route path="/qonun/:modda" element={<LawPage />} />
           <Route path="/benchmark" element={<Benchmark />} />
+          <Route path="/beruvchilar" element={<AdvertisersPage />} />
+          <Route path="/beruvchi/:id" element={<AdvertiserPage />} />
+          <Route path="/kreativ/:id" element={<CreativePage />} />
           <Route path="*" element={<p className="py-16 text-center text-slate-500">Sahifa topilmadi.</p>} />
           </Routes>
         </PageBoundary>
@@ -100,6 +113,10 @@ export default function App() {
 function Menu() {
   const ref = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
+  const features = useFeatures()
+  const sections: { to: string; label: string; end?: boolean; title?: string }[] = features.tarmoq
+    ? [...SECTIONS.slice(0, 4), ADVERTISERS, ...SECTIONS.slice(4)]
+    : SECTIONS
   useEffect(() => {
     ref.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [pathname])
@@ -108,11 +125,12 @@ function Menu() {
       ref={ref}
       className="order-last -mx-4 -mb-px flex w-[calc(100%+2rem)] min-w-0 overflow-x-auto border-t border-slate-100 px-2 text-[13px] sm:text-sm md:order-none md:mx-0 md:w-auto md:flex-1 md:border-t-0 md:px-0 lg:gap-1"
     >
-      {SECTIONS.map((b) => (
+      {sections.map((b) => (
         <NavLink
           key={b.to}
           to={b.to}
           end={b.end}
+          title={b.title}
           className={({ isActive }) =>
             `shrink-0 border-b-2 px-1.5 py-3 font-medium whitespace-nowrap transition sm:px-2.5 md:py-4 lg:px-3 ${
               isActive ? 'border-brand text-brand' : 'border-transparent text-slate-600 hover:text-slate-900'

@@ -1,4 +1,5 @@
 // Bitta bildirishnoma: qayerdan keldi, qaysi moddalarga zid, dalil va manbaga havolalar, inspektor qarori.
+import { CreativeBadge } from '../components/CreativeBadge'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { UnverifiedGuesses } from '../components/UnverifiedGuesses'
 import { Link, useParams } from 'react-router'
@@ -249,6 +250,7 @@ function AlertView({ id }: { id: string }) {
         </aside>
 
         <div className="min-w-0 space-y-5 lg:col-span-7">
+          <CreativeBadge k={h.kreativ} />
           {h.yashirin_reklama && (native || h.yashirin_reklama.xulosa) && <NativeSignals n={h.yashirin_reklama} />}
           <Card>
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">

@@ -1298,24 +1298,34 @@ class Monitor:
                 row["yuklash_xatosi"] = post["yuklash_xatosi"]
                 self._error(f"{post.get('platforma', 'telegram')}/{post['kanal']}/{post['id']}: yuklanmadi: "
                             f"{post['yuklash_xatosi'][:300]}")
-            t = time.perf_counter()
-            tasnif, kirish = self._classify(post)
-            stages["tasnif"] = round((time.perf_counter() - t) * 1000)
-            stages.update({f"tasnif_{k}": v for k, v in (kirish.pop("_ms", None) or {}).items()})
-            row["tasnif"] = {k: tasnif.get(k) for k in TASNIF_KEYS}
-            row["saralash"]["otdi"] = tasnif["turi"] != "oddiy"
-            if tasnif["turi"] == "oddiy":
-                counts["oddiy"] = counts.get("oddiy", 0) + 1
-                self._save_ordinary(post, tasnif, kirish)
-                self._log(row)
-                return row
-            counts["saralashdan_otdi"] += 1
-            post["_tasnif"] = tasnif
-            t = time.perf_counter()
-            rep = self._analyze(post)
-            stages["tahlil"] = round((time.perf_counter() - t) * 1000)
-            vb = (rep.get("video") or {}).get("bosqichlar_ms") or {}
-            stages.update({f"tahlil_{k.removesuffix('_ms')}": round(v) for k, v in vb.items()})
+            reuse = self._kreativ_reuse(post, stages)  # KREATIV=1: a known creative -> its analysis, no LLM
+            if reuse is not None:
+                tasnif, rep = reuse
+                row["tasnif"] = {k: tasnif.get(k) for k in TASNIF_KEYS}
+                row["saralash"]["otdi"] = True
+                row["kreativ"] = rep["kreativ"]["id"]
+                counts["saralashdan_otdi"] += 1
+                counts["kreativ"] = counts.get("kreativ", 0) + 1
+                post["_tasnif"] = tasnif
+            else:
+                t = time.perf_counter()
+                tasnif, kirish = self._classify(post)
+                stages["tasnif"] = round((time.perf_counter() - t) * 1000)
+                stages.update({f"tasnif_{k}": v for k, v in (kirish.pop("_ms", None) or {}).items()})
+                row["tasnif"] = {k: tasnif.get(k) for k in TASNIF_KEYS}
+                row["saralash"]["otdi"] = tasnif["turi"] != "oddiy"
+                if tasnif["turi"] == "oddiy":
+                    counts["oddiy"] = counts.get("oddiy", 0) + 1
+                    self._save_ordinary(post, tasnif, kirish)
+                    self._log(row)
+                    return row
+                counts["saralashdan_otdi"] += 1
+                post["_tasnif"] = tasnif
+                t = time.perf_counter()
+                rep = self._analyze(post)
+                stages["tahlil"] = round((time.perf_counter() - t) * 1000)
+                vb = (rep.get("video") or {}).get("bosqichlar_ms") or {}
+                stages.update({f"tahlil_{k.removesuffix('_ms')}": round(v) for k, v in vb.items()})
             counts["tahlil"] += 1
             row.update({"hisobot": rep["id"], "daraja": rep["daraja"], "kirish": rep["kirish_turi"],
                         "video_qolda": bool(post.get("video_qolda"))})
@@ -1337,12 +1347,165 @@ class Monitor:
                 row["bildirishnoma"] = self._alert(post, rep, reasons)
                 stages["bildirishnoma_va_dalil"] = round((time.perf_counter() - t) * 1000)
                 counts["bildirishnoma"] += 1
+            self._kreativ_register(post, rep, tasnif, row.get("bildirishnoma"))
         except Exception as e:  # noqa: BLE001 - the post is logged with its error; the queue continues
             row["xato"] = f"{type(e).__name__}: {str(e)[:300]}"
             counts["xato"] += 1
             self._error(f"{post.get('platforma', 'telegram')}/{post['kanal']}/{post['id']}: {row['xato']}")
         self._log(row)
         return row
+
+    # -- creative fingerprint (app/kreativ.py, KREATIV=1) --
+    @property
+    def kreativ_store(self):
+        from .kreativ import KreativStore
+
+        return KreativStore(Path(self.svc.data_dir))
+
+    def _kreativ_register(self, post: dict, rep: dict, tasnif: dict | None, alert_id: str | None) -> None:
+        """The analysed post's fingerprint goes into the creatives (never breaks the analysis)."""
+        from . import kreativ
+
+        if not kreativ.enabled():
+            return
+        try:
+            alert = self._load(f"alerts/{alert_id}.json", None) if alert_id else None
+            media = kreativ.media_path(Path(self.svc.data_dir), rep)
+            fp = kreativ.fingerprint(rep, media, frames=post.get("_kreativ_kadrlar"))
+            pl = kreativ.placement(rep, alert, tasnif)
+            pl.update({"platforma": post.get("platforma", "telegram"), "kanal": post["kanal"], "post_id": str(post["id"]),
+                       "havola": post.get("havola"), "sana": post.get("sana") or pl.get("sana")})
+            if post.get("korishlar") is not None:
+                pl["qamrov"] = _views(post.get("korishlar"))
+            self.kreativ_store.add(fp, pl)
+        except Exception as e:  # noqa: BLE001
+            self._error(f"kreativ: {type(e).__name__}: {str(e)[:200]}")
+
+    def _kreativ_reuse(self, post: dict, stages: dict) -> tuple[dict, dict] | None:
+        """A post of a known creative (an earlier post classified "reklama" and analysed with the LLM): the analysis
+        is reused without the LLM. The new post is still read (speech, screen text, rules); every finding of the
+        original is checked again on it (its quotes in the new text, its times from the new post). The ad marker and
+        the account-owner rules are decided for this post. Anything not confirmed -> None (the full analysis)."""
+        import tempfile
+
+        from . import kreativ
+        from .post_turi import (brand_rule, commercial, ident_applies, own_product, require_evidence, signals)
+
+        if not kreativ.enabled() or not (post.get("video") or post.get("rasm")):
+            return None
+        t0 = time.perf_counter()
+        store = self.kreativ_store
+        fps = {rid: fp for rid, fp in store.fingerprints().items()
+               if (fp.get("joylashuv") or {}).get("turi") == "reklama"
+               and not (fp.get("joylashuv") or {}).get("qayta_ishlatilgan")}
+        if not fps:
+            return None
+        th = kreativ.thresholds()
+        with tempfile.TemporaryDirectory() as d:
+            if post.get("video"):
+                vp = Path(d) / f"v{post.get('video_ext') or '.mp4'}"
+                vp.write_bytes(post["video"])
+                frames = kreativ.video_frame_hashes(vp)
+                post["_kreativ_kadrlar"] = frames
+                quick = {"tur": "video", "kadrlar": frames}
+                cands = [(rid, fp) for rid, fp in fps.items() if fp.get("tur") == "video"
+                         and kreativ.frame_pairs(frames, fp.get("kadrlar") or [], th["kadr_hamming"])["juftlar"] >= 1]
+            else:
+                ip = Path(d) / f"r{post.get('rasm_ext') or '.jpg'}"
+                ip.write_bytes(post["rasm"])
+                h = kreativ.dhash_image(ip)
+                quick = {"tur": "rasm", "rasm": None if h is None else f"{h:016x}"}
+                cands = [(rid, fp) for rid, fp in fps.items() if fp.get("tur") == "rasm" and h is not None
+                         and fp.get("rasm") and kreativ.hamming(h, int(fp["rasm"], 16)) <= th["rasm_hamming"]]
+        stages["kreativ_izi"] = round((time.perf_counter() - t0) * 1000)
+        if not cands:
+            return None
+        # the new post read without the LLM (speech, screen text, rules), then the full match
+        owner = self._owner(post)
+        kw = {"kanal": post["kanal"], "sana": (post.get("sana") or "")[:10] or None, "havola": post.get("havola")}
+        extra = {"post_sanasi": post.get("sana"), "korishlar": post.get("korishlar"), "manba": "kuzatuv",
+                 "platforma": post.get("platforma", "telegram")}
+        t = time.perf_counter()
+        if post.get("video"):
+            rep = self.svc.analyze_video(post["video"], post.get("video_ext") or ".mp4", izoh_matn=post.get("matn") or "",
+                                         fayl_nomi=f"{post['kanal']}_{post['id']}{post.get('video_ext') or '.mp4'}",
+                                         dalil_extra=extra, egasi=owner, ident=False, llm="none", native=False, **kw)
+        else:
+            rep = self.svc.analyze_image(post["rasm"], post.get("rasm_ext") or ".jpg", izoh_matn=post.get("matn") or "",
+                                         kirish_turi="havola", dalil_extra=extra, ident=False, egasi=owner, llm="none",
+                                         **kw)
+        stages["tahlil"] = round((time.perf_counter() - t) * 1000)
+
+        def refuse(why: str) -> None:
+            stages["kreativ_rad"] = why[:200]
+            try:  # the rules-only report is not a result: the full analysis makes the real one
+                (Path(self.svc.data_dir) / "reports" / f"{rep['id']}.json").unlink()
+            except OSError:
+                pass
+            return None
+
+        fp_new = kreativ.fingerprint(rep, kreativ.media_path(Path(self.svc.data_dir), rep),
+                                     frames=quick.get("kadrlar") if quick["tur"] == "video" else None)
+        best = None
+        for rid, fp in cands:
+            m = kreativ.match(fp_new, fp, th)
+            if m["mos"] and (best is None or m["ball"] > best[1]["ball"]):
+                best = (rid, m)
+        if best is None:
+            return refuse("tez iz mos keldi, to'liq moslik (kadr / nutq / OCR) tasdiqlanmadi")
+        rid, m = best
+        try:
+            orig = self.svc.load(rid)
+        except Exception:  # noqa: BLE001
+            return refuse(f"asl hisobot {rid} topilmadi")
+        orig_alert = next((a for a in self._alerts_raw() if a.get("hisobot_id") == rid), None)
+        ot = (orig_alert or {}).get("tasnif") or (orig.get("dalil") or {}).get("post_tasnifi") or {}
+        if ot.get("turi") != "reklama":
+            return refuse("asl post tasnifi «reklama» emas")
+        found, why = kreativ.reanchor(orig, rep)
+        if found is None:
+            return refuse(why)
+        # this post's own classification: the creative's advertiser and form; the marker from this post's text
+        st = self._source_type(post)
+        text = "\n".join(x for x in (post.get("matn"), " ".join(kreativ.ocr_lines(rep)), kreativ.transcript_text(rep)) if x)
+        sigs = signals(text, owner)
+        tasnif = {k: ot.get(k) for k in ("turi", "reklama_shakli", "reklama_beruvchi", "sabab", "ishonch")}
+        tasnif.update({"belgi_bor": any(s["belgi"] in ("reklama_heshteg", "homiylik") for s in sigs),
+                       "belgilar": sigs, "dalil": [], "manba": "kreativ", "manba_turi": st,
+                       "sabab": f"Kreativ asosida: {ot.get('sabab') or ''}".strip()})
+        tasnif = brand_rule(require_evidence(own_product(tasnif, owner), st, sigs), st)
+        if tasnif["turi"] != "reklama":
+            return refuse("bu postda tijoriy dalil yo'q: to'liq tasnif kerak")
+        from .owner_match import finding_is_owner
+
+        found = [f for f in found if not finding_is_owner(f, owner)]  # the account owner: per post
+        if ident_applies(st, tasnif):  # the ad marker: per post
+            from .video_ads import hidden_ad_finding
+
+            hf = hidden_ad_finding(self.svc.engine, {"boshlanish_s": 0.0, "tugash_s": 0.0,
+                                                     "reklama_beruvchi": tasnif.get("reklama_beruvchi")})
+            if hf is not None:
+                hf.explanation = (f"Yashirin reklama ehtimoli: shu postda {tasnif.get('reklama_beruvchi') or 'brend'} "
+                                  "reklamasi \"reklama\" yoki \"hamkorlik\" deb belgilanmagan (kreativ asosida).")
+                found.append({**hf.to_dict(), "vaqt_s": 0.0, "kadrlar": [], "manba": ["izoh"]})
+        for i, f in enumerate(found):
+            f["id"] = f"T{i + 1}"
+        level, sanction = kreativ.overall(found)
+        cid = store.creative_of(rid)
+        saved = kreativ.saved_cost(orig, ot)
+        note = (f"Kreativ #{cid} asosida, tahlil qayta ishlatildi (asl hisobot {rid}, {m['sabab']}). Topilmalar "
+                f"qo'riqchidan qayta o'tdi: har iqtibos shu postda topildi. Tejaldi: {saved['llm_chaqiruvlar']} ta LLM "
+                f"chaqiruvi, ${saved['narx_usd']}, ~{saved['vaqt_ms'] / 1000:.1f} s. Reklama belgisi va akkaunt egasi "
+                "shu post uchun alohida baholandi.")
+        rep.update({"topilmalar": found, "daraja": level, "sanksiya": sanction,
+                    "kreativ": {"id": cid, "asos_hisobot": rid, "qayta_ishlatildi": True, "moslik": m,
+                                "tejaldi": saved},
+                    "eslatmalar": [{"id": "N-KREATIV", "nomi": "Kreativ", "matn": note, "iqtiboslar": [],
+                                    "parchalar": []}, *(rep.get("eslatmalar") or [])]})
+        rep.setdefault("dalil", {})["post_tasnifi"] = post_classification(tasnif)
+        self.svc.save(rep)
+        stages["kreativ_jami"] = round((time.perf_counter() - t0) * 1000)
+        return tasnif, rep
 
     # -- post classification (app/post_turi.py) --
     def _source_type(self, post: dict) -> str:

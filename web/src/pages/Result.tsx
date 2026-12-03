@@ -1,4 +1,5 @@
 // Natija ekrani: daraja, belgilangan matn (yoki rasm, video), topilma kartalari, eslatmalar, dalil.
+import { CreativeBadge } from '../components/CreativeBadge'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { HighlightedText } from '../components/HighlightedText'
@@ -206,6 +207,7 @@ function ResultView({ id, initial }: { id: string; initial: Report | null }) {
 
         {/* O'ng ustun: topilmalar va eslatmalar */}
         <div className="space-y-4">
+          <CreativeBadge k={h.kreativ} />
           {h.yashirin_reklama?.xulosa && <NativeSignals n={h.yashirin_reklama} />}
           {h.topilmalar.length === 0 && h.yashirin_reklama?.xulosa ? (
             <p className="text-sm text-slate-500">Mahsulotga oid boshqa qoida buzilishi belgisi topilmadi.</p>

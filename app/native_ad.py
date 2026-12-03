@@ -427,7 +427,8 @@ def _signal(code: str, ok: bool, evidence: list[dict], note: str = "") -> dict:
 
 
 def native_check(report: dict, *, owner: list[str] | None = None, hint: str | None = None,
-                 history: list[dict] | None = None, backend=None, frames: list[tuple[float, str]] | None = None) -> dict:
+                 history: list[dict] | None = None, backend=None, frames: list[tuple[float, str]] | None = None,
+                 network=None) -> dict:
     """-> {"belgilar": [a..f], "soni": verified count, "brend", "mahsulot", "xulosa": CATEGORY | None, "manba",
     "llm"?, "nima_qilish": ...}. Pure apart from the optional LLM call."""
     owner = [o for o in (owner or []) if o]
@@ -581,9 +582,15 @@ def native_check(report: dict, *, owner: list[str] | None = None, hint: str | No
         for h in history:
             if find_spoken(name, h["matn"]):
                 ev_f.append({"iqtibos": h["havola"], "manba": "post", "vaqt_s": None})
-    signals.append(_signal("f", not _is_platform(name), ev_f,
-                           f"oxirgi {len(history or [])} ta saqlangan postdan {len(ev_f)} tasida" if history is not None
-                           else "akkauntning boshqa postlari yo'q (qo'lda yuklangan material)"))
+    note_f = (f"oxirgi {len(history or [])} ta saqlangan postdan {len(ev_f)} tasida" if history is not None
+              else "akkauntning boshqa postlari yo'q (qo'lda yuklangan material)")
+    if name and network is not None:  # TARMOQ=1: the advertiser network's posts (aliases grouped: MODAILY = modaily_cis)
+        seen_f = {e["iqtibos"] for e in ev_f}
+        extra = [p for p in network(name) if p.get("havola") and p["havola"] not in seen_f]
+        ev_f += [{"iqtibos": p["havola"], "manba": "tarmoq", "vaqt_s": None} for p in extra]
+        if extra:
+            note_f += f"; reklama beruvchilar tarmog'ida yana {len(extra)} ta post"
+    signals.append(_signal("f", not _is_platform(name), ev_f, note_f))
 
     n = sum(s["bor"] for s in signals)
     shown = name if confirmed else (said if said and not _owned(said, owner) else None)  # never an unconfirmed word
