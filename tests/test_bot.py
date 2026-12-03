@@ -325,6 +325,22 @@ class TestCitizenBot(unittest.TestCase):
         self.assertFalse([p for p in paths if p.startswith("/api/channels") or p.endswith("/pdf")
                           or p == f"/api/complaints/{COMPLAINT}"])
 
+    def test_busy_or_too_fast_message_reaches_the_citizen(self):
+        from app.bot import Bot
+
+        busy = "Hozir boshqa video tekshirilmoqda. 2-3 daqiqadan keyin qayta yuboring."
+        world = FakeWorld()
+
+        def api_429(request):
+            if request.url.host == "127.0.0.1":
+                world.calls.append(request)
+                return httpx.Response(429, json={"detail": busy})
+            return world(request)
+
+        bot = Bot(TOKEN, {42}, client=httpx.Client(transport=httpx.MockTransport(api_429)), citizens=True)
+        bot.handle(_msg("reklama matni", user=7))
+        self.assertEqual(world.sent_texts()[-1], busy)  # the API's own words, not "Tekshirib bo'lmadi"
+
     def test_closed_bot(self):
         from app.bot import Bot
 

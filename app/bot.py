@@ -76,7 +76,7 @@ EVIDENCE_ASK = "\n\nDalilni shu yerga yuboring (rasm yoki matn). Bekor qilish: /
 EVIDENCE_WAIT_S = 1800.0  # a SARIQ draft waits this long for the citizen's evidence
 OUTBOX_EVERY_S = 10  # getUpdates long-poll timeout: the outbox is read between polls
 WORKERS = 4  # updates handled at the same time (different users); one user's updates stay in order
-SHORT_DETAIL = (400, 403, 404, 409, 413, 415, 422, 502)  # the API's own short Uzbek message is shown as is
+SHORT_DETAIL = (400, 403, 404, 409, 413, 415, 422, 429, 502)  # the API's own short Uzbek message is shown as is
 
 log = logging.getLogger("ai17.bot")
 
