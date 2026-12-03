@@ -375,6 +375,11 @@ class Service:
             return None
         return self._image_reader
 
+    def locked_ocr(self, image):
+        """The OCR engine is shared by images, videos and the monitor: one call at a time, nothing else locked."""
+        with self.ocr_lock:
+            return self.ocr(image)
+
     @property
     def ocr(self):
         if self._ocr is None:
@@ -540,11 +545,11 @@ class Service:
         path, digest = self.save_upload(data, ext)
         check_pixels(path)  # a decompression bomb never reaches the OCR
         model = self.model
-        with self.ocr_lock:
-            a = analyze_image(path, source_type=manba_turi, channel=kanal or havola, caption=izoh_matn or "",
-                              reference_date=sana, reference_source="post sanasi" if sana else None,
-                              model=model, force=majburiy, ocr=self.ocr, engine=self.engine,
-                              resolver=self._resolver_for(llm), reader=self.image_reader if llm == "full" else None)
+        # only the OCR engine is locked (docs/17, T1): rules and a slow LLM call do not hold up other images
+        a = analyze_image(path, source_type=manba_turi, channel=kanal or havola, caption=izoh_matn or "",
+                          reference_date=sana, reference_source="post sanasi" if sana else None,
+                          model=model, force=majburiy, ocr=self.locked_ocr, engine=self.engine,
+                          resolver=self._resolver_for(llm), reader=self.image_reader if llm == "full" else None)
         from .post_turi import apply_ident
 
         ident_izoh = apply_ident(self.engine, a.result, ident, reklama_beruvchi)
@@ -578,12 +583,9 @@ class Service:
         from .video_ads import VideoAdsPipeline
 
         path, digest = self.save_upload(data, ext)
-        def ocr(image):  # the OCR engine is shared with image analysis
-            with self.ocr_lock:
-                return self.ocr(image)
-
         full = llm == "full"
-        pipe = VideoAdsPipeline(engine=self.engine, model=self.model, resolver=self._resolver_for(llm), ocr=ocr,
+        pipe = VideoAdsPipeline(engine=self.engine, model=self.model, resolver=self._resolver_for(llm),
+                                ocr=self.locked_ocr,
                                 llm_mode=self.llm_mode if full else "none",
                                 claude_backend_factory=self.claude_backend if full else None,
                                 llm_model=self.llm_model() if full else None)

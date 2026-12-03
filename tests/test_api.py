@@ -528,6 +528,30 @@ class TestUploadLimits(unittest.TestCase):
         self.assertIsNone(self.svc._ocr)  # the OCR models were never even loaded
 
 
+class TestOcrLock(unittest.TestCase):
+    """T1 (docs/17): the OCR lock covers the OCR call only; the rules and a slow LLM step run without it."""
+
+    def test_lock_only_around_the_ocr(self):
+        import types
+
+        with tempfile.TemporaryDirectory() as d:
+            svc = create_app(data_dir=Path(d) / "api", model_path="", llm_mode="none").state.svc
+            seen = {}
+            svc._ocr = lambda image: seen.setdefault("ocr", svc.ocr_lock.locked())
+
+            def fake_analyze(path, *, ocr, **kw):
+                ocr(path)  # the OCR step
+                seen["keyin"] = svc.ocr_lock.locked()  # the rules and the LLM step
+                res = svc.engine.analyze(DOCS07)
+                return types.SimpleNamespace(result=res, llm={}, to_dict=res.to_dict)
+
+            with mock.patch("app.ocr.analyze_image", fake_analyze):
+                rep = svc.analyze_image(b"\x89PNG\r\n\x1a\n fake", ".png")
+            self.assertEqual(seen, {"ocr": True, "keyin": False})
+            self.assertEqual(rep["daraja"], "QIZIL")
+            svc.executor.shutdown(wait=True)
+
+
 class TestAdminGuards(unittest.TestCase):
     """X1 (docs/17): with ADMIN_TOKEN set every changing endpoint needs it; the server does not open to the network
     without it."""
