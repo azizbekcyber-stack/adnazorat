@@ -494,7 +494,8 @@ function SourceList({ sources }: { sources: MonitoringSource[] }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-600">
-        30 kunda <span className="font-semibold text-slate-900">{num(total)}</span> ta material tahlil qilindi. Ochiq ishlar
+        30 kunda <span className="font-semibold text-slate-900">{num(total)}</span> ta material tahlil qilindi{' '}
+        <span className="text-slate-500">(faqat kuzatuvdagi manbalar; havola tekshiruvlari Tarix'da)</span>. Ochiq ishlar
         ko'p manbalar yuqorida.
       </p>
       <Card className="overflow-hidden p-0! sm:p-0!">
