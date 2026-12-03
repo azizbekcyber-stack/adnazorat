@@ -87,6 +87,20 @@ class TestResolve(unittest.TestCase):
         self.assertTrue(any("modda emas" in p for p in guess["muammolar"]))
         self.assertTrue(any(f.rule_id == "R-BFQ-DAVO" for f in out.findings))  # verified: added
 
+    def test_not_an_ad_answer_never_removes_rule_findings(self):
+        """X2 (docs/17): "this is news, not an ad" written into an ad must not wipe what the rules found."""
+        ad = "Eng sifatli mebel faqat bizda."
+        res = self.eng.analyze(ad, force=False)
+        self.assertEqual((res.level, res.ad_status), ("SARIQ", "noaniq"))
+        self.assertTrue(llm.ambiguous(res)[0])
+        before = [(f.rule_id, f.level) for f in res.findings]
+        b = FakeBackend({"reklama": "reklama_emas", "kategoriya": "reklama_emas", "topilmalar": []})
+        out, stats = llm.resolve(ad, res, {}, b, self.eng, "deepseek")
+        self.assertEqual(stats["chaqiruvlar"], 1)
+        self.assertEqual([(f.rule_id, f.level) for f in out.findings], before)
+        self.assertEqual((out.level, out.ad_status), ("SARIQ", "noaniq"))
+        self.assertTrue(any("reklama emas deb baholandi" in n.text for n in out.notes if n.id == "N-LLM"))
+
     def test_failure_keeps_rules_result(self):
         ad = "Bu tabiiy kapsula immunitetni mustahkamlaydi, buyurtma: +998 90 123 45 67. Dori vositasi emas."
         res = self.eng.analyze(ad)

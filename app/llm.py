@@ -786,10 +786,11 @@ def resolve(text: str, res, meta: dict, backend, engine, mode: str):
         engine.add_finding(res, g.finding)
         existing.add(g.finding.rule_id)
         added += 1
-    if res.ad_status == "noaniq" and data.get("reklama") == "reklama_emas" and not items:
-        res.findings, res.level, res.sanction = [], "YASHIL", None
-        res.ad_status = "reklama_emas"
-        res.ad_reasons = res.ad_reasons + ["LLM: reklama emas"]
+    if data.get("reklama") == "reklama_emas":
+        # the LLM never removes what the rules found (docs/17, X2): "this is news" written into an ad must not hide
+        # it from the inspector or let it slip through the complaint gate. Its opinion is only a note.
+        res.notes.append(_note(f"{reply.model}: material reklama emas deb baholandi. Qoidalar topilmalari "
+                               "o'zgartirilmadi, inspektor tekshirsin."))
     if res.primary_category == "boshqa" and data.get("kategoriya") not in (None, "", "boshqa", "reklama_emas"):
         res.primary_category = data["kategoriya"]
     res.unverified.extend(unverified)
