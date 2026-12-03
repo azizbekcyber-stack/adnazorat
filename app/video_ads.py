@@ -38,7 +38,8 @@ from typing import Any, Callable
 from .law import ROOT
 from .video import VIDEO_NOTE, VideoError
 
-PIPELINE_VERSION = "va3"
+PIPELINE_VERSION = "va3"  # the ad-segment search (prompt A) cache
+RESULT_VERSION = "va4"  # the final result cache: va4 = claim check per finding + per-finding time ranges
 LLM_MODES = ("claude", "claude_only", "local", "deepseek")
 MAX_SECONDS = 180.0  # inspector videos (docs/17, X9); a citizen's video: 60 s (app/complaints.py)
 MAX_FRAMES = 12
@@ -823,7 +824,7 @@ class VideoAdsPipeline:
         cache_dir.mkdir(parents=True, exist_ok=True)
         frames_dir.mkdir(parents=True, exist_ok=True)
         stages: dict[str, float] = {}
-        key = hashlib.sha256(json.dumps([PIPELINE_VERSION, self.llm_mode, self.llm_model, caption, name, analyze_kw,
+        key = hashlib.sha256(json.dumps([RESULT_VERSION, self.llm_mode, self.llm_model, caption, name, analyze_kw,
                                          self.model is not None, til, sorted(owner), ident],
                                         sort_keys=True, default=str).encode()).hexdigest()[:16]
         final_p = cache_dir / f"natija_{key}.json"

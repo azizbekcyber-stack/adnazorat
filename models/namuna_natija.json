@@ -320,7 +320,8 @@
     "sana_manbasi": "tekshiruv sanasi",
     "vaqt_ms": 1.34,
     "korib_chiqish": [],
-    "taxminlar": []
+    "taxminlar": [],
+    "qoidalar_versiyasi": "v5 (2026-12-03)"
   },
   "kanal_bilan": {
     "id": "a9acd908139b",
@@ -494,7 +495,8 @@
     "sana_manbasi": "tekshiruv sanasi",
     "vaqt_ms": 1.33,
     "korib_chiqish": [],
-    "taxminlar": []
+    "taxminlar": [],
+    "qoidalar_versiyasi": "v5 (2026-12-03)"
   },
   "aksiya_muddati": {
     "id": "c2379b251421",
@@ -701,7 +703,8 @@
     "sana_manbasi": "post sanasi",
     "vaqt_ms": 0.95,
     "korib_chiqish": [],
-    "taxminlar": []
+    "taxminlar": [],
+    "qoidalar_versiyasi": "v5 (2026-12-03)"
   },
   "rasm_tahlili": {
     "id": "b6a21081ebae",
@@ -1109,7 +1112,8 @@
     },
     "matn_manbasi": "ocr",
     "korib_chiqish": [],
-    "taxminlar": []
+    "taxminlar": [],
+    "qoidalar_versiyasi": "v5 (2026-12-03)"
   },
   "video_tahlili": {
     "id": "e2b483324ef2",
@@ -1486,7 +1490,8 @@
       "nutq": null
     },
     "korib_chiqish": [],
-    "taxminlar": []
+    "taxminlar": [],
+    "qoidalar_versiyasi": "v5 (2026-12-03)"
   },
   "kanal_skaneri": {
     "id": "9c099d477185",

@@ -126,6 +126,26 @@ function AlertView({ id }: { id: string }) {
             </Link>
           )}
         </p>
+        {(b.hisobot_tarixi?.length ?? 0) > 1 && (
+          <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
+            <span className="font-semibold text-slate-700">Hisobot tarixi:</span>
+            {b.hisobot_tarixi!.map((v, i) => (
+              <span key={v.hisobot_id} className="inline-flex items-center gap-2">
+                {i > 0 && <span className="text-slate-300">·</span>}
+                {v.joriy ? (
+                  <span className="rounded bg-slate-900 px-1.5 py-0.5 font-semibold text-white" title="Joriy versiya: shu sahifada">
+                    v{v.versiya} ({time(v.sana)}, qoida {v.qoidalar.split(' ')[0]})
+                  </span>
+                ) : (
+                  <Link to={`/natija/${v.hisobot_id}`} className="text-brand hover:underline" title="Eski versiyani ochish">
+                    v{v.versiya} ({time(v.sana)}, qoida {v.qoidalar.split(' ')[0]})
+                    {v.daraja ? ` · ${v.daraja}` : ''}
+                  </Link>
+                )}
+              </span>
+            ))}
+          </p>
+        )}
         {b.qayta_baholash && (
           <p className="mt-3 rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600">
             Qayta baholandi (qoida {b.qayta_baholash.versiya}): {b.qayta_baholash.olib_tashlandi.join(', ')} endi qo'llanmaydi.{' '}

@@ -126,6 +126,7 @@ export interface Report {
   }
   matn_manbasi?: string
   korib_chiqish: Review[]
+  qoidalar_versiyasi?: string // hisobot qaysi qoidalar versiyasi bilan yaratilgan ("v5 (2026-12-03)")
 
   matn: string
   til: string

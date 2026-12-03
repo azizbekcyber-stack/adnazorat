@@ -20,6 +20,11 @@ from pathlib import Path
 from typing import Any
 
 RULES_VERSION = "v5 (2026-12-03)"  # R-IDENT: commercial evidence, not the owner's own product; noaniq: no alert
+PREVIOUS_RULES = "v4"  # a report from before the version was stored in it (report["qoidalar_versiyasi"])
+
+
+def rules_version(report: dict) -> str:
+    return report.get("qoidalar_versiyasi") or PREVIOUS_RULES
 OPEN_STATES = ("yangi", "korilmoqda")  # not decided by an inspector yet
 CANCELLED = "bekor_qilindi"
 HIDDEN_AD = "R-IDENT"

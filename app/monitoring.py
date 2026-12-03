@@ -1343,8 +1343,8 @@ class Monitor:
         return svc.analyze_text(post.get("matn") or "", kirish_turi="havola", dalil_extra=extra, ident=ident,
                                 reklama_beruvchi=who, **kw)
 
-    def _alert(self, post: dict, rep: dict, reasons: list[str]) -> str:
-        aid = uuid.uuid4().hex[:12]
+    def _material(self, post: dict, rep: dict) -> dict:
+        """The alert card's material (frame, video length, the ad segment's start) from the post and its report."""
         material = {"tur": post.get("material_turi") or ("video" if rep["kirish_turi"] == "video" else "post"),
                     "havola": post.get("havola"), "korishlar": _views(post.get("korishlar"))}
         if post.get("video_qolda"):
@@ -1369,6 +1369,11 @@ class Monitor:
                              "rasm_shakli": "tik" if material["tur"] in ("reels", "story") else "kvadrat"})
         else:
             material["rasm"] = None
+        return material
+
+    def _alert(self, post: dict, rep: dict, reasons: list[str]) -> str:
+        aid = uuid.uuid4().hex[:12]
+        material = self._material(post, rep)
         alert = {"id": aid, "yaratilgan": _now(), "holat": "yangi", "oqilgan": False, "izoh": None,
                  "platforma": post.get("platforma", "telegram"), "kanal": post["kanal"], "post_id": post["id"],
                  "post_sanasi": post.get("sana"), "video_qolda": bool(post.get("video_qolda")),
@@ -1379,6 +1384,73 @@ class Monitor:
                  "ommaviy": post.get("_ommaviy")}  # "Ommaviy tekshiruv #id": the bulk check that found it
         self._save(f"alerts/{aid}.json", alert)
         return aid
+
+    # -- re-analysis with report versions --
+    def report_history(self, a: dict) -> list[dict]:
+        """The alert's reports, oldest first: [{versiya, hisobot_id, sana, qoidalar, daraja, joriy}]. An alert from
+        before versioning has one: its report as v1."""
+        from .reevaluate import rules_version
+
+        rows = a.get("hisobot_tarixi")
+        if not rows:
+            try:
+                rep = self.svc.load(a["hisobot_id"])
+            except Exception:  # noqa: BLE001 - the report file is missing
+                rep = {}
+            rows = [{"versiya": 1, "hisobot_id": a["hisobot_id"], "sana": rep.get("yaratilgan") or a.get("yaratilgan"),
+                     "qoidalar": rules_version(rep), "daraja": rep.get("daraja")}]
+        return [{**r, "joriy": r["hisobot_id"] == a["hisobot_id"]} for r in rows]
+
+    def reanalyze_alert(self, aid: str, who: str = "tizim", ip: str | None = None, sabab: str | None = None) -> dict:
+        """Analyse the alert's post again with the current rules and pipeline, from the stored material (the
+        downloaded video / image, the caption). The new report becomes version N+1; the earlier reports are kept and
+        stay openable. Written to the audit log. A new report without a QIZIL/SARIQ finding cancels the alert
+        (bekor_qilindi, with the reason), it is not deleted. -> {"bildirishnoma", "oldingi", "yangi"}."""
+        from .reevaluate import CANCELLED, OPEN_STATES, RULES_VERSION
+
+        p = self.dir / "alerts" / f"{aid}.json"
+        if not p.exists():
+            raise ValueError("Bildirishnoma topilmadi")
+        a = json.loads(p.read_text(encoding="utf-8"))
+        old = self.svc.load(a["hisobot_id"])
+        d = old.get("dalil") or {}
+        post = {"platforma": a.get("platforma", "telegram"), "kanal": a["kanal"], "id": a["post_id"],
+                "sana": a.get("post_sanasi") or d.get("post_sanasi"), "havola": d.get("havola") or a["material"].get("havola"),
+                "korishlar": d.get("korishlar"), "material_turi": a["material"].get("tur"), "demo": a.get("demo"),
+                "_tasnif": a.get("tasnif"), "_ommaviy": a.get("ommaviy")}
+        media = self.svc.data_dir / "uploads" / d["fayl"] if d.get("fayl") else None
+        if media is not None and media.exists():  # the downloaded video / image + its caption
+            key = "video" if old.get("kirish_turi") == "video" else "rasm"
+            post.update({key: media.read_bytes(), f"{key}_ext": media.suffix, "matn": d.get("izoh_matn") or ""})
+        elif old.get("kirish_turi") == "video":
+            raise ValueError("Videoning saqlangan fayli topilmadi: qayta tahlil qilib bo'lmaydi")
+        else:  # a text post: the analysed text
+            post["matn"] = old.get("matn") or ""
+        rep = self._analyze(post)
+        history = self.report_history(a)
+        for r in history:
+            r.pop("joriy", None)
+        version = history[-1]["versiya"] + 1
+        history.append({"versiya": version, "hisobot_id": rep["id"], "sana": rep["yaratilgan"],
+                        "qoidalar": RULES_VERSION, "daraja": rep["daraja"]})
+        before = {"hisobot_id": a["hisobot_id"], "versiya": version - 1, "daraja": old.get("daraja"),
+                  "holat": a["holat"]}
+        a.update({"hisobot_id": rep["id"], "hisobot_tarixi": history, "ozgartirilgan": _now(),
+                  "material": {**self._material(post, rep), **{k: a["material"][k] for k in ("korishlar",)
+                                                                 if a["material"].get(k) is not None}}})
+        a.pop("qayta_baholash", None)  # the note was about the old report
+        if rep["daraja"] not in ("QIZIL", "SARIQ") and a["holat"] in OPEN_STATES:
+            a.update({"holat": CANCELLED, "oqilgan": True,
+                      "tizim_sababi": f"Tizim tomonidan bekor qilindi (qoida {RULES_VERSION}): qayta tahlilda "
+                                      "qoidabuzarlik belgisi qolmadi"})
+        self._save(f"alerts/{aid}.json", a)
+        after = {"hisobot_id": rep["id"], "versiya": version, "daraja": rep["daraja"], "holat": a["holat"],
+                 "qoidalar": RULES_VERSION, **({"sabab": sabab} if sabab else {})}
+        with open(self.dir / "audit.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps({"vaqt": _now(), "kim": who, "ip": ip, "amal": "qayta_tahlil",
+                                "manba": f"bildirishnoma/{aid}", "oldin": before, "keyin": after},
+                               ensure_ascii=False) + "\n")
+        return {"bildirishnoma": aid, "oldingi": before, "yangi": after}
 
     # -- background loop --
     def start(self) -> None:
@@ -1520,7 +1592,7 @@ class Monitor:
                 "video_qolda": bool(a.get("video_qolda")),
                 "tasnif": a.get("tasnif"), "kanal": a["kanal"], "post_id": str(a.get("post_id")),
                 "ommaviy": a.get("ommaviy"), "tizim_sababi": a.get("tizim_sababi"),
-                "qayta_baholash": a.get("qayta_baholash"),
+                "qayta_baholash": a.get("qayta_baholash"), "hisobot_tarixi": self.report_history(a),
                 "demo": bool(a.get("demo") or (rep.get("dalil") or {}).get("demo")),
                 "tahlil_rejimi": mode_label(rep), "hisobot": rep}
 

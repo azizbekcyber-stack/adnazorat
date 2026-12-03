@@ -121,6 +121,7 @@ export interface Alert {
   ommaviy?: string | null // ommaviy tekshiruv id'si: shu tekshiruv topgan bildirishnoma
   tizim_sababi?: string | null // "Tizim tomonidan bekor qilindi (qoida vX): ..." (scripts/qayta_baholash.py)
   qayta_baholash?: { versiya: string; olib_tashlandi: string[]; sabab: string; vaqt: string } | null
+  hisobot_tarixi?: ReportVersion[] // qayta tahlil: v1, v2, ... (eskilari o'chirilmaydi)
   kanal?: string // manba username (inspektor tur tuzatishi uchun)
   post_id?: string
 }
@@ -573,4 +574,14 @@ export function byOpenCases(a: MonitoringSource, b: MonitoringSource) {
     b.qoidabuzarlik - a.qoidabuzarlik ||
     a.nomi.localeCompare(b.nomi)
   )
+}
+
+/** Bildirishnoma hisobotining bitta versiyasi (server: Monitor.report_history). */
+export interface ReportVersion {
+  versiya: number
+  hisobot_id: string
+  sana: string
+  qoidalar: string // "v5 (2026-12-03)"; versiyasiz eski hisobot: "v4"
+  daraja: Severity | null
+  joriy: boolean
 }
