@@ -130,7 +130,7 @@ def build(svc: Any, alert: dict, report: dict, root: Path) -> dict:
     d = report.get("dalil") or {}
     (tmp / "caption.txt").write_text((d.get("izoh_matn") or "") + "\n", encoding="utf-8")
 
-    files = [{"nom": str(p.relative_to(tmp)), "sha256": sha256_file(p), "bayt": p.stat().st_size}
+    files = [{"nom": p.relative_to(tmp).as_posix(), "sha256": sha256_file(p), "bayt": p.stat().st_size}
              for p in sorted(tmp.rglob("*")) if p.is_file()]
     manifest = {
         "versiya": VERSION, "bildirishnoma": alert["id"], "hisobot": report.get("id"),
@@ -176,7 +176,7 @@ def zip_bytes(root: Path, aid: str) -> bytes:
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for p in sorted((root / aid).rglob("*")):
             if p.is_file():
-                z.write(p, f"dalil_{aid}/{p.relative_to(root / aid)}")
+                z.write(p, f"dalil_{aid}/{p.relative_to(root / aid).as_posix()}")
     return buf.getvalue()
 
 
