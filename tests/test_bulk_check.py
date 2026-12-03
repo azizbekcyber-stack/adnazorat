@@ -135,6 +135,25 @@ class TestBulk(Base):
         self.assertEqual(len(ig["bildirishnomalar"]) + len(tg["bildirishnomalar"]), len(alerts))
         self.assertEqual(r["sanoqlar"]["tekshirildi"], 9)
 
+    def test_counts_match_the_results(self):
+        """#5b6d8444db09 (makhmud_muradov): 3 noaniq posts were SARIQ in the analysis, the summary said SARIQ 0.
+        The counts follow the real results; only a reklama post makes an alert (the agreed rule)."""
+        rows = iter([
+            {"tasnif": {"turi": "noaniq"}, "daraja": "SARIQ", "bildirishnoma": None},
+            {"tasnif": {"turi": "noaniq"}, "daraja": "YASHIL", "bildirishnoma": None},
+            {"tasnif": {"turi": "reklama"}, "daraja": "SARIQ", "bildirishnoma": "a1"},
+            {"tasnif": {"turi": "reklama"}, "daraja": "QIZIL", "bildirishnoma": "a2"},
+            {"tasnif": {"turi": "oddiy"}, "daraja": None, "bildirishnoma": None},
+        ])
+        with mock.patch.object(self.svc.monitor, "_handle_post", side_effect=lambda *a: next(rows)):
+            r = self.wait(self.lc.start_bulk(["ig-brand.uz"], self.mode(n=5))["id"])
+        c = r["manbalar"][0]["sanoqlar"]
+        self.assertEqual((c["reklama"], c["noaniq"], c["oddiy"]), (2, 2, 1))
+        self.assertEqual((c["SARIQ"], c["QIZIL"]), (2, 1))  # every SARIQ/QIZIL result, also the noaniq one
+        self.assertEqual((c["bildirishnoma"], c["noaniq_sariq_qizil"]), (2, 1))
+        self.assertEqual(sorted(r["manbalar"][0]["bildirishnomalar"]), ["a1", "a2"])
+        self.assertEqual(r["sanoqlar"]["SARIQ"], 2)
+
     def test_seen_posts_are_counted_not_reanalysed(self):
         self.wait(self.lc.start_bulk(["ig-brand.uz"], self.mode(n=5))["id"])
         n_alerts = self.svc.monitor.alerts()["jami"]

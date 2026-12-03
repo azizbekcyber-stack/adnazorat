@@ -34,6 +34,8 @@ export interface BulkCounts {
   oddiy: number
   QIZIL: number
   SARIQ: number
+  bildirishnoma: number // faqat reklama deb tasniflangan QIZIL/SARIQ postlar (kelishilgan qoida)
+  noaniq_sariq_qizil: number // noaniq, lekin tahlilda SARIQ/QIZIL: bildirishnomasiz, Tarix'da
   xato: number
   avval_korilgan: number
 }

@@ -1391,7 +1391,7 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         def e(x: Any) -> str:
             return "" if x is None else _mx(x)
 
-        cols = ("tekshirildi", "reklama", "noaniq", "oddiy", "QIZIL", "SARIQ", "xato", "avval_korilgan")
+        cols = ("tekshirildi", "reklama", "noaniq", "oddiy", "QIZIL", "SARIQ", "bildirishnoma", "xato", "avval_korilgan")
         head = "".join(f"<th>{c.replace('_', ' ')}</th>" for c in cols)
         rows = "".join(f"<tr><td>{e(m['nomi'])} ({e(m['platforma'])})</td><td>{e(m['holat'])}</td>"
                        + "".join(f"<td>{e(m['sanoqlar'].get(c, 0))}</td>" for c in cols)
@@ -1409,7 +1409,8 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
                 f"<p><small>{len(r.get('manbalar', []))} ta manba · {desc} · {e(r.get('kim'))} · {e(r.get('tugagan'))} · "
                 f"{e(r.get('vaqt_s'))} s{' · TO‘XTATILDI' if r.get('toxtatildi') else ''}</small></p>"
                 f"<table><tr><th>Manba</th><th>Holat</th>{head}<th>Izoh</th></tr>{rows}{total}</table>"
-                "<p><small>Topilmalar bildirishnoma navbatida («Ommaviy tekshiruv» belgisi bilan). Bu yuridik xulosa "
+                "<p><small>QIZIL/SARIQ: tahlil natijasi. Bildirishnoma faqat reklama deb tasniflangan post uchun "
+                "(«Ommaviy tekshiruv» belgisi bilan); noaniq postning SARIQ natijasi Tarix'da. Bu yuridik xulosa "
                 "emas.</small></p></body></html>")
 
     def _link_check_html(r: dict) -> str:

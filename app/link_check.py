@@ -674,7 +674,7 @@ def _bulk_methods(cls):
                             aid = mon._alert({**post, "platforma": s["platforma"], "_ommaviy": job["id"]}, rep,
                                              ["ommaviy tekshiruv (havola tekshiruvi natijasi)"])
                             s["bildirishnomalar"].append(aid)
-                            c[hit["daraja"]] += 1
+                            c["bildirishnoma"] += 1
                         mon.mark_seen(key, post["id"])
                         return
                     post.update({"platforma": s["platforma"], "_feed": feed, "_ommaviy": job["id"]})
@@ -688,8 +688,14 @@ def _bulk_methods(cls):
                     t = (row.get("tasnif") or {}).get("turi")
                     if t in ("reklama", "noaniq", "oddiy"):
                         c[t] += 1
-                    if row.get("daraja") in ("QIZIL", "SARIQ") and row.get("bildirishnoma"):
+                    # the analysis result, whatever the type (the history shows these reports): a noaniq post may be
+                    # SARIQ too, but only a reklama post makes an alert (the agreed rule) -> counted separately
+                    if row.get("daraja") in ("QIZIL", "SARIQ"):
                         c[row["daraja"]] += 1
+                        if t == "noaniq":
+                            c["noaniq_sariq_qizil"] += 1
+                    if row.get("bildirishnoma"):
+                        c["bildirishnoma"] += 1
                         s["bildirishnomalar"].append(row["bildirishnoma"])
                 except Exception as e:  # noqa: BLE001 - one post does not stop the batch
                     c["xato"] += 1
@@ -712,7 +718,7 @@ def _bulk_methods(cls):
         total = _zero_counts()
         for s in job["manbalar"]:
             for k in total:
-                total[k] += s["sanoqlar"][k]
+                total[k] += s["sanoqlar"].get(k, 0)
             total["xato"] += 1 if s["holat"] == "xato" else 0
         return {"id": job["id"], "tur": "ommaviy_tekshiruv", "rejim": job["rejim"], "kim": job["kim"],
                 "manbalar": job["manbalar"], "sanoqlar": total, "toxtatildi": job["toxtatilmoqda"],
@@ -724,8 +730,12 @@ def _bulk_methods(cls):
     return cls
 
 
+COUNT_KEYS = ("tekshirildi", "reklama", "noaniq", "oddiy", "QIZIL", "SARIQ", "bildirishnoma", "noaniq_sariq_qizil",
+              "xato", "avval_korilgan")
+
+
 def _zero_counts() -> dict:
-    return {k: 0 for k in ("tekshirildi", "reklama", "noaniq", "oddiy", "QIZIL", "SARIQ", "xato", "avval_korilgan")}
+    return {k: 0 for k in COUNT_KEYS}
 
 
 _bulk_methods(LinkChecker)

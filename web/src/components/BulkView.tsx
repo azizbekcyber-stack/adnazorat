@@ -16,6 +16,7 @@ const COLS: [keyof BulkCounts, string][] = [
   ['oddiy', 'Oddiy'],
   ['QIZIL', 'QIZIL'],
   ['SARIQ', 'SARIQ'],
+  ['bildirishnoma', 'Bildirishnoma'],
   ['xato', 'Xato'],
   ['avval_korilgan', "Avval ko'rilgan"],
 ]
@@ -107,6 +108,12 @@ export function BulkView({ c }: { c: LinkCheck }) {
                       <span className="font-medium text-slate-900">{s.nomi}</span>
                     </div>
                     {(s.xato || s.izoh) && <div className={`mt-0.5 text-xs ${s.xato ? 'text-qizil' : 'text-amber-700'}`}>{s.xato ?? s.izoh}</div>}
+                    {!!s.sanoqlar.noaniq_sariq_qizil && (
+                      <div className="mt-0.5 text-xs text-slate-500">
+                        {s.sanoqlar.noaniq_sariq_qizil} ta noaniq post tahlilda SARIQ/QIZIL: bildirishnoma yaratilmadi (reklama emas deb
+                        tasniflangan), hisobotlari Tarix'da
+                      </div>
+                    )}
                   </td>
                   <td className="py-2.5 pr-3 whitespace-nowrap">
                     <div className="text-slate-700 tabular-nums">
@@ -126,7 +133,7 @@ export function BulkView({ c }: { c: LinkCheck }) {
                         k === 'QIZIL' && s.sanoqlar[k] ? 'font-bold text-qizil' : k === 'SARIQ' && s.sanoqlar[k] ? 'font-bold text-sariq' : 'text-slate-700'
                       }`}
                     >
-                      {s.sanoqlar[k]}
+                      {s.sanoqlar[k] ?? 0}
                     </td>
                   ))}
                 </tr>
