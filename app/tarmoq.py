@@ -91,19 +91,87 @@ def display(aliases: dict[str, int]) -> str:
     return clean(best)
 
 
+# An operating system / phone interface is not an advertiser (HiOS is TECNO's interface: the post advertises TECNO)
+OS_NAMES = ("hios", "hyperos", "miui", "oneui", "ios", "ipados", "android", "coloros", "emui", "harmonyos",
+            "oxygenos", "funtouchos", "funtouch", "realmeui", "magicos", "xos", "originos", "windows", "macos",
+            "linux", "wearos", "tizen", "hongmeng")
+# Common words read on screen are not brands unless the LLM, the caption or the speech names them
+COMMON_WORDS = {"new", "sale", "top", "hit", "best", "super", "mega", "free", "promo", "bonus", "shop", "store",
+                "market", "yangi", "aksiya", "aktsiya", "chegirma", "skidka", "skidki", "novinka", "novinki",
+                "sotuv", "sotuvda", "bepul", "reklama", "xit", "lux", "premium", "original", "official", "uz",
+                "akciya", "rasprodazha", "sovga", "sovgʻa", "tekin", "arzon"}
+# where a name comes from, most trusted first: the alert's classification (after the native check), the first
+# classification, a video ad segment, the screen (OCR: native brand, cheap check), a caption @tag
+RANK = {"akkaunt": 0, "tasnif": 0, "tasnif_asl": 1, "qism": 2, "ocr": 3, "teg": 4}
+STRONG = {"akkaunt", "tasnif", "tasnif_asl", "qism"}
+
+
+def is_os_name(name: str | None) -> bool:
+    from rapidfuzz import fuzz
+
+    k = canon(name)
+    return any(k == o or (len(o) >= 4 and len(k) >= 4 and fuzz.ratio(k, o) >= 85) for o in OS_NAMES)
+
+
 def _bad(name: str | None, owner: list[str]) -> bool:
+    """Never an advertiser: empty, a platform (Telegram, Instagram), an operating system or interface (HiOS)."""
     from .native_ad import _is_platform
 
     k = canon(name)
-    return len(k) < 2 or _is_platform(name) or k in {"nomalum", "none", "null"}
+    return len(k) < 2 or _is_platform(name) or k in {"nomalum", "none", "null"} or is_os_name(name)
+
+
+def _weak_word(name: str) -> bool:
+    k = canon(name)
+    return len(k) < 3 or k in COMMON_WORDS
+
+
+def _said(name: str, text: str) -> bool:
+    """The name as a whole word (or joined words) of the caption / speech."""
+    k = canon(name)
+    words = _words(text)
+    joined = {"".join(words[i:i + n]) for n in (1, 2, 3) for i in range(len(words) - n + 1)}
+    return bool(k) and (k in {w.replace("1", "i").replace("0", "o") for w in joined})
+
+
+def resolve(r: dict, rejected: set[str] | None = None) -> list[tuple[str, str]]:
+    """One post's advertiser names -> the ones kept: the most trusted name and its aliases (one product = one
+    advertiser); another advertiser only from another ad segment of the video. A rejected advertiser's names
+    (the inspector's "Bu reklama beruvchi emas"), platforms, operating systems / interfaces and common or very
+    short words read only on screen (not confirmed by the LLM, the caption or the speech) are dropped."""
+    rejected = rejected or set()
+    text = f"{r.get('matn') or ''}\n{r.get('nutq') or ''}"
+    cands = [(n, src) for n, src in r["nomlar"] if canon(n) not in rejected and not _bad(n, [])]
+
+    def confirmed(n: str) -> bool:
+        if any(src in STRONG and similar(canon(x), canon(n)) for x, src in cands):  # the LLM names it too
+            return True
+        if canon(n) in COMMON_WORDS:  # "new" in "creating new opportunities" is a word, not a brand: only a tag counts
+            return any(canon(m.group(1)) == canon(n) for m in re.finditer(r"[@#]([\w.]{2,30})", r.get("matn") or ""))
+        return _said(n, text)
+
+    cands = [(n, src) for n, src in cands if src in STRONG or not _weak_word(n) or confirmed(n)]
+    if not cands:
+        return []
+    primary = min(cands, key=lambda x: RANK.get(x[1], 9))
+    keep = [x for x in cands if similar(canon(x[0]), canon(primary[0]))]
+    others = []  # another product: only a different ad segment of the same video
+    for n, src in cands:
+        if src == "qism" and r.get("qismlar_soni", 0) > 1 and not any(similar(canon(n), canon(k)) for k, _s in keep + others):
+            others.append((n, src))
+    for n, src in cands:  # the aliases of those segment advertisers
+        if (n, src) not in keep and (n, src) not in others and any(similar(canon(n), canon(o)) for o, _s in others):
+            others.append((n, src))
+    return keep + others
 
 
 # ---------------------------------------------------------------------------------------------------------------
 # posts: every analysed or classified post with its advertiser names
 # ---------------------------------------------------------------------------------------------------------------
 
-def collect(mon: Any) -> list[dict]:
-    """One row per post (platform, source, link): advertiser names, ad marker, form, reach, the alert (state)."""
+def collect(mon: Any, rejected: set[str] | None = None) -> list[dict]:
+    """One row per post (platform, source, link): advertiser names (resolve()), ad marker, form, reach, the alert
+    (state). rejected: alias keys of advertisers the inspector marked "not an advertiser"."""
     from .stats import is_likely, is_open
 
     data = Path(mon.svc.data_dir)
@@ -114,7 +182,7 @@ def collect(mon: Any) -> list[dict]:
         r = posts.setdefault(key, {"platforma": pl or "telegram", "kanal": ch, "havola": link, "nomlar": [],
                                    "belgi_bor": None, "reklama_shakli": None, "turi": None, "sana": None,
                                    "qamrov": None, "bildirishnoma": None, "holat": None, "daraja": None,
-                                   "hisobot": None, "matn": ""})
+                                   "hisobot": None, "matn": "", "nutq": "", "qismlar_soni": 0})
         for k, v in kw.items():
             if v is not None and r.get(k) in (None, "", []):
                 r[k] = v
@@ -147,8 +215,13 @@ def collect(mon: Any) -> list[dict]:
         r = row(a.get("platforma"), a.get("kanal"), link, belgi_bor=t.get("belgi_bor"),
                 reklama_shakli=t.get("reklama_shakli"), turi=t.get("turi"), sana=a.get("post_sanasi") or a.get("yaratilgan"),
                 qamrov=(a.get("material") or {}).get("korishlar"), bildirishnoma=a.get("id"), holat=state,
-                daraja=level, hisobot=a.get("hisobot_id"), matn=d.get("izoh_matn") or "")
-        names(r, (t.get("reklama_beruvchi"), "llm"), ((rep.get("yashirin_reklama") or {}).get("brend"), "ocr"))
+                daraja=level, hisobot=a.get("hisobot_id"), matn=d.get("izoh_matn") or "",
+                nutq=" ".join(x.get("matn") or "" for x in (((rep.get("video") or {}).get("nutq") or {}).get("segmentlar") or [])))
+        segs = (rep.get("video") or {}).get("reklama_qismlari") or []
+        r["qismlar_soni"] = max(r["qismlar_soni"], len(segs))
+        names(r, (t.get("reklama_beruvchi"), "tasnif"), ((d.get("post_tasnifi") or {}).get("reklama_beruvchi"), "tasnif_asl"),
+              *[(q.get("reklama_beruvchi"), "qism") for q in segs],
+              ((rep.get("yashirin_reklama") or {}).get("brend"), "ocr"))
         linked.add(a.get("hisobot_id"))
     for rid, rep in reports.items():
         if rid in linked:
@@ -157,9 +230,12 @@ def collect(mon: Any) -> list[dict]:
         t = d.get("post_tasnifi") or {}
         r = row(d.get("platforma"), rep.get("kanal"), d.get("havola") or rid, belgi_bor=t.get("belgi_bor"),
                 reklama_shakli=t.get("reklama_shakli"), turi=t.get("turi"), sana=d.get("post_sanasi") or rep.get("yaratilgan"),
-                qamrov=d.get("korishlar"), daraja=rep.get("daraja"), hisobot=rid, matn=d.get("izoh_matn") or "")
-        names(r, (t.get("reklama_beruvchi"), "llm"), ((rep.get("yashirin_reklama") or {}).get("brend"), "ocr"),
-              *[(q.get("reklama_beruvchi"), "llm") for q in (rep.get("video") or {}).get("reklama_qismlari") or []])
+                qamrov=d.get("korishlar"), daraja=rep.get("daraja"), hisobot=rid, matn=d.get("izoh_matn") or "",
+                nutq=" ".join(x.get("matn") or "" for x in (((rep.get("video") or {}).get("nutq") or {}).get("segmentlar") or [])))
+        segs = (rep.get("video") or {}).get("reklama_qismlari") or []
+        r["qismlar_soni"] = max(r["qismlar_soni"], len(segs))
+        names(r, (t.get("reklama_beruvchi"), "tasnif_asl"), *[(q.get("reklama_beruvchi"), "qism") for q in segs],
+              ((rep.get("yashirin_reklama") or {}).get("brend"), "ocr"))
     for fname in ("tasnif_postlar.jsonl", "postlar.jsonl"):
         p = Path(mon.dir) / fname
         for line in p.read_text(encoding="utf-8").splitlines() if p.exists() else []:
@@ -173,20 +249,22 @@ def collect(mon: Any) -> list[dict]:
             r = row(x.get("platforma"), x.get("kanal"), x.get("havola") or str(x.get("post_id") or x.get("id")),
                     belgi_bor=t.get("belgi_bor"), reklama_shakli=t.get("reklama_shakli"), turi=t.get("turi"),
                     sana=x.get("sana"), qamrov=x.get("korishlar"), hisobot=x.get("hisobot"))
-            names(r, (t.get("reklama_beruvchi"), "llm"), ((t.get("arzon_tekshiruv") or {}).get("brend"), "ocr"))
+            names(r, (t.get("reklama_beruvchi"), "tasnif_asl"), ((t.get("arzon_tekshiruv") or {}).get("brend"), "ocr"))
     reg = getattr(mon, "registry", None)
     out = []
     for r in posts.values():
+        main = [n for n, _s in r["nomlar"]]
+        for m in re.finditer(r"@([\w.]{3,30})", r.get("matn") or ""):  # a caption @tag that sounds like one of them
+            if any(similar(canon(m.group(1)), canon(n)) for n in main):
+                r["nomlar"].append((m.group(0), "teg"))
+        r["nomlar"] = resolve(r, rejected)
         if not r["nomlar"] and reg is not None and reg.source_type(r["platforma"], r["kanal"]) == "brend":
             # a brand's own account: its posts are its own ads (the brand rule), the advertiser is the account
             meta = mon.meta.get(("ig:" if r["platforma"] == "instagram" else "") + r["kanal"]) or {}
             r["nomlar"].append((meta.get("nomi") or r["kanal"], "akkaunt"))
             r["reklama_shakli"] = r.get("reklama_shakli") or "oz_mahsuloti"
-        main = [n for n, _s in r["nomlar"]]
-        for m in re.finditer(r"@([\w.]{3,30})", r.get("matn") or ""):  # a caption @tag that sounds like one of them
-            if any(similar(canon(m.group(1)), canon(n)) for n in main):
-                r["nomlar"].append((m.group(0), "teg"))
-        r.pop("matn", None)
+        for k in ("matn", "nutq", "qismlar_soni"):
+            r.pop(k, None)
         if r["nomlar"]:
             out.append(r)
     return out
@@ -290,6 +368,26 @@ def split(mon: Any, bid: str, keys: list[str], who: str = "admin", ip: str | Non
         return adv[nid]
 
 
+def reject(mon: Any, bid: str, not_advertiser: bool = True, who: str = "admin", ip: str | None = None) -> dict:
+    """The inspector: "Bu reklama beruvchi emas" (a common word, an interface name...): its names are dropped from
+    every post; not_advertiser=False restores it. Audited."""
+    with _lock:
+        data = _load(mon)
+        b = data["beruvchilar"].get(bid)
+        if b is None:
+            raise ValueError("reklama beruvchi topilmadi")
+        before = bool(b.get("emas"))
+        if not_advertiser:
+            b["emas"] = {"kim": who, "vaqt": _now()}
+        else:
+            b.pop("emas", None)
+        _save(mon, data)
+        if before != not_advertiser:
+            _audit(mon, "beruvchi_emas" if not_advertiser else "beruvchi_tiklandi", who, ip,
+                   {"beruvchi": bid, "emas": before}, {"beruvchi": bid, "emas": not_advertiser, "kalitlar": b["kalitlar"]})
+        return b
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # the network
 # ---------------------------------------------------------------------------------------------------------------
@@ -307,7 +405,9 @@ def _relation(name_keys: set[str], post: dict, source_names: list[str], source_t
 
 def build(mon: Any) -> dict:
     """-> {"beruvchilar": [table rows], "manbalar": [...], "boglanishlar": [edges], "postlar": [posts]}."""
-    posts = collect(mon)
+    store = _load(mon)["beruvchilar"]
+    rejected = {k for b in store.values() if b.get("emas") for k in b.get("kalitlar", [])}
+    posts = collect(mon, rejected)
     key_to = assign(mon, posts)
     reg = getattr(mon, "registry", None)
     rows: dict[str, dict] = {}
@@ -317,7 +417,7 @@ def build(mon: Any) -> dict:
         bids = []
         for n, src in p["nomlar"]:
             bid = key_to.get(canon(n))
-            if not bid or _bad(n, []):
+            if not bid or store.get(bid, {}).get("emas"):
                 continue
             b = rows.setdefault(bid, {"id": bid, "aliaslar": Counter(), "manbalar": set(), "postlar": [],
                                       "kalitlar": set()})
@@ -366,12 +466,25 @@ def build(mon: Any) -> dict:
             "belgisiz_foiz": round(100 * sum(p.get("belgi_bor") is False for p in known) / len(known)) if known else None,
             "ochiq_qizil": sum(e["ochiq_qizil"] for e in es), "ochiq_sariq": sum(e["ochiq_sariq"] for e in es),
             "binafsha": sum(e["binafsha"] for e in es), "tasdiqlangan": sum(e["tasdiqlangan"] for e in es),
-            "qamrov": sum(e["qamrov"] for e in es),
+            "qamrov": sum(int(p.get("qamrov") or 0) for p in b["postlar"]),  # its posts, each once
             "oxirgi": max((e["oxirgi"] or "" for e in es), default="") or None})
     table.sort(key=lambda r: (-(r["ochiq_qizil"] + r["ochiq_sariq"] + r["binafsha"]), -r["qamrov"], -r["postlar"],
                               r["nomi"].lower()))
     sources = sorted(src_info.values(), key=lambda s: s["id"])
-    return {"beruvchilar": table, "manbalar": sources, "boglanishlar": out_edges,
+    # the network's totals: every post once, even when it is linked to several advertisers
+    linked = {(p["platforma"], p["kanal"], p["havola"]): p for b in rows.values() for p in b["postlar"]}
+    lp = list(linked.values())
+    totals = {"beruvchilar": len(table), "manbalar": len(sources), "postlar": len(lp),
+              "belgisiz": sum(p.get("belgi_bor") is False for p in lp),
+              "ochiq_qizil": sum(p.get("holat") == "qizil" for p in lp),
+              "ochiq_sariq": sum(p.get("holat") == "sariq" for p in lp),
+              "binafsha": sum(p.get("holat") == "binafsha" for p in lp),
+              "tasdiqlangan": sum(p.get("holat") == "tasdiqlangan" for p in lp),
+              "qamrov": sum(int(p.get("qamrov") or 0) for p in lp)}
+    rejected_rows = [{"id": bid, "kalitlar": b.get("kalitlar", []), **{k: b["emas"].get(k) for k in ("kim", "vaqt")}}
+                     for bid, b in store.items() if b.get("emas")]
+    return {"beruvchilar": table, "manbalar": sources, "boglanishlar": out_edges, "jami": totals,
+            "rad_etilganlar": rejected_rows,
             "postlar": [{**p, "beruvchilar": sorted({key_to[canon(n)] for n, _s in p["nomlar"] if canon(n) in key_to})}
                         for p in posts]}
 

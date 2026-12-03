@@ -127,3 +127,69 @@ class TestHooks(Net):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCleanNames(Base):
+    """One post = one product = one advertiser; interface names and common words read on screen are not brands."""
+
+    def setUp(self):
+        super().setUp()
+        self.m = self.monitor(FakeSource(POSTS))
+
+    def report(self, rid, ch, *, tasnif=None, brend=None, segs=(), speech="", caption="", views=None):
+        self.svc.save({"id": rid, "kirish_turi": "video", "kanal": ch, "daraja": "YASHIL", "topilmalar": [],
+                       "yashirin_reklama": {"brend": brend} if brend else None,
+                       "video": {"nutq": {"segmentlar": [{"boshlanish": 0, "tugash": 5, "matn": speech}]},
+                                 "reklama_qismlari": [{"reklama_beruvchi": n} for n in segs]},
+                       "dalil": {"manba": "kuzatuv", "platforma": "instagram", "havola": f"https://ig/{rid}",
+                                 "izoh_matn": caption, "korishlar": views,
+                                 "post_tasnifi": {"turi": "noaniq", "reklama_beruvchi": tasnif} if tasnif else None}})
+
+    def test_interface_name_and_one_advertiser_per_post(self):
+        from app import tarmoq
+
+        self.report("ddddddddddd1", "n1zamoff", tasnif="HliOS", brend="TECNO", segs=["TECNO (TECNO SPARK 50 Pro)"])
+        self.m._save("alerts/eeeeeeeeeee1.json", {
+            "id": "eeeeeeeeeee1", "hisobot_id": "ddddddddddd1", "holat": "yangi", "kanal": "n1zamoff",
+            "platforma": "instagram", "toifa": "yashirin_reklama_ehtimoli",
+            "material": {"havola": "https://ig/ddddddddddd1", "korishlar": 6366},
+            "tasnif": {"turi": "yashirin_reklama_ehtimoli", "reklama_beruvchi": "TECNO"}})
+        net = tarmoq.build(self.m)
+        self.assertEqual([r["nomi"] for r in net["beruvchilar"]], ["TECNO"])  # HliOS (interface) is not one
+        self.assertTrue(tarmoq.is_os_name("HiOS") and tarmoq.is_os_name("One UI") and tarmoq.is_os_name("MIUI"))
+        self.assertFalse(tarmoq.is_os_name("Androidshop") or tarmoq.is_os_name("Tecno"))
+        self.assertEqual(net["jami"]["qamrov"], 6366)
+
+    def test_common_word_from_screen_only(self):
+        from app import tarmoq
+
+        self.report("ddddddddddd2", "otabek", brend="NEW UZ", speech="creating new opportunities for business")
+        self.report("ddddddddddd3", "otabek", brend="Korzinka")  # a real name read on screen: kept
+        self.report("ddddddddddd4", "bloger", brend="NEW", caption="Bugun #new kolleksiya")  # a tag confirms
+        self.report("ddddddddddd5", "bloger", tasnif="SALE", brend="Sale")  # the LLM names it: kept
+        names = sorted(r["nomi"] for r in tarmoq.build(self.m)["beruvchilar"])
+        self.assertEqual(names, ["Korzinka", "NEW", "Sale"])
+        self.assertEqual(tarmoq.resolve({"nomlar": [("AB", "ocr")], "matn": "", "nutq": ""}), [])
+
+    def test_two_segments_two_advertisers_reach_once(self):
+        from app import tarmoq
+
+        self.report("ddddddddddd6", "bloger", segs=["Uzum Market", "Korzinka"], views=1000)
+        net = tarmoq.build(self.m)
+        self.assertEqual(sorted(r["nomi"] for r in net["beruvchilar"]), ["Korzinka", "Uzum Market"])
+        self.assertEqual([r["qamrov"] for r in net["beruvchilar"]], [1000, 1000])
+        self.assertEqual((net["jami"]["postlar"], net["jami"]["qamrov"]), (1, 1000))  # the post once
+
+    def test_not_an_advertiser_and_restore(self):
+        from app import tarmoq
+
+        self.report("ddddddddddd7", "bloger", tasnif="Gorilla")
+        bid = tarmoq.build(self.m)["beruvchilar"][0]["id"]
+        tarmoq.reject(self.m, bid, True, who="Ali")
+        net = tarmoq.build(self.m)
+        self.assertEqual(net["beruvchilar"], [])
+        self.assertEqual([r["id"] for r in net["rad_etilganlar"]], [bid])
+        tarmoq.reject(self.m, bid, False, who="Ali")
+        self.assertEqual([r["id"] for r in tarmoq.build(self.m)["beruvchilar"]], [bid])
+        rows = [json.loads(x) for x in (self.m.dir / "audit.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([r["amal"] for r in rows], ["beruvchi_emas", "beruvchi_tiklandi"])

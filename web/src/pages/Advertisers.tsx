@@ -1,13 +1,14 @@
 // Reklama beruvchilar (TARMOQ=1): jadval, reklama beruvchi <-> bloger grafi (kutubxonasiz SVG), qo'lda birlashtirish.
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { Button, Card, EmptyState, ErrorBlock, Loading, PageHeader, SectionTitle } from '../components/ui'
+import { Button, Card, EmptyState, ErrorBlock, Loading, PageHeader, SectionTitle, Stat } from '../components/ui'
 import { relativeTime, shortNumber } from '../lib/format'
 import {
   EDGE_COLOR,
   EDGE_LABEL,
   getNetwork,
   mergeAdvertisers,
+  rejectAdvertiser,
   sourcePageId,
   type Network,
   type NetworkEdge,
@@ -41,12 +42,62 @@ export function AdvertisersPage() {
       )}
       {net && net.beruvchilar.length > 0 && (
         <>
+          <Totals net={net} />
           <AdvertiserTable net={net} />
           <NetworkGraph net={net} />
           <MergeForm net={net} onDone={() => setTick((t) => t + 1)} />
+          <Rejected net={net} onDone={() => setTick((t) => t + 1)} />
         </>
       )}
     </div>
+  )
+}
+
+/** Tarmoq bo'yicha jami: har post bir marta sanaladi (bitta post ikki reklama beruvchiga bog'lansa ham). */
+function Totals({ net }: { net: Network }) {
+  const j = net.jami
+  return (
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      <Stat label="Reklama beruvchilar" value={j.beruvchilar} note={`${j.manbalar} ta manba`} />
+      <Stat label="Postlar" value={j.postlar} note={`${j.belgisiz} tasi belgisiz`} />
+      <Stat label="Ochiq ishlar" value={j.ochiq_qizil + j.ochiq_sariq + j.binafsha} note={`${j.ochiq_qizil} QIZIL · ${j.ochiq_sariq} SARIQ · ${j.binafsha} ehtimol`} />
+      <Stat label="Tasdiqlangan" value={j.tasdiqlangan} />
+      <Stat label="Jami qamrov" value={j.qamrov ? shortNumber(j.qamrov) : '—'} note="har post bir marta" />
+    </div>
+  )
+}
+
+function Rejected({ net, onDone }: { net: Network; onDone: () => void }) {
+  const [error, setError] = useState<string | null>(null)
+  if (net.rad_etilganlar.length === 0) return null
+  async function restore(id: string) {
+    setError(null)
+    try {
+      await rejectAdvertiser(id, false)
+      onDone()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+  return (
+    <Card>
+      <SectionTitle>Reklama beruvchi emas deb belgilanganlar</SectionTitle>
+      <ul className="mt-2 divide-y divide-slate-100 text-sm">
+        {net.rad_etilganlar.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+            <span className="font-medium text-slate-700">{r.kalitlar.join(', ')}</span>
+            <span className="text-xs text-slate-400">
+              {r.kim ?? ''}
+              {r.vaqt ? ` · ${relativeTime(r.vaqt)}` : ''}
+            </span>
+            <button type="button" onClick={() => restore(r.id)} className="ml-auto text-xs font-medium text-brand hover:underline">
+              Qayta tiklash
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && <p className="mt-2 text-sm text-qizil">{error}</p>}
+    </Card>
   )
 }
 

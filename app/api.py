@@ -243,6 +243,11 @@ class AdvertiserSplit(BaseModel):
     aliaslar: list[str] = Field(..., min_length=1, description="alohida reklama beruvchi bo'ladigan nomlar")
 
 
+class AdvertiserReject(BaseModel):
+    beruvchi: str
+    emas: bool = Field(True, description="true: reklama beruvchi emas; false: qayta tiklash")
+
+
 class MonitorMode(BaseModel):
     rejim: str = Field(..., description="qolda | avtomatik")
     daqiqa: float | None = Field(None, ge=1, le=1440, description="avtomatik: har necha daqiqada (standart 10)")
@@ -2104,6 +2109,19 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             return tarmoq.split(svc.get_monitor(), req.beruvchi, req.aliaslar, who, ip)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
+
+    @app.post("/api/tarmoq/emas", tags=["tarmoq"])
+    def network_reject(req: AdvertiserReject, request: Request) -> dict:
+        """"Bu reklama beruvchi emas" (umumiy so'z, interfeys nomi...): uning nomlari postlardan olib tashlanadi;
+        emas=false qayta tiklaydi. Audit logga yoziladi. ADMIN_TOKEN, TARMOQ=1."""
+        need("TARMOQ")
+        who, ip = admin(request)
+        from . import tarmoq
+
+        try:
+            return tarmoq.reject(svc.get_monitor(), req.beruvchi, req.emas, who, ip)
+        except ValueError as e:
+            raise HTTPException(404, str(e)) from e
 
     def creative_state(mon):
         alerts = {a["id"]: a for a in mon._alerts_raw()}

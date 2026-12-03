@@ -76,6 +76,19 @@ export interface Network {
   beruvchilar: Advertiser[]
   manbalar: NetworkSource[]
   boglanishlar: NetworkEdge[]
+  // tarmoq bo'yicha jami: har post bir marta (bir nechta reklama beruvchiga bog'langan bo'lsa ham)
+  jami: {
+    beruvchilar: number
+    manbalar: number
+    postlar: number
+    belgisiz: number
+    ochiq_qizil: number
+    ochiq_sariq: number
+    binafsha: number
+    tasdiqlangan: number
+    qamrov: number
+  }
+  rad_etilganlar: { id: string; kalitlar: string[]; kim: string | null; vaqt: string | null }[]
 }
 
 export interface NetworkPost {
@@ -156,6 +169,9 @@ async function adminPost<T>(url: string, body: unknown): Promise<T> {
 
 /** Ikki reklama beruvchi bitta (audit logga yoziladi). */
 export const mergeAdvertisers = (manba: string, ichiga: string) => adminPost('/api/tarmoq/birlashtirish', { manba, ichiga })
+
+/** "Bu reklama beruvchi emas" (emas=true) yoki qayta tiklash (emas=false). Audit logga yoziladi. */
+export const rejectAdvertiser = (beruvchi: string, emas = true) => adminPost('/api/tarmoq/emas', { beruvchi, emas })
 
 /** Aliaslarni alohida reklama beruvchiga ajratish (audit logga yoziladi). */
 export const splitAdvertiser = (beruvchi: string, aliaslar: string[]) =>

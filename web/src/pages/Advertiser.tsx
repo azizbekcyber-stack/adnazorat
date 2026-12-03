@@ -7,6 +7,7 @@ import {
   EDGE_COLOR,
   EDGE_LABEL,
   getAdvertiser,
+  rejectAdvertiser,
   splitAdvertiser,
   sourcePageId,
   useFeatures,
@@ -144,6 +145,7 @@ export function AdvertiserPage() {
       </Card>
 
       <SplitForm d={d} onDone={(nid) => (nid ? setTick((t) => t + 1) : null)} />
+      <NotAdvertiser d={d} />
     </div>
   )
 }
@@ -190,6 +192,43 @@ function SplitForm({ d, onDone }: { d: AdvertiserProfile; onDone: (id: string | 
       <div className="mt-3 flex items-center gap-3">
         <Button variant="ikkinchi" onClick={submit} loading={busy} disabled={picked.length === 0 || picked.length >= d.aliaslar.length}>
           Ajratish
+        </Button>
+        {error && <span className="text-sm text-qizil">{error}</span>}
+      </div>
+    </Card>
+  )
+}
+
+/** "Bu reklama beruvchi emas": umumiy so'z, interfeys nomi va h.k. Audit logga yoziladi; ro'yxat sahifasida qayta tiklanadi. */
+function NotAdvertiser({ d }: { d: AdvertiserProfile }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const navigate = useNavigate()
+
+  async function submit() {
+    if (!window.confirm(`«${d.nomi}» reklama beruvchi emas deb belgilansinmi? Keyin «Reklama beruvchilar» sahifasida qayta tiklash mumkin.`)) return
+    setBusy(true)
+    setError(null)
+    try {
+      await rejectAdvertiser(d.id, true)
+      navigate('/beruvchilar')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card>
+      <SectionTitle>Bu reklama beruvchi emas</SectionTitle>
+      <p className="mt-1 text-sm text-slate-500">
+        Oddiy so'z, telefon interfeysi yoki xato o'qilgan nom bo'lsa: uning nomlari postlardan olib tashlanadi (audit logga yoziladi,
+        qayta tiklanadi).
+      </p>
+      <div className="mt-3 flex items-center gap-3">
+        <Button variant="ikkinchi" onClick={submit} loading={busy}>
+          Bu reklama beruvchi emas
         </Button>
         {error && <span className="text-sm text-qizil">{error}</span>}
       </div>
