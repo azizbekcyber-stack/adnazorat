@@ -60,6 +60,7 @@ import datetime as dt
 import hashlib
 import html
 import json
+import time
 import os
 import re
 import shutil
@@ -314,7 +315,10 @@ class Service:
         self.post_slots = PostSlots(int(os.environ.get("POST_ISHCHILAR", "2") or 2))
         self.executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="kanal")
         self.video_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="video")
-        self.video_lock = threading.Lock()  # one video at a time (ffmpeg, Whisper and OCR are CPU-heavy)
+        # a pool of videos at once: their stages overlap (one video's LLM call while another's speech is read); the
+        # ASR model and the OCR engine keep their own locks (app/video_ads.ASR_RUN_LOCK, ocr_lock)
+        self.video_workers = max(1, int(os.environ.get("VIDEO_WORKERS") or 2))
+        self.video_lock = threading.BoundedSemaphore(self.video_workers)
         self.citizen_video_lock = threading.Lock()  # one citizen video at a time; the next one is refused, not queued
         self.monitor = None  # app/monitoring.py (started by scripts/serve.py, or created on first request)
         self._complaints = None  # app/complaints.py (citizens' complaints and the gate)
@@ -630,7 +634,10 @@ class Service:
         dalil.update(dalil_extra or {})
         report = self.build_report(result, "video", dalil, llm or None)
         if native:
+            t = time.perf_counter()
             self.native_check(report, kanal, egasi, full)
+            (report.get("video") or {}).setdefault("bosqichlar_ms", {})["native_ms"] = round(
+                (time.perf_counter() - t) * 1000, 1)
         self.save(report)
         return report
 
@@ -1349,6 +1356,15 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             "darajalar": ["QIZIL", "SARIQ", "YASHIL"],
             "ogohlantirish": e.disclaimer,
         }
+
+    @app.get("/api/benchmark/reels", tags=["tizim"])
+    def benchmark_reels() -> dict:
+        """Reels o'tkazuvchanligi: bitta reels bosqichlari vaqti va hovuz hajmi bo'yicha "1 soatda N ta reels"
+        (scripts/reels_otkazuvchanlik.py o'lchovi, models/reels_otkazuvchanlik.json). O'lchanmagan bo'lsa 404."""
+        p = Path(bench_dir) / "reels_otkazuvchanlik.json"
+        if not p.exists():
+            raise HTTPException(404, "O'tkazuvchanlik hali o'lchanmagan (scripts/reels_otkazuvchanlik.py)")
+        return json.loads(p.read_text(encoding="utf-8"))
 
     @app.get("/api/benchmark", tags=["tizim"])
     def benchmark() -> dict:

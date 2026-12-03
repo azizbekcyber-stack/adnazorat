@@ -387,6 +387,18 @@ def transcribe(wav: Path, til: str | None = None) -> dict:
     cfg = asr_config()
     if audio.size < 1600:
         return {"til": None, "segmentlar": [], "manba": "ovoz juda qisqa"}
+    t_wait = time.perf_counter()
+    with ASR_RUN_LOCK:  # one model on one GPU (MPS): inferences one at a time, the other stages of other videos go on
+        waited = (time.perf_counter() - t_wait) * 1000  # only the wait for the model (another video was using it)
+        out = _transcribe_locked(audio, cfg, til)
+    out["asr_navbat_ms"] = round(waited, 1)
+    return out
+
+
+ASR_RUN_LOCK = threading.Lock()
+
+
+def _transcribe_locked(audio, cfg: dict, til: str | None) -> dict:
     lang, how = detect_language(audio, cfg, til)
     first = cfg.get(lang, "whisper")
     order = [first] + [b for b in (cfg["uz"], cfg["ru"], "whisper") if b != first]
@@ -901,11 +913,24 @@ class VideoAdsPipeline:
             self._dump(cache_dir / "kadrlar.json", frames)
         stages["kadrlar_ms"] = (time.perf_counter() - t) * 1000
 
-        t = time.perf_counter()
-        progress("nutq o'qilmoqda")
+        t_par = time.perf_counter()
+        progress("nutq va kadrlardagi matn o'qilmoqda")
         notes: list[str] = []
-        # per language setting; the older transkript.json (detection before RU_MIN_PROB) is not reused
         t_path = cache_dir / f"transkript_{til or 'aralash'}.json"
+
+        def read_screen():
+            t1 = time.perf_counter()
+            out = ocr_frames(frames, frames_dir, self.ocr)
+            stages["ocr_ms"] = (time.perf_counter() - t1) * 1000
+            return out
+
+        # the speech (GPU) and the screen text (CPU) are independent: both at once
+        from concurrent.futures import ThreadPoolExecutor
+
+        pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ocr")
+        screen = pool.submit(read_screen)
+        t = time.perf_counter()
+        # per language setting; the older transkript.json (detection before RU_MIN_PROB) is not reused
         transcript = demo_transcript(digest, name) or self._load(t_path)
         if transcript is None:
             if info.get("audio"):
@@ -922,11 +947,13 @@ class VideoAdsPipeline:
             if transcript.get("manba") and not transcript.get("xato"):
                 self._dump(t_path, transcript)
         stages["nutq_ms"] = (time.perf_counter() - t) * 1000
-
-        t = time.perf_counter()
-        progress("kadrlardagi matn o'qilmoqda")
-        lines, counts = ocr_frames(frames, frames_dir, self.ocr)
-        stages["ocr_ms"] = (time.perf_counter() - t) * 1000
+        if transcript.get("asr_navbat_ms"):
+            stages["asr_navbat_ms"] = transcript["asr_navbat_ms"]
+        try:
+            lines, counts = screen.result()
+        finally:
+            pool.shutdown(wait=False)
+        stages["nutq_ocr_parallel_ms"] = (time.perf_counter() - t_par) * 1000  # the wall time of both together
 
         t = time.perf_counter()
         progress("reklama qismlari qidirilmoqda")

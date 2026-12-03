@@ -2,6 +2,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { Card, PageHeader, SectionTitle, Stat, Chevron, Loading } from '../components/ui'
 import { getBenchmark } from '../lib/api'
+import { ReelsThroughput } from '../components/ReelsThroughput'
 import { percent, time } from '../lib/format'
 import type { Benchmark as BenchmarkT, BenchmarkMode } from '../lib/types'
 
@@ -167,6 +168,8 @@ export function Benchmark() {
           </tbody>
         </table>
       </Card>
+
+      <ReelsThroughput />
 
       <p className="text-xs leading-relaxed text-slate-500">
         <b>Asossiz ayblov:</b> tizim QIZIL degan, oltin belgi esa SARIQ yoki YASHIL. SARIQ ayblov emas ("tekshiring"),

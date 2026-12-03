@@ -1093,12 +1093,18 @@ class Monitor:
                "havola": post.get("havola"), "saralash": {"otdi": None, "sabablar": reasons}, "hisobot": None,
                "daraja": None, "xato": None, "ommaviy": post.get("_ommaviy")}
         try:
+            stages = row["bosqichlar_ms"] = {}
+            t = time.perf_counter()
             (post["_feed"].source if post.get("_feed") else self.source).load_media(post)
+            stages["yuklash"] = round((time.perf_counter() - t) * 1000)
             if post.get("yuklash_xatosi"):  # the analysis goes on with the caption and the thumbnail
                 row["yuklash_xatosi"] = post["yuklash_xatosi"]
                 self._error(f"{post.get('platforma', 'telegram')}/{post['kanal']}/{post['id']}: yuklanmadi: "
                             f"{post['yuklash_xatosi'][:300]}")
+            t = time.perf_counter()
             tasnif, kirish = self._classify(post)
+            stages["tasnif"] = round((time.perf_counter() - t) * 1000)
+            stages.update({f"tasnif_{k}": v for k, v in (kirish.pop("_ms", None) or {}).items()})
             row["tasnif"] = {k: tasnif.get(k) for k in TASNIF_KEYS}
             row["saralash"]["otdi"] = tasnif["turi"] != "oddiy"
             if tasnif["turi"] == "oddiy":
@@ -1108,7 +1114,11 @@ class Monitor:
                 return row
             counts["saralashdan_otdi"] += 1
             post["_tasnif"] = tasnif
+            t = time.perf_counter()
             rep = self._analyze(post)
+            stages["tahlil"] = round((time.perf_counter() - t) * 1000)
+            vb = (rep.get("video") or {}).get("bosqichlar_ms") or {}
+            stages.update({f"tahlil_{k.removesuffix('_ms')}": round(v) for k, v in vb.items()})
             counts["tahlil"] += 1
             row.update({"hisobot": rep["id"], "daraja": rep["daraja"], "kirish": rep["kirish_turi"],
                         "video_qolda": bool(post.get("video_qolda"))})
@@ -1117,14 +1127,18 @@ class Monitor:
                 # native integration (app/native_ad.py): no level, no fine; the inspector establishes the payment
                 to_native(tasnif, rep)
                 row["tasnif"] = {k: tasnif.get(k) for k in TASNIF_KEYS}
+                t = time.perf_counter()
                 row["bildirishnoma"] = self._alert(post, rep, reasons)
+                stages["bildirishnoma_va_dalil"] = round((time.perf_counter() - t) * 1000)
                 counts["bildirishnoma"] += 1
             elif tasnif["turi"] == "noaniq":  # analysed, but no alert: the inspector sees it in the "Noaniq" list
                 counts["noaniq"] = counts.get("noaniq", 0) + 1
                 self._save_ordinary(post, tasnif, kirish, rep)
             elif rep["daraja"] in ("QIZIL", "SARIQ"):
                 meta["qoidabuzarlik"] = (meta.get("qoidabuzarlik", []) + [_now()])[-2000:]
+                t = time.perf_counter()
                 row["bildirishnoma"] = self._alert(post, rep, reasons)
+                stages["bildirishnoma_va_dalil"] = round((time.perf_counter() - t) * 1000)
                 counts["bildirishnoma"] += 1
         except Exception as e:  # noqa: BLE001 - the post is logged with its error; the queue continues
             row["xato"] = f"{type(e).__name__}: {str(e)[:300]}"
@@ -1161,23 +1175,38 @@ class Monitor:
         post: an inspector who marks it as an ad gets it analysed from this text)."""
         from .post_turi import classify
 
+        from concurrent.futures import ThreadPoolExecutor
+
         caption = post.get("matn") or ""
-        ocr_text, transcript = "", ""
-        try:
-            ocr_text = self._cover_ocr(post)
-        except Exception as e:  # noqa: BLE001 - OCR is optional for the classification
-            self._error(f"tasnif OCR: {type(e).__name__}: {str(e)[:120]}")
-        if post.get("video"):
+        ms: dict[str, int] = {}
+
+        def timed(name, fn, label):
+            t = time.perf_counter()
             try:
-                transcript = self._first_seconds_transcript(post)
-            except Exception as e:  # noqa: BLE001 - ASR missing: caption and cover only
-                self._error(f"tasnif ASR: {type(e).__name__}: {str(e)[:120]}")
+                return fn(post)
+            except Exception as e:  # noqa: BLE001 - optional for the classification: caption and the rest only
+                self._error(f"tasnif {label}: {type(e).__name__}: {str(e)[:120]}")
+                return ""
+            finally:
+                ms[name] = round((time.perf_counter() - t) * 1000)
+
+        # the cover OCR (CPU) and the first 30 s of speech (GPU) are independent: both at once
+        with ThreadPoolExecutor(max_workers=2, thread_name_prefix="tasnif") as pool:
+            f_ocr = pool.submit(timed, "muqova_ocr", self._cover_ocr, "OCR")
+            f_asr = pool.submit(timed, "asr_30s", self._first_seconds_transcript, "ASR") if post.get("video") else None
+            ocr_text = f_ocr.result()
+            transcript = f_asr.result() if f_asr else ""
+        t = time.perf_counter()
         tasnif = classify(self._llm_backend(), self._source_type(post), caption, ocr_text, transcript,
                           own=self._owner(post))
+        ms["llm"] = round((time.perf_counter() - t) * 1000)
         tasnif["manba_turi"] = self._source_type(post)
         kirish = {"caption": caption, "ocr": ocr_text, "transkript": transcript}
         if tasnif["turi"] == "oddiy" and (post.get("video") or post.get("rasm")):
+            t = time.perf_counter()
             self._cheap_check(post, tasnif, kirish)
+            ms["arzon_tekshiruv"] = round((time.perf_counter() - t) * 1000)
+        kirish["_ms"] = ms  # taken out by _handle_post (stage timings), not stored with the post
         return tasnif, kirish
 
     def _cheap_check(self, post: dict, tasnif: dict, kirish: dict) -> None:
