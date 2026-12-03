@@ -253,7 +253,13 @@ function Royxat({
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500">
         <span>
-          <span className="font-semibold text-slate-800">{korinadi.length}</span> ta bildirishnoma
+          {oddiyRejim ? (
+            "Oddiy postlar: tasnif bo'yicha reklama emas, tahlil qilinmagan"
+          ) : (
+            <>
+              <span className="font-semibold text-slate-800">{korinadi.length}</span> ta bildirishnoma
+            </>
+          )}
           {manba && (
             <>
               {' '}
