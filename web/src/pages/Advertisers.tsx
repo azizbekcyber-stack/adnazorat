@@ -1,18 +1,10 @@
 // Reklama beruvchilar (TARMOQ=1): jadval, reklama beruvchi <-> bloger grafi (kutubxonasiz SVG), qo'lda birlashtirish.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Button, Card, EmptyState, ErrorBlock, Loading, PageHeader, SectionTitle, Stat } from '../components/ui'
 import { relativeTime, shortNumber } from '../lib/format'
-import {
-  EDGE_COLOR,
-  EDGE_LABEL,
-  getNetwork,
-  mergeAdvertisers,
-  rejectAdvertiser,
-  sourcePageId,
-  type Network,
-  type NetworkEdge,
-} from '../lib/network'
+import { NetworkGraph } from '../components/NetworkGraph'
+import { getNetwork, mergeAdvertisers, rejectAdvertiser, type Network } from '../lib/network'
 
 export function AdvertisersPage() {
   const [net, setNet] = useState<Network | null>(null)
@@ -157,130 +149,6 @@ function Count({ n, className }: { n: number; className: string }) {
   return <span className={n > 0 ? `font-semibold ${className}` : 'text-slate-400'}>{n}</span>
 }
 
-const ROW = 30
-const PAD = 16
-
-/** Ikki ustunli graf: chapda reklama beruvchilar, o'ngda manbalar. Chiziq qalinligi = postlar, rangi = holat.
- *  Tugun bosilsa, uning bog'lanishlari ajralib ko'rinadi (qolganlari xiralashadi). */
-function NetworkGraph({ net }: { net: Network }) {
-  const [focus, setFocus] = useState<string | null>(null)
-  const left = net.beruvchilar
-  const right = useMemo(() => {
-    // o'ng ustun chapdagi tartibga yaqin: chiziqlar kamroq kesishadi
-    const order = new Map(left.map((b, i) => [b.id, i]))
-    const pos = new Map<string, number[]>()
-    for (const e of net.boglanishlar) pos.set(e.manba, [...(pos.get(e.manba) ?? []), order.get(e.beruvchi) ?? 0])
-    return [...pos.keys()].sort((a, b) => avg(pos.get(a)!) - avg(pos.get(b)!) || a.localeCompare(b))
-  }, [net, left])
-  const height = Math.max(left.length, right.length) * ROW + PAD * 2
-  const width = 760
-  const lx = 210
-  const rx = width - 210
-  const ly = (i: number) => PAD + (i + 0.5) * ((height - PAD * 2) / left.length)
-  const ry = (i: number) => PAD + (i + 0.5) * ((height - PAD * 2) / right.length)
-  const li = new Map(left.map((b, i) => [b.id, i]))
-  const ri = new Map(right.map((s, i) => [s, i]))
-  const active = (e: NetworkEdge) => !focus || e.beruvchi === focus || e.manba === focus
-  const near = (id: string) => !focus || id === focus || net.boglanishlar.some((e) => active(e) && (e.beruvchi === id || e.manba === id))
-
-  return (
-    <Card>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <SectionTitle>Tarmoq grafi</SectionTitle>
-        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-          {(Object.keys(EDGE_LABEL) as (keyof typeof EDGE_LABEL)[]).map((k) => (
-            <span key={k} className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-1 w-5 rounded" style={{ background: EDGE_COLOR[k] }} />
-              {EDGE_LABEL[k]}
-            </span>
-          ))}
-          <span>· chiziq qalinligi = postlar soni</span>
-          {focus && (
-            <button type="button" onClick={() => setFocus(null)} className="font-medium text-brand hover:underline">
-              Hammasini ko'rsatish
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="mt-3 overflow-x-auto">
-        <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full min-w-[640px]" role="img" aria-label="Reklama beruvchilar va manbalar grafi">
-          {net.boglanishlar.map((e) => {
-            const a = li.get(e.beruvchi)
-            const b = ri.get(e.manba)
-            if (a === undefined || b === undefined) return null
-            const y1 = ly(a)
-            const y2 = ry(b)
-            const mid = (lx + rx) / 2
-            return (
-              <path
-                key={`${e.beruvchi}>${e.manba}`}
-                d={`M${lx + 8},${y1} C${mid},${y1} ${mid},${y2} ${rx - 8},${y2}`}
-                fill="none"
-                stroke={EDGE_COLOR[e.holat]}
-                strokeWidth={Math.min(14, 1.5 + e.postlar * 1.5)}
-                strokeLinecap="round"
-                opacity={active(e) ? 0.85 : 0.08}
-              >
-                <title>
-                  {`${left[a].nomi} → ${e.manba}: ${e.postlar} ta post, ${e.belgisiz} tasi belgisiz, ${EDGE_LABEL[e.holat]} (${e.munosabat})`}
-                </title>
-              </path>
-            )
-          })}
-          {left.map((b, i) => (
-            <g
-              key={b.id}
-              className="cursor-pointer"
-              opacity={near(b.id) ? 1 : 0.3}
-              onClick={() => setFocus(focus === b.id ? null : b.id)}
-            >
-              <circle cx={lx} cy={ly(i)} r={6} fill={focus === b.id ? 'var(--color-brand)' : 'var(--color-slate-700)'} />
-              <text x={lx - 12} y={ly(i)} textAnchor="end" dominantBaseline="middle" className="fill-slate-800 text-[12px] font-medium">
-                {clip(b.nomi, 26)}
-              </text>
-            </g>
-          ))}
-          {right.map((s, i) => (
-            <g key={s} className="cursor-pointer" opacity={near(s) ? 1 : 0.3} onClick={() => setFocus(focus === s ? null : s)}>
-              <circle cx={rx} cy={ry(i)} r={6} fill={focus === s ? 'var(--color-brand)' : 'var(--color-slate-500)'} />
-              <text x={rx + 12} y={ry(i)} dominantBaseline="middle" className="fill-slate-700 text-[12px]">
-                {clip(`@${s.split('/').slice(1).join('/')}`, 26)}
-              </text>
-            </g>
-          ))}
-        </svg>
-      </div>
-      {focus && <FocusList net={net} focus={focus} />}
-    </Card>
-  )
-}
-
-function FocusList({ net, focus }: { net: Network; focus: string }) {
-  const names = new Map(net.beruvchilar.map((b) => [b.id, b.nomi]))
-  const rows = net.boglanishlar.filter((e) => e.beruvchi === focus || e.manba === focus)
-  return (
-    <ul className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm">
-      {rows.map((e) => (
-        <li key={`${e.beruvchi}>${e.manba}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
-          <span className="inline-block size-2.5 rounded-full" style={{ background: EDGE_COLOR[e.holat] }} />
-          <Link to={`/beruvchi/${encodeURIComponent(e.beruvchi)}`} className="font-medium hover:text-brand hover:underline">
-            {names.get(e.beruvchi) ?? e.beruvchi}
-          </Link>
-          <span className="text-slate-400">→</span>
-          <Link to={`/manba/${sourcePageId(e.manba)}`} className="hover:text-brand hover:underline">
-            @{e.manba.split('/').slice(1).join('/')}
-          </Link>
-          <span className="text-slate-500">
-            {e.postlar} ta post · {e.belgisiz} tasi belgisiz · {e.munosabat}
-            {e.qamrov ? ` · ${shortNumber(e.qamrov)} qamrov` : ''}
-            {e.oxirgi ? ` · ${relativeTime(e.oxirgi)}` : ''}
-          </span>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 function MergeForm({ net, onDone }: { net: Network; onDone: () => void }) {
   const [from, setFrom] = useState('')
   const [into, setInto] = useState('')
@@ -341,10 +209,4 @@ function MergeForm({ net, onDone }: { net: Network; onDone: () => void }) {
   )
 }
 
-function avg(xs: number[]) {
-  return xs.reduce((s, x) => s + x, 0) / Math.max(1, xs.length)
-}
 
-function clip(s: string, n: number) {
-  return s.length > n ? `${s.slice(0, n - 1)}…` : s
-}

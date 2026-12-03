@@ -70,6 +70,11 @@ export interface NetworkSource {
   platforma: string
   kanal: string
   turi: string | null
+  nomi?: string
+  obunachilar?: number | null
+  postlar?: number
+  qamrov?: number // bog'langan postlari, har biri bir marta
+  holat?: EdgeState
 }
 
 export interface Network {

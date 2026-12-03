@@ -470,6 +470,19 @@ def build(mon: Any) -> dict:
             "oxirgi": max((e["oxirgi"] or "" for e in es), default="") or None})
     table.sort(key=lambda r: (-(r["ochiq_qizil"] + r["ochiq_sariq"] + r["binafsha"]), -r["qamrov"], -r["postlar"],
                               r["nomi"].lower()))
+    # source nodes: name, followers, reach (its linked posts, each once), the heaviest open state
+    by_src: dict[str, dict] = {}
+    for b in rows.values():
+        for p in b["postlar"]:
+            by_src.setdefault(f"{p['platforma']}/{p['kanal']}", {})[p["havola"]] = p
+    worst = {"qizil": 0, "sariq": 1, "binafsha": 2, "kulrang": 3}
+    for sid, info in src_info.items():
+        meta = mon.meta.get(("ig:" if info["platforma"] == "instagram" else "") + info["kanal"]) or {}
+        ps = list(by_src.get(sid, {}).values())
+        states = [e["holat"] for e in out_edges if e["manba"] == sid]
+        info.update({"nomi": meta.get("nomi") or info["kanal"], "obunachilar": meta.get("auditoriya"),
+                     "postlar": len(ps), "qamrov": sum(int(p.get("qamrov") or 0) for p in ps),
+                     "holat": min(states, key=lambda x: worst[x]) if states else "kulrang"})
     sources = sorted(src_info.values(), key=lambda s: s["id"])
     # the network's totals: every post once, even when it is linked to several advertisers
     linked = {(p["platforma"], p["kanal"], p["havola"]): p for b in rows.values() for p in b["postlar"]}

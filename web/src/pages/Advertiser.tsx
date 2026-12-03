@@ -1,6 +1,6 @@
 // Reklama beruvchi profili (TARMOQ=1): blogerlar, kreativlar (KREATIV=1), barcha postlar, vaqt chizig'i, aliaslarni ajratish.
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Button, Card, ErrorBlock, Loading, PageHeader, SectionTitle, Stat } from '../components/ui'
 import { localTime, relativeTime, shortNumber } from '../lib/format'
 import {
@@ -20,6 +20,7 @@ export function AdvertiserPage() {
   const [error, setError] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
   const features = useFeatures()
+  const [sp] = useSearchParams()
 
   useEffect(() => {
     let alive = true
@@ -30,6 +31,11 @@ export function AdvertiserPage() {
       alive = false
     }
   }, [id, tick])
+
+  // "Postlarni ko'rish" (graf paneli): ?bolim=postlar -> postlar ro'yxatiga
+  useEffect(() => {
+    if (d && sp.get('bolim') === 'postlar') document.getElementById('postlar')?.scrollIntoView({ block: 'start' })
+  }, [d, sp])
 
   if (error) return <ErrorBlock>{error}</ErrorBlock>
   if (!d) return <Loading />
@@ -114,8 +120,8 @@ export function AdvertiserPage() {
         </Card>
       )}
 
-      <Card className="p-0! sm:p-0!">
-        <div className="px-5 pt-5 sm:px-6">
+      <Card className="scroll-mt-24 p-0! sm:p-0!">
+        <div id="postlar" className="scroll-mt-24 px-5 pt-5 sm:px-6">
           <SectionTitle>Barcha postlar ({d.postlar_royxati.length})</SectionTitle>
         </div>
         <ul className="mt-2 divide-y divide-slate-100 text-sm">
