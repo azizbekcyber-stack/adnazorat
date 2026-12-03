@@ -1,20 +1,20 @@
 // Tekshirilmagan LLM taxminlari: qo'riqchidan o'tmagan (qoida, modda yoki iqtibos tasdiqlanmagan) topilmalar.
 // Xavf darajasi, topilmalar soni va jarimaga ta'sir qilmaydi (lider qarori); yig'ilgan holda, alohida ko'rsatiladi.
-import type { Taxmin } from '../lib/types'
+import type { Guess } from '../lib/types'
 
-export function Taxminlar({ taxminlar }: { taxminlar?: Taxmin[] }) {
-  if (!taxminlar || taxminlar.length === 0) return null
+export function UnverifiedGuesses({ guesses }: { guesses?: Guess[] }) {
+  if (!guesses || guesses.length === 0) return null
   return (
     <details className="rounded-2xl border border-dashed border-slate-300 bg-white p-4 text-sm">
       <summary className="cursor-pointer font-semibold text-slate-700">
-        Tekshirilmagan taxminlar (xavf bahosiga ta'sir qilmaydi) · {taxminlar.length}
+        Tekshirilmagan taxminlar (xavf bahosiga ta'sir qilmaydi) · {guesses.length}
       </summary>
       <p className="mt-2 text-xs text-slate-500">
         LLM taklif qildi, lekin qoida, modda yoki iqtibos qonun matnida tasdiqlanmadi. Daraja, topilmalar va jarimaga
         kirmaydi; inspektor xohlasa tekshiradi.
       </p>
       <ul className="mt-3 space-y-3">
-        {taxminlar.map((t, i) => (
+        {guesses.map((t, i) => (
           <li key={i} className="border-l-2 border-slate-200 pl-3 text-slate-600">
             <div className="font-medium text-slate-800">
               {t.qoida_id}

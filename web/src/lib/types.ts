@@ -1,32 +1,32 @@
 // Server javobining turlari: docs/14, 5-bo'lim (models/namuna_natija.json dagi haqiqiy javoblardan).
 
-export type Daraja = 'QIZIL' | 'SARIQ' | 'YASHIL'
-export type Nuqta = [number, number] // [x, y], asl rasm pikselida
-export type Ramka = [Nuqta, Nuqta, Nuqta, Nuqta] // chap-yuqoridan soat yo'nalishida
+export type Severity = 'QIZIL' | 'SARIQ' | 'YASHIL'
+export type Point = [number, number] // [x, y], asl rasm pikselida
+export type Box = [Point, Point, Point, Point] // chap-yuqoridan soat yo'nalishida
 
 /** `matn` dagi belgi o'rni (Python indeksi: emoji 1 belgi). */
-export interface Parcha {
+export interface Span {
   start: number
   end: number
   matn: string
 }
 
-export interface Iqtibos {
+export interface Quote {
   modda: number
   modda_nomi: string
   paragraflar: number[]
   iqtibos: string
 }
 
-export interface Sanksiya {
+export interface Sanction {
   kodlar: string[]
   bhm: [number, number]
   som: [number, number]
-  iqtiboslar: Iqtibos[]
+  iqtiboslar: Quote[]
   izoh: string | null
 }
 
-export interface OxshashQaror {
+export interface SimilarDecision {
   id: string
   holat: string
   moddalar: number[]
@@ -36,24 +36,24 @@ export interface OxshashQaror {
   manba_turi: string
 }
 
-export interface Topilma {
+export interface Finding {
   id: string
   qoida_id: string
   nomi: string
   moddalar: number[]
-  daraja: Daraja
-  iqtiboslar: Iqtibos[]
+  daraja: Severity
+  iqtiboslar: Quote[]
   tur: 'match' | 'missing'
-  parchalar: Parcha[]
+  parchalar: Span[]
   yetishmaydi: string[]
-  dalil: Parcha[]
+  dalil: Span[]
   izoh: string
   tavsiya: string
   savol: string
-  sanksiya: Sanksiya | null
-  oxshash_qarorlar: OxshashQaror[]
-  rasmdagi_joylar?: Ramka[]
-  kadrlar?: { indeks: number; vaqt_s: number; joylar: Ramka[] }[] // faqat videoda
+  sanksiya: Sanction | null
+  oxshash_qarorlar: SimilarDecision[]
+  rasmdagi_joylar?: Box[]
+  kadrlar?: { indeks: number; vaqt_s: number; joylar: Box[] }[] // faqat videoda
   vaqt_s?: number | null // video: topilma videoning qaysi soniyasida
   qism?: number | null // video: reklama qismi indeksi
   manba?: string[] // video: nutq | kadr | izoh
@@ -62,17 +62,17 @@ export interface Topilma {
   ishonch: number
 }
 
-export interface Eslatma {
+export interface Note {
   id: string
   nomi: string
   matn: string
-  iqtiboslar: Iqtibos[]
-  parchalar: Parcha[]
+  iqtiboslar: Quote[]
+  parchalar: Span[]
 }
 
-export interface OcrSatr {
+export interface OcrLine {
   matn: string
-  box: Ramka
+  box: Box
   ishonch: number
   model: string
   balandlik: number
@@ -81,7 +81,7 @@ export interface OcrSatr {
 
 export interface Ocr {
   matn: string
-  satrlar: OcrSatr[]
+  satrlar: OcrLine[]
   olcham: [number, number]
   mayda_satrlar: number[]
   oqilmagan_bloklar: number
@@ -90,16 +90,16 @@ export interface Ocr {
   ocr_matni?: string // shunda OCR'ning o'zi o'qigan matn
 }
 
-export type Qaror = 'tasdiqlash' | 'rad_etish'
+export type Decision = 'tasdiqlash' | 'rad_etish'
 
-export interface KoribChiqish {
+export interface Review {
   topilma: string
-  qaror: Qaror
+  qaror: Decision
   izoh: string | null
   vaqt: string
 }
 
-export interface Hisobot {
+export interface Report {
   id: string
   kirish_turi: 'matn' | 'rasm' | 'havola' | 'video'
   yaratilgan: string
@@ -123,19 +123,19 @@ export interface Hisobot {
     zaxira_sababi?: string
   }
   matn_manbasi?: string
-  korib_chiqish: KoribChiqish[]
+  korib_chiqish: Review[]
 
   matn: string
   til: string
   kategoriya: string
   kategoriyalar: string[]
   kategoriya_ballari: Record<string, number>
-  daraja: Daraja
+  daraja: Severity
   reklama_ehtimoli: 'reklama' | 'noaniq' | 'reklama_emas'
   reklama_ehtimoli_sabab: string[]
-  topilmalar: Topilma[]
-  sanksiya: Sanksiya | null
-  eslatmalar: Eslatma[]
+  topilmalar: Finding[]
+  sanksiya: Sanction | null
+  eslatmalar: Note[]
   aralash_alifbo_sozlar: string[]
   kanal: string | null
   kanal_turi: string | null
@@ -144,12 +144,12 @@ export interface Hisobot {
   vaqt_ms: number
   ocr?: Ocr
   llm?: Record<string, unknown>
-  video?: VideoMalumot
-  taxminlar?: Taxmin[] // tekshirilmagan LLM taxminlari
+  video?: VideoInfo
+  taxminlar?: Guess[] // tekshirilmagan LLM taxminlari
 }
 
 /** Video tahlili (POST /api/analyze/video). Kadr rasmi: /api/reports/{id}/kadr/{indeks}?belgilangan=1 */
-export interface VideoMalumot {
+export interface VideoInfo {
   davomiylik_s: number
   fps: number
   olcham: [number, number]
@@ -158,22 +158,22 @@ export interface VideoMalumot {
   kadrlar: { indeks: number; vaqt_s: number; sahna_almashdi: boolean; satrlar: number }[]
   satrlar: { matn: string; birinchi_vaqt_s: number; kadrlar: number[] }[]
   ocr_vaqt_ms: number
-  nutq: Nutq | null
+  nutq: Speech | null
   nutq_holati?: string
   video_turi?: 'toliq_reklama' | 'ichida_reklama_bor' | 'reklama_yoq' | null
   qismlar_manbasi?: 'claude' | 'ollama' | 'deepseek' | 'butun_video'
-  reklama_qismlari?: ReklamaQismi[]
+  reklama_qismlari?: AdSegment[]
   bosqichlar_ms?: Record<string, number>
   kesh?: boolean
 }
 
-export interface Nutq {
+export interface Speech {
   til: string | null
   manba: string
   segmentlar: { boshlanish: number; tugash: number; matn: string }[]
 }
 
-export interface ReklamaQismi {
+export interface AdSegment {
   indeks: number
   boshlanish_s: number
   tugash_s: number
@@ -182,12 +182,12 @@ export interface ReklamaQismi {
   davolar: { iqtibos: string; manba: 'nutq' | 'kadr'; vaqt_s: number | null; turi: string; tasdiqlandi: boolean }[]
   izoh: string
   ishonch: number | null
-  daraja: Daraja
+  daraja: Severity
   topilmalar: number[] // hisobot.topilmalar indekslari
 }
 
 /** LLM taklif qilgan, lekin qo'riqchidan o'tmagan topilma (xavf bahosiga ta'sir qilmaydi). */
-export interface Taxmin {
+export interface Guess {
   qoida_id: string | null
   nomi: string | null
   modda: number | string | null
@@ -201,11 +201,11 @@ export interface Taxmin {
 }
 
 /** Video fon vazifasi (POST /api/analyze/video?fon=true, GET /api/vazifa/{id}). */
-export interface VideoVazifa {
+export interface VideoJob {
   id: string
   holat: 'kutilmoqda' | 'ishlamoqda' | 'tayyor' | 'xato'
   bosqich: string
-  natija: Hisobot | null
+  natija: Report | null
   xato: string | null
   xato_kodi: number | null
 }
@@ -219,22 +219,22 @@ export interface Health {
   pdf: boolean
 }
 
-export type QarorHolati = 'korilmagan' | 'tasdiqlangan' | 'rad_etilgan'
+export type DecisionStatus = 'korilmagan' | 'tasdiqlangan' | 'rad_etilgan'
 
 /** Tahlillar tarixidagi bitta qator (GET /api/reports). */
-export interface TarixQator {
+export interface HistoryRow {
   id: string
   yaratilgan: string
   kirish_turi: string
-  daraja: Daraja
+  daraja: Severity
   kategoriya: string
   matn: string
   topilmalar: number
-  holat: QarorHolati
+  holat: DecisionStatus
   kanal: string | null
 }
 
-export interface KanalSkaner {
+export interface ChannelScan {
   id: string
   kanal: string
   limit: number
@@ -249,16 +249,16 @@ export interface KanalSkaner {
     kanal_nomi: string | null
     postlar: number
     reklama_postlar: number
-    daraja: Partial<Record<Daraja, number>>
+    daraja: Partial<Record<Severity, number>>
     qoidabuzarlik_ulushi: number
     xavf_balli: number
     qoidalar: Record<string, number>
     takroriy_shoshirish: { ibora: string; kunlar_soni: number; kunlar: string[]; postlar: string[]; izoh: string }[]
-    eng_ogir: { havola: string | null; sana: string; daraja: Daraja; qoidalar: string[]; matn: string }[]
+    eng_ogir: { havola: string | null; sana: string; daraja: Severity; qoidalar: string[]; matn: string }[]
     postlar_royxati: {
       havola: string | null
       sana: string
-      daraja: Daraja
+      daraja: Severity
       qoidalar: string[]
       reklama_ehtimoli: string
       matn: string
@@ -266,7 +266,7 @@ export interface KanalSkaner {
   } | null
 }
 
-export interface BenchmarkRejim {
+export interface BenchmarkMode {
   rejim: 'none' | 'local' | 'claude' | 'claude_only' | 'deepseek'
   nomi: string
   model: string | null
@@ -286,5 +286,5 @@ export interface BenchmarkRejim {
 export interface Benchmark {
   toplam: string
   yangilangan: string
-  rejimlar: BenchmarkRejim[]
+  rejimlar: BenchmarkMode[]
 }

@@ -6,19 +6,19 @@
 //   GET  /api/monitoring/alerts?holat&platforma&daraja -> { jami, oqilmagan, bildirishnomalar: BildirishnomaQator[] }
 //   GET  /api/monitoring/alerts/{id}          -> Bildirishnoma
 //   POST /api/monitoring/alerts/{id}  { holat?, oqilgan?, izoh? } -> Bildirishnoma
-// Server javob bermasa (yoki endpoint yo'q bo'lsa), src/mock/kuzatuv.json dagi namunalar ishlatiladi.
+// Server javob bermasa (yoki endpoint yo'q bo'lsa), src/mock/monitoring.json dagi namunalar ishlatiladi.
 // Namunadagi matnlar haqiqiy dvigateldan o'tgan: moddalar, iqtiboslar va jarimalar haqiqiy.
 
-import type { Daraja, Hisobot } from './types'
-import { DARAJA_TARTIB } from './format'
-import { norm } from './qonun'
+import type { Severity, Report } from './types'
+import { SEVERITY_ORDER } from './format'
+import { norm } from './law'
 
-export type Platforma = 'tv' | 'instagram' | 'telegram' | 'youtube' | 'tiktok' | 'sayt'
-export type BHolat = 'yangi' | 'korilmoqda' | 'tasdiqlangan' | 'rad_etilgan'
+export type Platform = 'tv' | 'instagram' | 'telegram' | 'youtube' | 'tiktok' | 'sayt'
+export type AlertStatus = 'yangi' | 'korilmoqda' | 'tasdiqlangan' | 'rad_etilgan'
 
-export interface KuzatuvManbasi {
+export interface MonitoringSource {
   id: string
-  platforma: Platforma
+  platforma: Platform
   nomi: string
   handle: string | null
   havola: string | null
@@ -35,24 +35,24 @@ export interface KuzatuvManbasi {
   qoshgan?: string | null
   qoshilgan_vaqt?: string | null
   oxirgi_xato?: string | null
-  til?: ManbaTili // videolardagi nutq tili (ASR): aralash = har videoda aniqlanadi
-  turi?: ManbaTuri // post tasnifi uchun: brend (o'z mahsuloti) | bloger | ommaviy_kanal
+  til?: SourceLanguage // videolardagi nutq tili (ASR): aralash = har videoda aniqlanadi
+  turi?: SourceKind // post tasnifi uchun: brend (o'z mahsuloti) | bloger | ommaviy_kanal
   bildirishnomalar?: number
 }
 
-export type ManbaTuri = 'brend' | 'bloger' | 'ommaviy_kanal'
-export const MANBA_TURI: Record<ManbaTuri, string> = { bloger: 'Bloger', brend: 'Brend', ommaviy_kanal: 'Ommaviy kanal' }
+export type SourceKind = 'brend' | 'bloger' | 'ommaviy_kanal'
+export const SOURCE_KIND: Record<SourceKind, string> = { bloger: 'Bloger', brend: 'Brend', ommaviy_kanal: 'Ommaviy kanal' }
 
 /** Post tasnifi (app/post_turi.py): reklama / oddiy / noaniq, sababi va dalili bilan. */
-export type PostTuri = 'reklama' | 'oddiy' | 'noaniq'
-export const POST_TURI: Record<PostTuri, string> = { reklama: 'Reklama', noaniq: 'Noaniq', oddiy: 'Oddiy post' }
-export const REKLAMA_SHAKLI: Record<string, string> = {
+export type PostKind = 'reklama' | 'oddiy' | 'noaniq'
+export const POST_KIND: Record<PostKind, string> = { reklama: 'Reklama', noaniq: 'Noaniq', oddiy: 'Oddiy post' }
+export const AD_FORMAT: Record<string, string> = {
   oz_mahsuloti: "o'z mahsuloti",
   homiylik_integratsiya: 'homiylik / integratsiya',
   hamkorlik_havola: 'hamkorlik havolasi',
 }
-export interface Tasnif {
-  turi: PostTuri
+export interface Classification {
+  turi: PostKind
   reklama_shakli: string | null
   reklama_beruvchi: string | null
   belgi_bor: boolean
@@ -61,32 +61,32 @@ export interface Tasnif {
   ishonch: number
   belgilar?: { belgi: string; iqtibos: string }[]
   manba?: 'llm' | 'qoidalar'
-  manba_turi?: ManbaTuri
+  manba_turi?: SourceKind
   muammolar?: string[]
   inspektor_turi?: 'reklama' | 'oddiy' | null
 }
 /** Inspektor tuzatgan bo'lsa uning qarori, aks holda model tasnifi. */
-export const amaldagiTur = (t?: Tasnif | null): PostTuri | null => (t ? (t.inspektor_turi ?? t.turi) : null)
+export const effectiveKind = (t?: Classification | null): PostKind | null => (t ? (t.inspektor_turi ?? t.turi) : null)
 
-export interface OddiyPost {
+export interface PlainPost {
   id: string
   vaqt: string
-  platforma: Platforma
+  platforma: Platform
   kanal: string
   post_id: string
   sana: string | null
   havola: string | null
   material_turi: Material['tur']
-  tasnif: Tasnif
+  tasnif: Classification
   kirish: { caption: string; ocr: string; transkript: string }
   inspektor_turi: 'reklama' | 'oddiy' | null
-  qayta_tahlil?: { hisobot: string; daraja: Daraja; bildirishnoma: string | null }
-  manba: KuzatuvManbasi
+  qayta_tahlil?: { hisobot: string; daraja: Severity; bildirishnoma: string | null }
+  manba: MonitoringSource
   demo?: boolean
 }
 
-export type ManbaTili = 'uz' | 'ru' | 'aralash'
-export const MANBA_TILI: Record<ManbaTili, string> = { aralash: 'Aralash (aniqlanadi)', uz: "O'zbekcha", ru: 'Ruscha' }
+export type SourceLanguage = 'uz' | 'ru' | 'aralash'
+export const SOURCE_LANGUAGE: Record<SourceLanguage, string> = { aralash: 'Aralash (aniqlanadi)', uz: "O'zbekcha", ru: 'Ruscha' }
 
 export interface Material {
   tur: 'post' | 'story' | 'reels' | 'video' | 'efir' | 'banner'
@@ -96,30 +96,30 @@ export interface Material {
   korishlar?: number | null
   boshlanish_s?: number // uzun videoda reklama qismi boshlanishi
   rasm?: string | null // kreativ yoki kadr: /api/monitoring/alerts/{id}/rasm. Matnli postda null
-  rasm_shakli?: RasmShakli
+  rasm_shakli?: ImageShape
   video_qolda?: boolean // Instagram API video faylini bermadi: caption va muqova tekshirildi, video qo'lda yuklansin
   yuklash_xatosi?: string // video/muqova yuklanmadi: har urinish sababi bilan (HTTP status, timeout, ...)
 }
 
-export interface Bildirishnoma {
+export interface Alert {
   id: string
   yaratilgan: string
-  holat: BHolat
+  holat: AlertStatus
   oqilgan: boolean
   izoh: string | null
-  manba: KuzatuvManbasi
+  manba: MonitoringSource
   material: Material
   takroriy: number // shu manbaning 30 kundagi oldingi qoidabuzarliklari
-  hisobot: Hisobot
+  hisobot: Report
   demo?: boolean // demo manbadan (DEMO_KANAL / DEMO_INSTAGRAM): haqiqiy qoidabuzarlik emas
   tahlil_rejimi?: string // "Claude" | "Lokal: <model>" | "Qoidalar" | "Qoidalar (zaxira)"
-  tasnif?: Tasnif | null // kuzatuv posti tasnifi (eski bildirishnomalarda yo'q)
+  tasnif?: Classification | null // kuzatuv posti tasnifi (eski bildirishnomalarda yo'q)
   kanal?: string // manba username (inspektor tur tuzatishi uchun)
   post_id?: string
 }
 
-export interface BildirishnomaQator extends Omit<Bildirishnoma, 'hisobot'> {
-  daraja: Daraja
+export interface AlertRow extends Omit<Alert, 'hisobot'> {
+  daraja: Severity
   sarlavha: string
   moddalar: number[]
   topilmalar: number
@@ -129,17 +129,17 @@ export interface BildirishnomaQator extends Omit<Bildirishnoma, 'hisobot'> {
   matn_boshi: string // rasm bo'lmasa kartada matn ko'rsatiladi
 }
 
-export interface BFiltr {
-  holat?: BHolat | 'faol' // faol = yangi + korilmoqda
-  platforma?: Platforma
-  daraja?: Daraja
+export interface AlertFilter {
+  holat?: AlertStatus | 'faol' // faol = yangi + korilmoqda
+  platforma?: Platform
+  daraja?: Severity
   q?: string // manba, sarlavha yoki matn bo'yicha qidiruv
   tur?: 'reklama' | 'noaniq' // post tasnifi (oddiy postlar alohida ro'yxatda)
 }
 
-export type Saralash = 'yangi' | 'ogir' | 'auditoriya'
+export type SortOrder = 'yangi' | 'ogir' | 'auditoriya'
 
-export const PLATFORMA: Record<Platforma, string> = {
+export const PLATFORM: Record<Platform, string> = {
   tv: 'Televizor',
   instagram: 'Instagram',
   telegram: 'Telegram',
@@ -157,14 +157,14 @@ export const MATERIAL: Record<Material['tur'], string> = {
   banner: 'Banner',
 }
 
-export const B_HOLAT: Record<BHolat, string> = {
+export const ALERT_STATUS: Record<AlertStatus, string> = {
   yangi: 'Yangi',
   korilmoqda: "Ko'rib chiqilmoqda",
   tasdiqlangan: 'Qoidabuzarlik tasdiqlandi',
   rad_etilgan: 'Asossiz deb topildi',
 }
 
-export const B_HOLAT_KLASS: Record<BHolat, string> = {
+export const ALERT_STATUS_CLASS: Record<AlertStatus, string> = {
   yangi: 'bg-brand-bg text-brand',
   korilmoqda: 'bg-sky-50 text-sky-800',
   tasdiqlangan: 'bg-slate-900 text-white',
@@ -173,125 +173,125 @@ export const B_HOLAT_KLASS: Record<BHolat, string> = {
 
 /** Topilmalar muhimlik tartibida: eng og'iri; tengida aniqrog'i (kam moddaga tayanadigani:
  *  "Energetik ichimlik", umumiy "aksiya taqiqi" emas). */
-export function tartibla(h: Hisobot) {
+export function rank(h: Report) {
   return [...h.topilmalar].sort(
-    (a, b) => DARAJA_TARTIB[b.daraja] - DARAJA_TARTIB[a.daraja] || a.moddalar.length - b.moddalar.length,
+    (a, b) => SEVERITY_ORDER[b.daraja] - SEVERITY_ORDER[a.daraja] || a.moddalar.length - b.moddalar.length,
   )
 }
 
 /** Bildirishnoma sarlavhasi: eng muhim topilma nomi. */
-export function sarlavha(h: Hisobot): string {
-  return tartibla(h)[0]?.nomi ?? 'Qoidabuzarlik ehtimoli'
+export function title(h: Report): string {
+  return rank(h)[0]?.nomi ?? 'Qoidabuzarlik ehtimoli'
 }
 
-export function qatorga(b: Bildirishnoma): BildirishnomaQator {
-  const { hisobot: h, ...qolgan } = b
+export function toRow(b: Alert): AlertRow {
+  const { hisobot: h, ...remaining } = b
   return {
-    ...qolgan,
+    ...remaining,
     daraja: h.daraja,
-    sarlavha: sarlavha(h),
+    sarlavha: title(h),
     moddalar: [...new Set(h.topilmalar.flatMap((t) => t.moddalar))].sort((a, b) => a - b),
     topilmalar: h.topilmalar.length,
     hisobot_id: h.id,
-    parchalar: [...new Set(tartibla(h).flatMap((t) => t.parchalar.map((p) => p.matn)))].slice(0, 4),
+    parchalar: [...new Set(rank(h).flatMap((t) => t.parchalar.map((p) => p.matn)))].slice(0, 4),
     matn_boshi: h.matn.slice(0, 240),
   }
 }
 
 // ------------------------------------------------------------------ namuna (server yo'q bo'lsa)
 
-interface NamunaFayl {
-  manbalar: (Omit<KuzatuvManbasi, 'oxirgi_tekshiruv'> & { oxirgi_daqiqa: number })[]
+interface SampleFile {
+  manbalar: (Omit<MonitoringSource, 'oxirgi_tekshiruv'> & { oxirgi_daqiqa: number })[]
   bildirishnomalar: {
     id: string
     daqiqa_oldin: number
-    holat: BHolat
+    holat: AlertStatus
     izoh: string | null
     manba: string
     material: Material
     takroriy: number
-    hisobot: Hisobot
+    hisobot: Report
   }[]
 }
 
-type Holatlar = Record<string, { holat: BHolat; oqilgan: boolean; izoh: string | null }>
-const KALIT = 'ai17_kuzatuv'
+type Statuses = Record<string, { holat: AlertStatus; oqilgan: boolean; izoh: string | null }>
+const STORAGE_KEY = 'ai17_kuzatuv'
 // Vaqtlar sahifa ochilgan paytga nisbatan: demo'da "12 daqiqa oldin" doim yangi ko'rinadi.
-const HOZIR = Date.now()
-const oldin = (daqiqa: number) => new Date(HOZIR - daqiqa * 60_000).toISOString()
+const NOW = Date.now()
+const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString()
 
-// Namunaviy kreativlar (to'qima brendlar): src/mock/kuzatuv/<id>.svg
-const RASMLAR = import.meta.glob<string>('../mock/kuzatuv/*.svg', { eager: true, query: '?url', import: 'default' })
-const namunaRasm = (id: string) => RASMLAR[`../mock/kuzatuv/${id}.svg`] ?? null
+// Namunaviy kreativlar (to'qima brendlar): src/mock/monitoring/<id>.svg
+const IMAGES = import.meta.glob<string>('../mock/monitoring/*.svg', { eager: true, query: '?url', import: 'default' })
+const sampleImage = (id: string) => IMAGES[`../mock/monitoring/${id}.svg`] ?? null
 
 /** story/reels tik, post kvadrat, efir/video yotiq (16:9), sayt banneri keng. */
-export type RasmShakli = 'tik' | 'kvadrat' | 'yotiq' | 'keng'
+export type ImageShape = 'tik' | 'kvadrat' | 'yotiq' | 'keng'
 
 /** Material turidan rasm shakli (server bermasa). */
-export function rasmShakli(m: Material): RasmShakli {
+export function imageShape(m: Material): ImageShape {
   if (m.rasm_shakli) return m.rasm_shakli
   if (m.tur === 'story' || m.tur === 'reels') return 'tik'
   if (m.tur === 'banner') return 'keng'
   return m.tur === 'post' ? 'kvadrat' : 'yotiq'
 }
 
-let namunaKesh: Promise<NamunaFayl> | null = null
-const namunaYukla = () => (namunaKesh ??= import('../mock/kuzatuv.json').then((m) => m.default as unknown as NamunaFayl))
+let sampleCache: Promise<SampleFile> | null = null
+const loadSample = () => (sampleCache ??= import('../mock/monitoring.json').then((m) => m.default as unknown as SampleFile))
 
-function holatlarOl(): Holatlar {
+function getStatuses(): Statuses {
   try {
-    return JSON.parse(localStorage.getItem(KALIT) ?? '{}') as Holatlar
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Statuses
   } catch {
     return {}
   }
 }
 
-function holatlarYoz(h: Holatlar) {
+function saveStatuses(h: Statuses) {
   try {
-    localStorage.setItem(KALIT, JSON.stringify(h))
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(h))
   } catch {
     /* saqlanmasa ham sahifa ishlaydi */
   }
 }
 
-async function namunaManbalar(): Promise<KuzatuvManbasi[]> {
-  const f = await namunaYukla()
-  return f.manbalar.map(({ oxirgi_daqiqa, ...m }) => ({ ...m, oxirgi_tekshiruv: oldin(oxirgi_daqiqa) }))
+async function sampleSources(): Promise<MonitoringSource[]> {
+  const f = await loadSample()
+  return f.manbalar.map(({ oxirgi_daqiqa, ...m }) => ({ ...m, oxirgi_tekshiruv: ago(oxirgi_daqiqa) }))
 }
 
-async function namunaBildirishnomalar(): Promise<Bildirishnoma[]> {
-  const f = await namunaYukla()
-  const manbalar = await namunaManbalar()
-  const holatlar = holatlarOl()
+async function sampleAlerts(): Promise<Alert[]> {
+  const f = await loadSample()
+  const sources = await sampleSources()
+  const statuses = getStatuses()
   // daqiqa_oldin < 0: sahifa ochilgandan keyin "keladi" (demo'da kuzatuv jonli ishlayotgani ko'rinadi).
-  const hozir = Date.now()
-  return f.bildirishnomalar.filter((b) => HOZIR - b.daqiqa_oldin * 60_000 <= hozir).map((b) => {
-    const s = holatlar[b.id]
-    const yaratilgan = oldin(b.daqiqa_oldin)
+  const now = Date.now()
+  return f.bildirishnomalar.filter((b) => NOW - b.daqiqa_oldin * 60_000 <= now).map((b) => {
+    const s = statuses[b.id]
+    const created = ago(b.daqiqa_oldin)
     return {
       id: b.id,
-      yaratilgan,
+      yaratilgan: created,
       holat: s?.holat ?? b.holat,
       oqilgan: s?.oqilgan ?? b.holat !== 'yangi',
       izoh: s?.izoh !== undefined ? s.izoh : b.izoh,
-      manba: manbalar.find((m) => m.id === b.manba)!,
-      material: { ...b.material, rasm: namunaRasm(b.id) },
+      manba: sources.find((m) => m.id === b.manba)!,
+      material: { ...b.material, rasm: sampleImage(b.id) },
       takroriy: b.takroriy,
-      hisobot: { ...structuredClone(b.hisobot), yaratilgan, dalil: { ...b.hisobot.dalil, olingan_vaqt: yaratilgan } },
+      hisobot: { ...structuredClone(b.hisobot), yaratilgan: created, dalil: { ...b.hisobot.dalil, olingan_vaqt: created } },
     }
   })
 }
 
 /** Natija sahifasi namunadagi hisobotni ochishi uchun (`namuna-kz-001`). */
-export async function kuzatuvHisoboti(id: string): Promise<Hisobot | null> {
-  const b = (await namunaBildirishnomalar()).find((x) => x.hisobot.id === id)
+export async function monitoringReport(id: string): Promise<Report | null> {
+  const b = (await sampleAlerts()).find((x) => x.hisobot.id === id)
   return b ? b.hisobot : null
 }
 
 // ------------------------------------------------------------------ server, zaxira bilan
 
 /** Endpoint yo'q yoki server ishlamayapti: namunaga o'tamiz. Boshqa xato (500) ko'rsatiladi. */
-async function serverdan<T>(url: string, init?: RequestInit): Promise<T | null> {
+async function fromServer<T>(url: string, init?: RequestInit): Promise<T | null> {
   let res: Response
   try {
     res = await fetch(url, init)
@@ -303,86 +303,86 @@ async function serverdan<T>(url: string, init?: RequestInit): Promise<T | null> 
   return (await res.json()) as T
 }
 
-const YANGILANDI = 'kuzatuv:yangilandi'
-const xabarBer = () => window.dispatchEvent(new Event(YANGILANDI))
+const UPDATED_EVENT = 'kuzatuv:yangilandi'
+const notify = () => window.dispatchEvent(new Event(UPDATED_EVENT))
 
-export function filtrla(qatorlar: BildirishnomaQator[], f: BFiltr) {
-  return qatorlar.filter(
+export function filterAlerts(rows: AlertRow[], f: AlertFilter) {
+  return rows.filter(
     (b) =>
       (!f.holat || (f.holat === 'faol' ? b.holat === 'yangi' || b.holat === 'korilmoqda' : b.holat === f.holat)) &&
       (!f.platforma || b.manba.platforma === f.platforma) &&
       (!f.daraja || b.daraja === f.daraja) &&
-      (!f.tur || amaldagiTur(b.tasnif) === f.tur) &&
+      (!f.tur || effectiveKind(b.tasnif) === f.tur) &&
       (!f.q || norm([b.manba.nomi, b.manba.handle, b.sarlavha, b.matn_boshi, ...b.parchalar].join(' ')).includes(norm(f.q.trim()))),
   )
 }
 
-export function saralash(qatorlar: BildirishnomaQator[], s: Saralash) {
-  const q = [...qatorlar]
-  if (s === 'ogir') q.sort((a, b) => DARAJA_TARTIB[b.daraja] - DARAJA_TARTIB[a.daraja] || b.topilmalar - a.topilmalar)
+export function sortAlerts(rows: AlertRow[], s: SortOrder) {
+  const q = [...rows]
+  if (s === 'ogir') q.sort((a, b) => SEVERITY_ORDER[b.daraja] - SEVERITY_ORDER[a.daraja] || b.topilmalar - a.topilmalar)
   if (s === 'auditoriya') q.sort((a, b) => (b.material.korishlar ?? b.manba.auditoriya ?? 0) - (a.material.korishlar ?? a.manba.auditoriya ?? 0))
   return q // 'yangi': serverdan kelgan tartib
 }
 
-export interface BRoyxat {
-  bildirishnomalar: BildirishnomaQator[]
+export interface AlertList {
+  bildirishnomalar: AlertRow[]
   namuna: boolean
 }
 
 /** Hamma bildirishnomalar (yangisi birinchi). Filtrlash sahifada: sonlar tablarda ham kerak. */
-export async function bildirishnomalarOl(): Promise<BRoyxat> {
-  const s = await serverdan<{ bildirishnomalar: BildirishnomaQator[] }>('/api/monitoring/alerts?limit=200')
-  const qatorlar = s ? s.bildirishnomalar : (await namunaBildirishnomalar()).map(qatorga)
-  qatorlar.sort((a, b) => b.yaratilgan.localeCompare(a.yaratilgan))
-  return { bildirishnomalar: qatorlar, namuna: !s }
+export async function getAlerts(): Promise<AlertList> {
+  const s = await fromServer<{ bildirishnomalar: AlertRow[] }>('/api/monitoring/alerts?limit=200')
+  const rows = s ? s.bildirishnomalar : (await sampleAlerts()).map(toRow)
+  rows.sort((a, b) => b.yaratilgan.localeCompare(a.yaratilgan))
+  return { bildirishnomalar: rows, namuna: !s }
 }
 
-export async function bildirishnomaOl(id: string): Promise<{ data: Bildirishnoma | null; namuna: boolean }> {
-  const s = await serverdan<Bildirishnoma>(`/api/monitoring/alerts/${encodeURIComponent(id)}`)
+export async function getAlert(id: string): Promise<{ data: Alert | null; namuna: boolean }> {
+  const s = await fromServer<Alert>(`/api/monitoring/alerts/${encodeURIComponent(id)}`)
   if (s) return { data: s, namuna: false }
-  return { data: (await namunaBildirishnomalar()).find((b) => b.id === id) ?? null, namuna: true }
+  return { data: (await sampleAlerts()).find((b) => b.id === id) ?? null, namuna: true }
 }
 
-export async function manbalarOl(): Promise<{ data: KuzatuvManbasi[]; namuna: boolean }> {
-  const s = await serverdan<KuzatuvManbasi[]>('/api/monitoring/sources')
-  return s ? { data: s, namuna: false } : { data: await namunaManbalar(), namuna: true }
+export async function getSources(): Promise<{ data: MonitoringSource[]; namuna: boolean }> {
+  const s = await fromServer<MonitoringSource[]>('/api/monitoring/sources')
+  return s ? { data: s, namuna: false } : { data: await sampleSources(), namuna: true }
 }
 
 /** Holat yoki o'qilganlikni o'zgartirish. Namunada brauzerda saqlanadi. */
-export async function bildirishnomaYangila(
-  b: Bildirishnoma,
-  o: Partial<Pick<Bildirishnoma, 'holat' | 'oqilgan' | 'izoh'>>,
-  namuna: boolean,
-): Promise<Bildirishnoma> {
-  let natija: Bildirishnoma
-  if (namuna) {
-    natija = { ...b, ...o }
-    const h = holatlarOl()
-    h[b.id] = { holat: natija.holat, oqilgan: natija.oqilgan, izoh: natija.izoh }
-    holatlarYoz(h)
+export async function updateAlert(
+  b: Alert,
+  o: Partial<Pick<Alert, 'holat' | 'oqilgan' | 'izoh'>>,
+  sample: boolean,
+): Promise<Alert> {
+  let result: Alert
+  if (sample) {
+    result = { ...b, ...o }
+    const h = getStatuses()
+    h[b.id] = { holat: result.holat, oqilgan: result.oqilgan, izoh: result.izoh }
+    saveStatuses(h)
   } else {
-    const s = await serverdan<Bildirishnoma>(`/api/monitoring/alerts/${encodeURIComponent(b.id)}`, {
+    const s = await fromServer<Alert>(`/api/monitoring/alerts/${encodeURIComponent(b.id)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(o),
     })
     if (!s) throw new Error("Server bilan aloqa yo'q")
-    natija = s
+    result = s
   }
-  xabarBer()
-  return natija
+  notify()
+  return result
 }
 
-export async function hammasiniOqilganQil(qatorlar: BildirishnomaQator[], namuna: boolean) {
-  const oqilmagan = qatorlar.filter((q) => !q.oqilgan)
-  if (namuna) {
-    const h = holatlarOl()
-    for (const q of oqilmagan) h[q.id] = { holat: q.holat, oqilgan: true, izoh: q.izoh }
-    holatlarYoz(h)
+export async function markAllRead(rows: AlertRow[], sample: boolean) {
+  const unread = rows.filter((q) => !q.oqilgan)
+  if (sample) {
+    const h = getStatuses()
+    for (const q of unread) h[q.id] = { holat: q.holat, oqilgan: true, izoh: q.izoh }
+    saveStatuses(h)
   } else {
     await Promise.all(
-      oqilmagan.map((q) =>
-        serverdan(`/api/monitoring/alerts/${encodeURIComponent(q.id)}`, {
+      unread.map((q) =>
+        fromServer(`/api/monitoring/alerts/${encodeURIComponent(q.id)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ oqilgan: true }),
@@ -390,11 +390,11 @@ export async function hammasiniOqilganQil(qatorlar: BildirishnomaQator[], namuna
       ),
     )
   }
-  xabarBer()
+  notify()
 }
 
 /** GET /api/monitoring/status: kuzatuvchi ishlayaptimi, oxirgi va keyingi tekshiruv, oxirgi tekshiruv natijasi. */
-export interface KuzatuvHolati {
+export interface MonitoringStatus {
   ishlayapti: boolean
   oxirgi_tekshiruv: string | null
   keyingi: string | null
@@ -413,19 +413,19 @@ export interface KuzatuvHolati {
 }
 
 /** Serverdan holat; server yo'q bo'lsa null (namuna raqami ko'rsatilmaydi). */
-export const kuzatuvHolatiOl = () => serverdan<KuzatuvHolati>('/api/monitoring/status')
+export const getMonitoringStatus = () => fromServer<MonitoringStatus>('/api/monitoring/status')
 
 /** "Manbalarni tekshirish" tugmasi: har manbadan eng so'nggi `har` ta post, fonda. Bir post faqat bir marta
  *  tekshiriladi (server seen.json). Tekshiruv allaqachon ketayotgan bo'lsa xato (409) matni qaytadi. */
-export const tekshiruvniBoshla = (har = 1) => tekshiruvSorovi(`/api/monitoring/poll?limit=${har}&fon=true`)
+export const startScan = (perSource = 1) => scanRequest(`/api/monitoring/poll?limit=${perSource}&fon=true`)
 
 /** Ketayotgan tekshiruvni to'xtatish: hozir tahlil qilinayotgan post tugaydi, qolganlari keyingi tekshiruvda. */
-export const tekshiruvniToxtat = () => tekshiruvSorovi('/api/monitoring/poll/stop')
+export const stopScan = () => scanRequest('/api/monitoring/poll/stop')
 
-async function tekshiruvSorovi(url: string): Promise<void> {
+async function scanRequest(url: string): Promise<void> {
   const res = await fetch(url, { method: 'POST' })
   if (res.ok) {
-    xabarBer()
+    notify()
     return
   }
   let d: unknown = null
@@ -439,47 +439,47 @@ async function tekshiruvSorovi(url: string): Promise<void> {
 }
 
 /** Bildirishnomalar o'zgarganda (o'qildi, holat) chaqiriladi: sarlavhadagi qo'ng'iroqcha yangilanadi. */
-export function yangilanishniKuzat(fn: () => void) {
-  window.addEventListener(YANGILANDI, fn)
-  return () => window.removeEventListener(YANGILANDI, fn)
+export function onAlertsUpdated(fn: () => void) {
+  window.addEventListener(UPDATED_EVENT, fn)
+  return () => window.removeEventListener(UPDATED_EVENT, fn)
 }
 
 // ------------------------------------------------------------------ manbalarni boshqarish (admin)
 // Serverda ADMIN_TOKEN bo'lsa, o'zgartirish shu kalit bilan (brauzerda saqlanadi); bo'lmasa kalitsiz. O'qish ochiq.
 
-const ADMIN_KALIT = 'ai17_admin_kalit'
-const ADMIN_ISM = 'ai17_admin_ism'
+const ADMIN_KEY = 'ai17_admin_kalit'
+const ADMIN_NAME = 'ai17_admin_ism'
 
-export function adminOl(): { kalit: string; ism: string } {
+export function getAdmin(): { key: string; name: string } {
   try {
-    return { kalit: localStorage.getItem(ADMIN_KALIT) ?? '', ism: localStorage.getItem(ADMIN_ISM) ?? '' }
+    return { key: localStorage.getItem(ADMIN_KEY) ?? '', name: localStorage.getItem(ADMIN_NAME) ?? '' }
   } catch {
-    return { kalit: '', ism: '' }
+    return { key: '', name: '' }
   }
 }
 
-export function adminSaqla(kalit: string, ism: string) {
+export function saveAdmin(key: string, name: string) {
   try {
-    localStorage.setItem(ADMIN_KALIT, kalit)
-    localStorage.setItem(ADMIN_ISM, ism)
+    localStorage.setItem(ADMIN_KEY, key)
+    localStorage.setItem(ADMIN_NAME, name)
   } catch {
     /* saqlanmasa ham shu sessiyada ishlaydi */
   }
 }
 
-export interface ManbaJavob {
-  manba: KuzatuvManbasi
+export interface SourceResponse {
+  manba: MonitoringSource
   ogohlantirish?: string | null
 }
 
-async function adminSorov(url: string, method: string, body?: unknown): Promise<ManbaJavob> {
-  const { kalit, ism } = adminOl()
+async function adminRequest(url: string, method: string, body?: unknown): Promise<SourceResponse> {
+  const { key, name } = getAdmin()
   const res = await fetch(url, {
     method,
     headers: {
       'Content-Type': 'application/json',
-      ...(kalit ? { Authorization: `Bearer ${kalit}` } : {}),
-      ...(ism ? { 'X-Admin-Ism': encodeURIComponent(ism) } : {}),
+      ...(key ? { Authorization: `Bearer ${key}` } : {}),
+      ...(name ? { 'X-Admin-Ism': encodeURIComponent(name) } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
@@ -493,49 +493,49 @@ async function adminSorov(url: string, method: string, body?: unknown): Promise<
     const d = (data as { detail?: unknown } | null)?.detail
     throw new Error(typeof d === 'string' ? d : `Server xatosi (${res.status})`)
   }
-  xabarBer()
-  return data as ManbaJavob
+  notify()
+  return data as SourceResponse
 }
 
-export const manbaQosh = (b: {
+export const addSource = (b: {
   platforma: 'telegram' | 'instagram'
   username: string
   izoh?: string
-  til?: ManbaTili
-  turi?: ManbaTuri
+  til?: SourceLanguage
+  turi?: SourceKind
 }) =>
-  adminSorov('/api/monitoring/sources', 'POST', { ...b, qoshgan: adminOl().ism || undefined })
+  adminRequest('/api/monitoring/sources', 'POST', { ...b, qoshgan: getAdmin().name || undefined })
 
-export const manbaYangila = (
+export const updateSource = (
   id: string,
-  o: { faol?: boolean; izoh?: string; nom?: string; til?: ManbaTili; turi?: ManbaTuri },
+  o: { faol?: boolean; izoh?: string; nom?: string; til?: SourceLanguage; turi?: SourceKind },
 ) =>
-  adminSorov(`/api/monitoring/sources/${encodeURIComponent(id)}`, 'PATCH', { ...o, qoshgan: adminOl().ism || undefined })
+  adminRequest(`/api/monitoring/sources/${encodeURIComponent(id)}`, 'PATCH', { ...o, qoshgan: getAdmin().name || undefined })
 
-export const manbaOchir = (id: string) => adminSorov(`/api/monitoring/sources/${encodeURIComponent(id)}`, 'DELETE')
+export const deleteSource = (id: string) => adminRequest(`/api/monitoring/sources/${encodeURIComponent(id)}`, 'DELETE')
 
 // ------------------------------------------------------------------ post tasnifi: oddiy postlar va inspektor tuzatishi
 
 /** "Oddiy postlar": tasnif bo'yicha reklama emas, tahlil qilinmagan (sababi bilan). Server yo'q bo'lsa bo'sh. */
-export async function oddiyPostlarOl(): Promise<OddiyPost[]> {
-  return (await serverdan<OddiyPost[]>('/api/monitoring/posts?turi=oddiy&limit=200')) ?? []
+export async function getPlainPosts(): Promise<PlainPost[]> {
+  return (await fromServer<PlainPost[]>('/api/monitoring/posts?turi=oddiy&limit=200')) ?? []
 }
 
 /** Inspektor: "Bu reklama" / "Bu oddiy post". Audit logga va baholash to'plamiga yoziladi. */
-export async function postTuriniOzgartir(p: {
-  platforma: Platforma
+export async function setPostKind(p: {
+  platforma: Platform
   kanal: string
   post_id: string
   turi: 'reklama' | 'oddiy'
 }): Promise<{ oldingi: string | null; yangi: string; tahlil: boolean }> {
-  const { ism } = adminOl()
+  const { name } = getAdmin()
   const res = await fetch('/api/monitoring/posts/turi', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(ism ? { 'X-Admin-Ism': encodeURIComponent(ism) } : {}) },
+    headers: { 'Content-Type': 'application/json', ...(name ? { 'X-Admin-Ism': encodeURIComponent(name) } : {}) },
     body: JSON.stringify(p),
   })
   const d = (await res.json().catch(() => null)) as { detail?: unknown } | null
   if (!res.ok) throw new Error(typeof d?.detail === 'string' ? d.detail : `Server xatosi (${res.status})`)
-  xabarBer()
+  notify()
   return d as unknown as { oldingi: string | null; yangi: string; tahlil: boolean }
 }

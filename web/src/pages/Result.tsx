@@ -1,77 +1,77 @@
 // Natija ekrani: daraja, belgilangan matn (yoki rasm, video), topilma kartalari, eslatmalar, dalil.
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
-import { BelgilanganMatn } from '../components/BelgilanganMatn'
-import { DarajaBelgi } from '../components/DarajaBelgi'
-import { Iqtiboslar } from '../components/Iqtiboslar'
-import { RasmKorinish } from '../components/RasmKorinish'
-import { Taxminlar } from '../components/Taxminlar'
-import { TopilmaKarta } from '../components/TopilmaKarta'
-import { Card, Sarlavha, XatoBlok, Yuklanmoqda } from '../components/ui'
-import { VideoKadrlar } from '../components/VideoKadrlar'
-import { hisobotOl, htmlManzil, isNamuna, metaOl, pdfManzil, qarorYubor, rasmManzil } from '../lib/api'
-import { jarimaBhm, jarimaSom, KIRISH_TURI, LLM_REJIM, sana, son, TIL, vaqt } from '../lib/format'
+import { HighlightedText } from '../components/HighlightedText'
+import { SeverityBadge } from '../components/SeverityBadge'
+import { Quotes } from '../components/Quotes'
+import { ImageView } from '../components/ImageView'
+import { UnverifiedGuesses } from '../components/UnverifiedGuesses'
+import { FindingCard } from '../components/FindingCard'
+import { Card, SectionTitle, ErrorBlock, Loading } from '../components/ui'
+import { VideoFrames } from '../components/VideoFrames'
+import { getReport, htmlUrl, isSample, getMeta, pdfUrl, submitDecision, imageUrl } from '../lib/api'
+import { fineBhm, fineSom, INPUT_KIND, LLM_MODE, date, num, LANGUAGE, time } from '../lib/format'
 import type { Meta } from '../lib/mock'
-import type { Hisobot, Qaror } from '../lib/types'
-import { claudeOqidi } from '../lib/video'
+import type { Report, Decision } from '../lib/types'
+import { claudeRead } from '../lib/video'
 
 /** Boshqa hisobotga o'tilganda holat yangidan boshlansin: key={id}. */
-export function NatijaSahifa() {
+export function ResultPage() {
   const { id = '' } = useParams()
-  const state = useLocation().state as { hisobot?: Hisobot } | null
-  const tayyor = state?.hisobot?.id === id ? state.hisobot : null
-  return <Natija key={id} id={id} boshlangich={tayyor} />
+  const state = useLocation().state as { report?: Report } | null
+  const ready = state?.report?.id === id ? state.report : null
+  return <ResultView key={id} id={id} initial={ready} />
 }
 
-function Natija({ id, boshlangich }: { id: string; boshlangich: Hisobot | null }) {
-  const [hisobot, setHisobot] = useState<Hisobot | null>(boshlangich)
-  const [xato, setXato] = useState<string | null>(null)
+function ResultView({ id, initial }: { id: string; initial: Report | null }) {
+  const [report, setReport] = useState<Report | null>(initial)
+  const [error, setError] = useState<string | null>(null)
   const [meta, setMeta] = useState<Meta | null>(null)
-  const [tanlangan, setTanlangan] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
 
   useEffect(() => {
-    if (boshlangich) return
-    let bekor = false
-    hisobotOl(id)
-      .then((h) => !bekor && setHisobot(h))
-      .catch((e) => !bekor && setXato(e instanceof Error ? e.message : String(e)))
+    if (initial) return
+    let cancelled = false
+    getReport(id)
+      .then((h) => !cancelled && setReport(h))
+      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : String(e)))
     return () => {
-      bekor = true
+      cancelled = true
     }
-  }, [id, boshlangich])
+  }, [id, initial])
 
   useEffect(() => {
     window.scrollTo(0, 0)
-    metaOl().then(setMeta)
+    getMeta().then(setMeta)
   }, [])
 
-  const tanla = useCallback((tid: string) => {
-    setTanlangan((eski) => (eski === tid ? null : tid))
-    document.getElementById(`topilma-${tid}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  const select = useCallback((findingId: string) => {
+    setSelected((old) => (old === findingId ? null : findingId))
+    document.getElementById(`topilma-${findingId}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }, [])
 
-  if (xato)
+  if (error)
     return (
       <div className="mx-auto max-w-xl space-y-4 py-10">
-        <XatoBlok sarlavha="Hisobotni ochib bo'lmadi">{xato}</XatoBlok>
+        <ErrorBlock title="Hisobotni ochib bo'lmadi">{error}</ErrorBlock>
         <Link to="/tekshirish" className="inline-block font-medium text-brand hover:underline">
           ← Yangi tekshiruv
         </Link>
       </div>
     )
-  if (!hisobot) return <Yuklanmoqda />
+  if (!report) return <Loading />
 
-  const h = hisobot
-  const namuna = isNamuna(h.id)
-  const kategoriyaNomi = meta?.kategoriyalar.find((k) => k.id === h.kategoriya)?.nomi ?? h.kategoriya
-  const kanalTuriNomi = h.kanal_turi ? (meta?.kanal_turlari[h.kanal_turi] ?? h.kanal_turi) : null
-  const qarorlar = new Map(h.korib_chiqish.map((k) => [k.topilma, k])) // oxirgi qaror
-  const korildi = h.topilmalar.filter((t) => qarorlar.has(t.id)).length
-  const rasmBor = Boolean(h.ocr || h.dalil.fayl)
-  const claude = claudeOqidi(h)
+  const h = report
+  const sample = isSample(h.id)
+  const categoryName = meta?.kategoriyalar.find((k) => k.id === h.kategoriya)?.nomi ?? h.kategoriya
+  const channelKindName = h.kanal_turi ? (meta?.kanal_turlari[h.kanal_turi] ?? h.kanal_turi) : null
+  const decisions = new Map(h.korib_chiqish.map((k) => [k.topilma, k])) // oxirgi qaror
+  const seen = h.topilmalar.filter((t) => decisions.has(t.id)).length
+  const hasImage = Boolean(h.ocr || h.dalil.fayl)
+  const claude = claudeRead(h)
 
-  async function qarorBer(topilma: string, qaror: Qaror, izoh?: string) {
-    setHisobot(await qarorYubor(h, topilma, qaror, izoh))
+  async function decide(finding: string, decision: Decision, note?: string) {
+    setReport(await submitDecision(h, finding, decision, note))
   }
 
   return (
@@ -82,23 +82,23 @@ function Natija({ id, boshlangich }: { id: string; boshlangich: Hisobot | null }
           ← Yangi tekshiruv
         </Link>
         <div className="flex items-center gap-2">
-          {namuna && <span className="hidden text-xs text-slate-500 sm:inline">Namuna: PDF server bilan ishlaydi</span>}
+          {sample && <span className="hidden text-xs text-slate-500 sm:inline">Namuna: PDF server bilan ishlaydi</span>}
           <a
-            href={namuna ? undefined : htmlManzil(h.id)}
+            href={sample ? undefined : htmlUrl(h.id)}
             target="_blank"
             rel="noreferrer"
-            aria-disabled={namuna}
+            aria-disabled={sample}
             className={`rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold ${
-              namuna ? 'pointer-events-none opacity-40' : 'hover:bg-slate-50'
+              sample ? 'pointer-events-none opacity-40' : 'hover:bg-slate-50'
             }`}
           >
             Chop etish
           </a>
           <a
-            href={namuna ? undefined : pdfManzil(h.id)}
-            aria-disabled={namuna}
+            href={sample ? undefined : pdfUrl(h.id)}
+            aria-disabled={sample}
             className={`rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white ${
-              namuna ? 'pointer-events-none opacity-40' : 'hover:bg-brand-hover'
+              sample ? 'pointer-events-none opacity-40' : 'hover:bg-brand-hover'
             }`}
           >
             PDF yuklab olish
@@ -108,17 +108,17 @@ function Natija({ id, boshlangich }: { id: string; boshlangich: Hisobot | null }
 
       {/* Daraja, kategoriya, jami jarima */}
       <Card className="flex flex-wrap items-center gap-x-8 gap-y-5">
-        <DarajaBelgi daraja={h.daraja} katta />
+        <SeverityBadge severity={h.daraja} large />
         <dl className="grid min-w-56 flex-1 grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
           <dt className="text-slate-500">Kategoriya</dt>
-          <dd className="font-medium">{kategoriyaNomi}</dd>
+          <dd className="font-medium">{categoryName}</dd>
           <dt className="text-slate-500">Topilmalar</dt>
           <dd className="font-medium">
             {h.topilmalar.length} ta
             {h.topilmalar.length > 0 && (
               <span className="font-normal text-slate-500">
                 {' '}
-                · inspektor ko'rdi: {korildi}/{h.topilmalar.length}
+                · inspektor ko'rdi: {seen}/{h.topilmalar.length}
               </span>
             )}
           </dd>
@@ -127,7 +127,7 @@ function Natija({ id, boshlangich }: { id: string; boshlangich: Hisobot | null }
               <dt className="text-slate-500">Kanal</dt>
               <dd className="font-medium">
                 {h.kanal}
-                {kanalTuriNomi && <span className="font-normal text-slate-500"> · {kanalTuriNomi}</span>}
+                {channelKindName && <span className="font-normal text-slate-500"> · {channelKindName}</span>}
               </dd>
             </>
           )}
@@ -135,8 +135,8 @@ function Natija({ id, boshlangich }: { id: string; boshlangich: Hisobot | null }
         {h.sanksiya && (
           <div className="sm:text-right">
             <div className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Taxminiy jarima</div>
-            <div className="text-2xl font-extrabold tabular-nums">{jarimaSom(h.sanksiya)}</div>
-            <div className="text-sm text-slate-500">{jarimaBhm(h.sanksiya)} · 47-modda</div>
+            <div className="text-2xl font-extrabold tabular-nums">{fineSom(h.sanksiya)}</div>
+            <div className="text-sm text-slate-500">{fineBhm(h.sanksiya)} · 47-modda</div>
           </div>
         )}
       </Card>
@@ -169,7 +169,7 @@ function Natija({ id, boshlangich }: { id: string; boshlangich: Hisobot | null }
         <div className="space-y-5 lg:sticky lg:top-20 lg:self-start">
           <Card>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <Sarlavha>{KIRISH_TURI[h.kirish_turi] ?? h.kirish_turi}</Sarlavha>
+              <SectionTitle>{INPUT_KIND[h.kirish_turi] ?? h.kirish_turi}</SectionTitle>
               {claude && (
                 <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-semibold text-violet-800">
                   Matnni Claude o'qidi
@@ -179,18 +179,18 @@ function Natija({ id, boshlangich }: { id: string; boshlangich: Hisobot | null }
 
             {h.video && (
               <div className="mb-5">
-                <VideoKadrlar hisobot={h} tanlangan={tanlangan} tanla={tanla} />
+                <VideoFrames report={h} selected={selected} select={select} />
               </div>
             )}
-            {rasmBor && !h.video && (
+            {hasImage && !h.video && (
               <div className="mb-5">
-                <RasmKorinish hisobot={h} src={rasmManzil(h.id)} tanlangan={tanlangan} tanla={tanla} />
+                <ImageView report={h} src={imageUrl(h.id)} selected={selected} select={select} />
               </div>
             )}
 
-            {(rasmBor || h.video) && <Sarlavha className="mb-2">Tahlil qilingan matn</Sarlavha>}
+            {(hasImage || h.video) && <SectionTitle className="mb-2">Tahlil qilingan matn</SectionTitle>}
             {h.matn.trim() ? (
-              <BelgilanganMatn hisobot={h} tanlangan={tanlangan} tanla={tanla} />
+              <HighlightedText report={h} selected={selected} select={select} />
             ) : (
               <p className="text-sm text-slate-500">Matn topilmadi.</p>
             )}
@@ -212,27 +212,27 @@ function Natija({ id, boshlangich }: { id: string; boshlangich: Hisobot | null }
             </div>
           ) : (
             h.topilmalar.map((t) => (
-              <TopilmaKarta
+              <FindingCard
                 key={t.id}
-                topilma={t}
-                qaror={qarorlar.get(t.id)}
-                tanlangan={tanlangan === t.id}
-                tanla={() => setTanlangan(t.id)}
-                qarorBer={(q, iz) => qarorBer(t.id, q, iz)}
+                finding={t}
+                decision={decisions.get(t.id)}
+                selected={selected === t.id}
+                select={() => setSelected(t.id)}
+                decide={(d, note) => decide(t.id, d, note)}
               />
             ))
           )}
 
-          <Taxminlar taxminlar={h.taxminlar} />
+          <UnverifiedGuesses guesses={h.taxminlar} />
 
           {h.eslatmalar.length > 0 && (
             <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-100 p-5">
-              <Sarlavha>Eslatmalar · topilma emas, inspektor e'tiboriga</Sarlavha>
+              <SectionTitle>Eslatmalar · topilma emas, inspektor e'tiboriga</SectionTitle>
               {h.eslatmalar.map((e) => (
                 <div key={e.id} id={`topilma-${e.id}`} className="scroll-mt-24 space-y-2">
                   <h3 className="font-semibold text-slate-800">{e.nomi}</h3>
                   <p className="text-sm leading-relaxed text-slate-700">{e.matn}</p>
-                  <Iqtiboslar iqtiboslar={e.iqtiboslar} />
+                  <Quotes quotes={e.iqtiboslar} />
                 </div>
               ))}
             </div>
@@ -242,16 +242,16 @@ function Natija({ id, boshlangich }: { id: string; boshlangich: Hisobot | null }
 
       {/* Dalil va tahlil ma'lumoti */}
       <Card>
-        <Sarlavha className="mb-3">Dalil va tahlil</Sarlavha>
+        <SectionTitle className="mb-3">Dalil va tahlil</SectionTitle>
         <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
           <dt className="text-slate-500">Sana</dt>
           <dd>
-            {sana(h.sana)} <span className="text-slate-500">({h.sana_manbasi})</span>
+            {date(h.sana)} <span className="text-slate-500">({h.sana_manbasi})</span>
           </dd>
           <dt className="text-slate-500">Kanal</dt>
           <dd>
             {h.kanal ?? '—'}
-            {kanalTuriNomi && <span className="text-slate-500"> · {kanalTuriNomi}</span>}
+            {channelKindName && <span className="text-slate-500"> · {channelKindName}</span>}
           </dd>
           {h.dalil.havola && (
             <>
@@ -260,11 +260,11 @@ function Natija({ id, boshlangich }: { id: string; boshlangich: Hisobot | null }
                 <a href={h.dalil.havola} target="_blank" rel="noreferrer noopener" className="break-all text-brand underline">
                   {h.dalil.havola}
                 </a>
-                {h.dalil.post_sanasi && <span className="text-slate-500"> · post: {vaqt(h.dalil.post_sanasi)}</span>}
+                {h.dalil.post_sanasi && <span className="text-slate-500"> · post: {time(h.dalil.post_sanasi)}</span>}
                 {h.dalil.korishlar !== undefined && h.dalil.korishlar !== null && (
                   <span className="text-slate-500">
                     {' '}
-                    · {typeof h.dalil.korishlar === 'number' ? son(h.dalil.korishlar) : h.dalil.korishlar} ko'rish
+                    · {typeof h.dalil.korishlar === 'number' ? num(h.dalil.korishlar) : h.dalil.korishlar} ko'rish
                   </span>
                 )}
               </dd>
@@ -273,11 +273,11 @@ function Natija({ id, boshlangich }: { id: string; boshlangich: Hisobot | null }
           <dt className="text-slate-500">SHA-256</dt>
           <dd className="font-mono text-xs break-all">{h.dalil.sha256}</dd>
           <dt className="text-slate-500">Dalil olingan</dt>
-          <dd>{vaqt(h.dalil.olingan_vaqt)}</dd>
+          <dd>{time(h.dalil.olingan_vaqt)}</dd>
           <dt className="text-slate-500">Tahlil</dt>
           <dd>
-            {vaqt(h.yaratilgan)} · {Math.round(h.vaqt_ms)} ms · til: {TIL[h.til] ?? h.til} · rejim:{' '}
-            {h.rejim.provayder ?? LLM_REJIM[h.rejim.llm] ?? h.rejim.llm}
+            {time(h.yaratilgan)} · {Math.round(h.vaqt_ms)} ms · til: {LANGUAGE[h.til] ?? h.til} · rejim:{' '}
+            {h.rejim.provayder ?? LLM_MODE[h.rejim.llm] ?? h.rejim.llm}
             {h.rejim.model && <span className="text-slate-500"> (kategoriya: {h.rejim.model})</span>}
           </dd>
           {(h.matn_manbasi || h.rejim.chetga_chiqdi !== undefined) && (

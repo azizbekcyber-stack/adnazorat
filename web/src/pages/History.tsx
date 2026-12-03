@@ -1,70 +1,70 @@
 // Tahlillar tarixi: oldingi tekshiruvlar jadvali, filtrlar bilan. Qator bosilsa Natija ekrani ochiladi.
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { DarajaBelgi } from '../components/DarajaBelgi'
-import { BoshHolat, Card, INPUT, Tugma, XatoBlok, Yuklanmoqda } from '../components/ui'
-import { metaOl, tarixOl, type TarixFiltr } from '../lib/api'
-import { KIRISH_TURI, QAROR_HOLATI, vaqt } from '../lib/format'
+import { SeverityBadge } from '../components/SeverityBadge'
+import { EmptyState, Card, INPUT, Button, ErrorBlock, Loading } from '../components/ui'
+import { getMeta, getHistory, type HistoryFilter } from '../lib/api'
+import { INPUT_KIND, DECISION_STATUS, time } from '../lib/format'
 import type { Meta } from '../lib/mock'
-import type { TarixQator } from '../lib/types'
+import type { HistoryRow } from '../lib/types'
 
 const LIMIT = 25
 
-const HOLAT_KLASS: Record<string, string> = {
+const STATUS_CLASS: Record<string, string> = {
   korilmagan: 'bg-slate-100 text-slate-600',
   tasdiqlangan: 'bg-slate-900 text-white',
   rad_etilgan: 'bg-slate-200 text-slate-600',
 }
 
-export function Tarix() {
+export function HistoryPage() {
   const navigate = useNavigate()
-  const [f, setF] = useState<TarixFiltr>({})
-  const [qatorlar, setQatorlar] = useState<TarixQator[] | null>(null)
-  const [jami, setJami] = useState<number | null>(null)
-  const [xato, setXato] = useState<string | null>(null)
-  const [yana, setYana] = useState(false)
+  const [f, setF] = useState<HistoryFilter>({})
+  const [rows, setRows] = useState<HistoryRow[] | null>(null)
+  const [total, setTotal] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [meta, setMeta] = useState<Meta | null>(null)
 
   useEffect(() => {
-    metaOl().then(setMeta)
+    getMeta().then(setMeta)
   }, [])
 
   useEffect(() => {
-    let bekor = false
-    tarixOl(f, LIMIT, 0)
+    let cancelled = false
+    getHistory(f, LIMIT, 0)
       .then((r) => {
-        if (bekor) return
-        setQatorlar(r.qatorlar)
-        setJami(r.jami)
-        setXato(null)
+        if (cancelled) return
+        setRows(r.qatorlar)
+        setTotal(r.jami)
+        setError(null)
       })
-      .catch((e) => !bekor && setXato(e instanceof Error ? e.message : String(e)))
+      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : String(e)))
     return () => {
-      bekor = true
+      cancelled = true
     }
   }, [f])
 
-  async function koproq() {
-    if (!qatorlar) return
-    setYana(true)
+  async function loadMore() {
+    if (!rows) return
+    setLoadingMore(true)
     try {
-      const r = await tarixOl(f, LIMIT, qatorlar.length)
-      setQatorlar([...qatorlar, ...r.qatorlar])
-      setJami(r.jami)
+      const r = await getHistory(f, LIMIT, rows.length)
+      setRows([...rows, ...r.qatorlar])
+      setTotal(r.jami)
     } catch (e) {
-      setXato(e instanceof Error ? e.message : String(e))
+      setError(e instanceof Error ? e.message : String(e))
     } finally {
-      setYana(false)
+      setLoadingMore(false)
     }
   }
 
-  const ozgar = (k: keyof TarixFiltr, v: string) => {
-    setQatorlar(null)
+  const change = (k: keyof HistoryFilter, v: string) => {
+    setRows(null)
     setF({ ...f, [k]: v || undefined })
   }
-  const filtrBor = Object.values(f).some(Boolean)
-  const kategoriya = (id: string) => meta?.kategoriyalar.find((k) => k.id === id)?.nomi ?? id
-  const tugadi = qatorlar !== null && (jami !== null ? qatorlar.length >= jami : qatorlar.length % LIMIT !== 0)
+  const hasFilter = Object.values(f).some(Boolean)
+  const category = (id: string) => meta?.kategoriyalar.find((k) => k.id === id)?.nomi ?? id
+  const done = rows !== null && (total !== null ? rows.length >= total : rows.length % LIMIT !== 0)
 
   return (
     <div className="space-y-5">
@@ -76,7 +76,7 @@ export function Tarix() {
               <button
                 key={d || 'hammasi'}
                 type="button"
-                onClick={() => ozgar('daraja', d)}
+                onClick={() => change('daraja', d)}
                 className={`rounded-md px-3 py-1.5 text-sm font-medium ${
                   (f.daraja ?? '') === d ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
                 }`}
@@ -85,36 +85,36 @@ export function Tarix() {
               </button>
             ))}
           </div>
-          <Filtr label="Kirish turi">
-            <select value={f.kirish_turi ?? ''} onChange={(e) => ozgar('kirish_turi', e.target.value)} className={INPUT}>
+          <FilterField label="Kirish turi">
+            <select value={f.kirish_turi ?? ''} onChange={(e) => change('kirish_turi', e.target.value)} className={INPUT}>
               <option value="">Hammasi</option>
-              {Object.entries(KIRISH_TURI).map(([k, v]) => (
+              {Object.entries(INPUT_KIND).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
                 </option>
               ))}
             </select>
-          </Filtr>
-          <Filtr label="Inspektor qarori">
-            <select value={f.qaror ?? ''} onChange={(e) => ozgar('qaror', e.target.value)} className={INPUT}>
+          </FilterField>
+          <FilterField label="Inspektor qarori">
+            <select value={f.qaror ?? ''} onChange={(e) => change('qaror', e.target.value)} className={INPUT}>
               <option value="">Hammasi</option>
-              {Object.entries(QAROR_HOLATI).map(([k, v]) => (
+              {Object.entries(DECISION_STATUS).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
                 </option>
               ))}
             </select>
-          </Filtr>
-          <Filtr label="Sanadan">
-            <input type="date" value={f.dan ?? ''} onChange={(e) => ozgar('dan', e.target.value)} className={INPUT} />
-          </Filtr>
-          <Filtr label="Sanagacha">
-            <input type="date" value={f.gacha ?? ''} onChange={(e) => ozgar('gacha', e.target.value)} className={INPUT} />
-          </Filtr>
-          {filtrBor && (
-            <Tugma tur="oddiy" onClick={() => (setQatorlar(null), setF({}))}>
+          </FilterField>
+          <FilterField label="Sanadan">
+            <input type="date" value={f.dan ?? ''} onChange={(e) => change('dan', e.target.value)} className={INPUT} />
+          </FilterField>
+          <FilterField label="Sanagacha">
+            <input type="date" value={f.gacha ?? ''} onChange={(e) => change('gacha', e.target.value)} className={INPUT} />
+          </FilterField>
+          {hasFilter && (
+            <Button variant="oddiy" onClick={() => (setRows(null), setF({}))}>
               Tozalash
-            </Tugma>
+            </Button>
           )}
           <div className="ml-auto flex items-center gap-4">
             <Link to="/benchmark" className="text-sm font-medium whitespace-nowrap text-brand hover:underline">
@@ -130,23 +130,23 @@ export function Tarix() {
         </div>
       </Card>
 
-      {xato && <XatoBlok>{xato}</XatoBlok>}
+      {error && <ErrorBlock>{error}</ErrorBlock>}
 
-      {qatorlar === null && !xato && <Yuklanmoqda />}
+      {rows === null && !error && <Loading />}
 
-      {qatorlar !== null && qatorlar.length === 0 && (
-        <BoshHolat title={filtrBor ? "Filtrga mos tekshiruv yo'q" : "Hali tekshiruv yo'q"}>
-          {filtrBor ? (
+      {rows !== null && rows.length === 0 && (
+        <EmptyState title={hasFilter ? "Filtrga mos tekshiruv yo'q" : "Hali tekshiruv yo'q"}>
+          {hasFilter ? (
             "Filtrlarni o'zgartirib ko'ring."
           ) : (
             <Link to="/tekshirish" className="text-brand hover:underline">
               Birinchi reklamani tekshiring
             </Link>
           )}
-        </BoshHolat>
+        </EmptyState>
       )}
 
-      {qatorlar !== null && qatorlar.length > 0 && (
+      {rows !== null && rows.length > 0 && (
         <Card className="overflow-hidden p-0! sm:p-0!">
           {/* Katta ekran: jadval */}
           <table className="hidden w-full text-sm md:table">
@@ -161,32 +161,32 @@ export function Tarix() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {qatorlar.map((q) => (
+              {rows.map((q) => (
                 <tr
                   key={q.id}
                   onClick={() => navigate(`/natija/${q.id}`)}
                   className="cursor-pointer align-top transition hover:bg-slate-50"
                 >
                   <td className="px-4 py-3">
-                    <DarajaBelgi daraja={q.daraja} />
+                    <SeverityBadge severity={q.daraja} />
                   </td>
                   <td className="max-w-md px-4 py-3">
                     <Link to={`/natija/${q.id}`} className="line-clamp-2 text-slate-800" onClick={(e) => e.stopPropagation()}>
                       {q.matn || <span className="text-slate-400">matn yo'q</span>}
                     </Link>
                     <span className="mt-0.5 block text-xs text-slate-500">
-                      {KIRISH_TURI[q.kirish_turi] ?? q.kirish_turi}
+                      {INPUT_KIND[q.kirish_turi] ?? q.kirish_turi}
                       {q.kanal && ` · ${q.kanal}`}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-slate-600">{kategoriya(q.kategoriya)}</td>
+                  <td className="px-4 py-3 text-slate-600">{category(q.kategoriya)}</td>
                   <td className="px-4 py-3 text-center font-semibold tabular-nums">{q.topilmalar}</td>
                   <td className="px-4 py-3">
-                    <span className={`rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${HOLAT_KLASS[q.holat]}`}>
-                      {QAROR_HOLATI[q.holat]}
+                    <span className={`rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${STATUS_CLASS[q.holat]}`}>
+                      {DECISION_STATUS[q.holat]}
                     </span>
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap text-slate-500">{vaqt(q.yaratilgan)}</td>
+                  <td className="px-4 py-3 whitespace-nowrap text-slate-500">{time(q.yaratilgan)}</td>
                 </tr>
               ))}
             </tbody>
@@ -194,18 +194,18 @@ export function Tarix() {
 
           {/* Kichik ekran: ro'yxat */}
           <ul className="divide-y divide-slate-100 md:hidden">
-            {qatorlar.map((q) => (
+            {rows.map((q) => (
               <li key={q.id}>
                 <Link to={`/natija/${q.id}`} className="block space-y-1.5 px-4 py-3 hover:bg-slate-50">
                   <div className="flex items-center justify-between gap-2">
-                    <DarajaBelgi daraja={q.daraja} />
-                    <span className="text-xs text-slate-500">{vaqt(q.yaratilgan)}</span>
+                    <SeverityBadge severity={q.daraja} />
+                    <span className="text-xs text-slate-500">{time(q.yaratilgan)}</span>
                   </div>
                   <p className="line-clamp-2 text-sm text-slate-800">{q.matn}</p>
                   <div className="flex flex-wrap gap-x-3 text-xs text-slate-500">
-                    <span>{KIRISH_TURI[q.kirish_turi] ?? q.kirish_turi}</span>
+                    <span>{INPUT_KIND[q.kirish_turi] ?? q.kirish_turi}</span>
                     <span>{q.topilmalar} topilma</span>
-                    <span>{QAROR_HOLATI[q.holat]}</span>
+                    <span>{DECISION_STATUS[q.holat]}</span>
                   </div>
                 </Link>
               </li>
@@ -214,13 +214,13 @@ export function Tarix() {
 
           <div className="flex items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-sm text-slate-500">
             <span>
-              {qatorlar.length}
-              {jami !== null && ` / ${jami}`} ta
+              {rows.length}
+              {total !== null && ` / ${total}`} ta
             </span>
-            {!tugadi && (
-              <Tugma tur="ikkinchi" yuklanmoqda={yana} onClick={koproq}>
+            {!done && (
+              <Button variant="ikkinchi" loading={loadingMore} onClick={loadMore}>
                 Ko'proq ko'rsatish
-              </Tugma>
+              </Button>
             )}
           </div>
         </Card>
@@ -229,7 +229,7 @@ export function Tarix() {
   )
 }
 
-function Filtr({ label, children }: { label: string; children: ReactNode }) {
+function FilterField({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block min-w-36">
       <span className="mb-1 block text-xs font-medium text-slate-500">{label}</span>
