@@ -1494,7 +1494,8 @@ class Monitor:
                 "takroriy": earlier, "post_sanasi": a.get("post_sanasi"), "saralash": a.get("saralash", []),
                 "video_qolda": bool(a.get("video_qolda")),
                 "tasnif": a.get("tasnif"), "kanal": a["kanal"], "post_id": str(a.get("post_id")),
-                "ommaviy": a.get("ommaviy"),
+                "ommaviy": a.get("ommaviy"), "tizim_sababi": a.get("tizim_sababi"),
+                "qayta_baholash": a.get("qayta_baholash"),
                 "demo": bool(a.get("demo") or (rep.get("dalil") or {}).get("demo")),
                 "tahlil_rejimi": mode_label(rep), "hisobot": rep}
 

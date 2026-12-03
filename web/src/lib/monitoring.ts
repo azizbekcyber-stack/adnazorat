@@ -14,7 +14,7 @@ import { SEVERITY_ORDER } from './format'
 import { norm } from './law'
 
 export type Platform = 'tv' | 'instagram' | 'telegram' | 'youtube' | 'tiktok' | 'sayt'
-export type AlertStatus = 'yangi' | 'korilmoqda' | 'tasdiqlangan' | 'rad_etilgan'
+export type AlertStatus = 'yangi' | 'korilmoqda' | 'tasdiqlangan' | 'rad_etilgan' | 'bekor_qilindi' // bekor_qilindi: tizim (qoida o'zgardi)
 
 export interface MonitoringSource {
   id: string
@@ -115,6 +115,8 @@ export interface Alert {
   tahlil_rejimi?: string // "Claude" | "Lokal: <model>" | "Qoidalar" | "Qoidalar (zaxira)"
   tasnif?: Classification | null // kuzatuv posti tasnifi (eski bildirishnomalarda yo'q)
   ommaviy?: string | null // ommaviy tekshiruv id'si: shu tekshiruv topgan bildirishnoma
+  tizim_sababi?: string | null // "Tizim tomonidan bekor qilindi (qoida vX): ..." (scripts/qayta_baholash.py)
+  qayta_baholash?: { versiya: string; olib_tashlandi: string[]; sabab: string; vaqt: string } | null
   kanal?: string // manba username (inspektor tur tuzatishi uchun)
   post_id?: string
 }
@@ -163,6 +165,7 @@ export const ALERT_STATUS: Record<AlertStatus, string> = {
   korilmoqda: "Ko'rib chiqilmoqda",
   tasdiqlangan: 'Qoidabuzarlik tasdiqlandi',
   rad_etilgan: 'Asossiz deb topildi',
+  bekor_qilindi: 'Tizim bekor qildi',
 }
 
 export const ALERT_STATUS_CLASS: Record<AlertStatus, string> = {
@@ -170,6 +173,7 @@ export const ALERT_STATUS_CLASS: Record<AlertStatus, string> = {
   korilmoqda: 'bg-sky-50 text-sky-800',
   tasdiqlangan: 'bg-slate-900 text-white',
   rad_etilgan: 'bg-slate-100 text-slate-500 line-through',
+  bekor_qilindi: 'bg-slate-100 text-slate-500 line-through',
 }
 
 /** Topilmalar muhimlik tartibida: eng og'iri; tengida aniqrog'i (kam moddaga tayanadigani:

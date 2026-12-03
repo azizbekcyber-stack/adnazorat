@@ -125,6 +125,12 @@ function AlertView({ id }: { id: string }) {
             </Link>
           )}
         </p>
+        {b.qayta_baholash && (
+          <p className="mt-3 rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600">
+            Qayta baholandi (qoida {b.qayta_baholash.versiya}): {b.qayta_baholash.olib_tashlandi.join(', ')} endi qo'llanmaydi.{' '}
+            {b.qayta_baholash.sabab}
+          </p>
+        )}
         {b.tasnif && <ClassificationBlock b={b} sample={sample} setB={setB} />}
         <DecisionPanel b={b} sample={sample} setB={setB} />
       </header>
@@ -397,7 +403,7 @@ function DecisionPanel({ b, sample, setB }: { b: B; sample: boolean; setB: (b: B
   const [note, setNote] = useState(b.izoh ?? '')
   const [sending, setSending] = useState<AlertStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const closed = b.holat === 'tasdiqlangan' || b.holat === 'rad_etilgan'
+  const closed = b.holat === 'tasdiqlangan' || b.holat === 'rad_etilgan' || b.holat === 'bekor_qilindi'
 
   async function edit(status: AlertStatus) {
     setSending(status)
@@ -415,7 +421,11 @@ function DecisionPanel({ b, sample, setB }: { b: B; sample: boolean; setB: (b: B
     return (
       <div className="no-print mt-5 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4 text-sm">
         <span className="text-slate-600">
-          {b.holat === 'tasdiqlangan' ? 'Inspektor qoidabuzarlikni tasdiqlagan.' : 'Inspektor asossiz deb topgan.'}
+          {b.holat === 'tasdiqlangan'
+            ? 'Inspektor qoidabuzarlikni tasdiqlagan.'
+            : b.holat === 'bekor_qilindi'
+              ? (b.tizim_sababi ?? 'Tizim tomonidan bekor qilindi (qoida o\'zgardi).')
+              : 'Inspektor asossiz deb topgan.'}
           {b.izoh && <span className="text-slate-500"> Izoh: {b.izoh}</span>}
         </span>
         <Button variant="oddiy" className="ml-auto" loading={sending === 'korilmoqda'} onClick={() => edit('korilmoqda')}>

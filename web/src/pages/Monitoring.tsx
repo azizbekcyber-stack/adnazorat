@@ -135,6 +135,7 @@ const STATUSES: { k: string; label: string }[] = [
   { k: 'korilmoqda', label: "Ko'rib chiqilmoqda" },
   { k: 'tasdiqlangan', label: 'Tasdiqlangan' },
   { k: 'rad_etilgan', label: 'Asossiz deb topilgan' },
+  { k: 'bekor_qilindi', label: 'Tizim bekor qilgan' },
   { k: 'hammasi', label: 'Hammasi' },
 ]
 
