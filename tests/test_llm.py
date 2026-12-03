@@ -76,7 +76,8 @@ class TestResolve(unittest.TestCase):
         ]}
         b = FakeBackend(data)
         out, stats = llm.resolve(ad, res, {"source_type": "tg_oz_kanali"}, b, self.eng, "claude")
-        self.assertEqual(stats["chaqiruvlar"], 1)
+        self.assertEqual(stats["chaqiruvlar"], 2)  # the answer + one claim check (the fake's reply is not a verdict)
+        self.assertEqual(stats["dalil_tekshiruvi"]["ishlamadi"], 1)  # an unusable check keeps the finding
         self.assertIn("<ad_payload>", b.calls[0][1])
         self.assertEqual(stats["oylab_topilgan_modda"], 1)
         self.assertEqual(stats["tasdiqlanmagan_iqtibos"], 1)
@@ -191,3 +192,68 @@ class TestLocalPrompt(unittest.TestCase):
         self.assertIn("R-VALYUTA", small)
         self.assertNotIn("davlat tilida tarqatiladi", small)
         self.assertIn("bo'sh qoldiring", small)
+
+
+class TestClaimCheck(unittest.TestCase):
+    """Dalil va da'vo mosligi: a verbatim quote must also support the claim (Otabek Mahkamov deepfake reels:
+    "hello piyer. hey, orbek, how are you?" was taken as proof of an image used without consent)."""
+
+    AD = ("hello piyer. hey, orbek, how are you? i'm well, what about you? hozir o'zida gebril law kompaniyasining "
+          "advokatlariga telefon qilinglar, eng ishonchli advokatlar")
+
+    class Routed:
+        name, label = "deepseek", "DeepSeek"
+
+        def __init__(self, answer, verdicts):
+            self.answer, self.verdicts, self.calls = answer, verdicts, []
+
+        def complete(self, system, user, schema):
+            self.calls.append(user)
+            if schema is llm.CLAIM_CHECK_SCHEMA:
+                ok = next(v for k, v in self.verdicts.items() if k in user)
+                data = {"tasdiqlaydi": ok, "sabab": "salomlashish rozilik yo'qligini ko'rsatmaydi" if not ok else "ha"}
+                return llm.LLMReply(data, "deepseek-flash", {"input_tokens": 300, "output_tokens": 30}, 0.0001, 800.0)
+            return llm.LLMReply(self.answer, "deepseek-flash", {"input_tokens": 9000, "output_tokens": 400}, 0.001, 6000.0)
+
+    def run_case(self, verdicts):
+        eng = get_engine()
+        res = eng.analyze(self.AD, force=True)
+        answer = {"reklama": "reklama", "kategoriya": "boshqa", "topilmalar": [
+            {"qoida_id": "R-SHAXS-ROZILIK", "modda": 16, "daraja": "SARIQ", "iqtibos": "",
+             "parcha": "hello piyer. hey, orbek, how are you?",
+             "izoh": "Videoda shaxslar (Piyer, Otabek) tasviri roziligisiz ishlatilgan."},
+            {"qoida_id": "R-TIL", "modda": 6, "daraja": "SARIQ", "iqtibos": "",
+             "parcha": "hello piyer. hey, orbek, how are you? i'm well, what about you?",
+             "izoh": "Reklama matnining katta qismi ingliz tilida."}]}
+        b = self.Routed(answer, verdicts)
+        out, stats = llm.resolve(self.AD, res, {"llm_majburiy": True}, b, eng, "deepseek")
+        return out, stats, b
+
+    def test_quote_that_does_not_support_the_claim_becomes_a_guess(self):
+        out, stats, b = self.run_case({"roziligisiz": False, "ingliz": True})
+        ids = {f.rule_id for f in out.findings}
+        self.assertNotIn("R-SHAXS-ROZILIK", ids)
+        self.assertIn("R-TIL", ids)
+        guess = next(t for t in out.unverified if t["qoida_id"] == "R-SHAXS-ROZILIK")
+        self.assertIn("dalil da'voni tasdiqlamaydi", guess["muammolar"][0])
+        d = stats["dalil_tekshiruvi"]
+        self.assertEqual((d["chaqiruvlar"], d["tasdiqlanmadi"], d["ishlamadi"]), (2, 1, 0))
+        self.assertEqual(stats["chaqiruvlar"], 3)  # the answer + 2 checks
+        self.assertAlmostEqual(d["narx_usd"], 0.0002)
+        self.assertIn("<dalil>hello piyer. hey, orbek, how are you?</dalil>", b.calls[1] + b.calls[2])
+
+    def test_check_failure_keeps_the_finding(self):
+        class Broken(self.Routed):
+            def complete(self, system, user, schema):
+                if schema is llm.CLAIM_CHECK_SCHEMA:
+                    raise llm.LLMError("tarmoq yo'q")
+                return super().complete(system, user, schema)
+
+        eng = get_engine()
+        res = eng.analyze(self.AD, force=True)
+        answer = {"reklama": "reklama", "kategoriya": "boshqa", "topilmalar": [
+            {"qoida_id": "R-TIL", "modda": 6, "daraja": "SARIQ", "iqtibos": "",
+             "parcha": "hello piyer. hey, orbek, how are you?", "izoh": "ingliz tilida"}]}
+        out, stats = llm.resolve(self.AD, res, {"llm_majburiy": True}, Broken(answer, {}), eng, "deepseek")
+        self.assertIn("R-TIL", {f.rule_id for f in out.findings})
+        self.assertEqual(stats["dalil_tekshiruvi"]["ishlamadi"], 1)

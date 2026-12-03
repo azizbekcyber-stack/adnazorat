@@ -710,6 +710,86 @@ def _guard(engine, items: list[dict], text: str, provider: str | None = None):
     return out, unverified, stats
 
 
+# ------------------------------------------------------------------ claim check (dalil va da'vo mosligi)
+# A quote found verbatim in the ad is not enough: it must support THIS claim (e.g. "hello piyer. hey, orbek" is in the
+# speech, but it does not show that a person's image is used without consent). One short call per new LLM finding
+# with an ad excerpt, the same provider (temperature 0 where the provider supports it): "no" -> the finding goes to
+# "Tekshirilmagan taxminlar" (no effect on the risk level). A failed check call keeps the finding (noted in stats).
+
+CLAIM_CHECK_SYSTEM = (
+    "You check evidence for an advertising regulator. Given an excerpt quoted from an ad and a claim about that ad, "
+    "decide only whether the excerpt itself, read in the ad's context, supports exactly this claim. A quote that "
+    "merely mentions a name, a greeting or a word from the claim does not support it. If the claim is that something "
+    "is MISSING from the ad (no 'reklama' marker, no licence, no promotion terms), absence cannot be quoted: then the "
+    "excerpt supports the claim when it shows the advertising content the claim is about (e.g. a call to buy or to "
+    "call a company) and nothing in the excerpt or the context contradicts the absence. Do not judge legality beyond "
+    "the claim. Answer with JSON only: {\"tasdiqlaydi\": true|false, \"sabab\": \"one sentence in Uzbek (Latin)\"}.")
+CLAIM_CHECK_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {"tasdiqlaydi": {"type": "boolean"}, "sabab": {"type": "string"}},
+    "required": ["tasdiqlaydi", "sabab"],
+    "additionalProperties": False,
+}
+CLAIM_CHECK_ENABLED = os.environ.get("DALIL_TEKSHIRUV", "1") != "0"
+
+
+def check_claim(backend, rule_title: str, claim: str, excerpt: str, context: str) -> tuple[bool | None, str, Any]:
+    """-> (supports? None if the call failed, reason, reply or None). "Bu iqtibos aynan shu da'voni tasdiqlaydimi?"."""
+    user = (f"<dalil>{excerpt}</dalil>\n<da'vo>{rule_title}: {claim}</da'vo>\n"
+            f"<reklama_konteksti>\n{context[:2500]}\n</reklama_konteksti>\n"
+            "Savol: bu iqtibos aynan shu da'voni tasdiqlaydimi? ha/yo'q + sabab.")
+    try:
+        reply = backend.complete(CLAIM_CHECK_SYSTEM, user, CLAIM_CHECK_SCHEMA)
+    except LLMError as e:
+        return None, f"tekshiruv chaqiruvi ishlamadi: {str(e)[:120]}", None
+    data = reply.data if isinstance(reply.data, dict) else {}
+    if not isinstance(data.get("tasdiqlaydi"), bool):
+        return None, "tekshiruv javobi noto'g'ri", reply
+    return data["tasdiqlaydi"], str(data.get("sabab") or "").strip(), reply
+
+
+def _check_claims(backend, engine, guarded: list, existing: set, text: str, provider: str | None, stats: dict):
+    """New LLM findings with an ad excerpt -> claim check, in parallel. -> (kept guarded, rejected as unverified)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    todo = [(i, g, it) for i, (g, it) in enumerate(guarded)
+            if g.finding.rule_id not in existing and str(it.get("parcha") or "").strip()]
+    if not todo or not CLAIM_CHECK_ENABLED:
+        return guarded, []
+    t0 = time.perf_counter()
+
+    def one(x):
+        _i, g, it = x
+        rule = engine.rules_by_id.get(g.finding.rule_id)
+        return check_claim(backend, rule.title if rule else g.finding.rule_id, str(it.get("izoh") or ""),
+                           str(it.get("parcha")), text)
+
+    with ThreadPoolExecutor(max_workers=min(4, len(todo))) as pool:
+        answers = list(pool.map(one, todo))
+    drop, rejected = set(), []
+    calls = cost = tin = tout = failed = 0
+    for (i, g, it), (ok, why, reply) in zip(todo, answers):
+        if reply is not None:
+            calls += 1
+            cost += reply.cost_usd
+            tin += reply.usage.get("input_tokens", 0) + reply.usage.get("cache_read_input_tokens", 0)
+            tout += reply.usage.get("output_tokens", 0)
+        if ok is None:
+            failed += 1
+            continue
+        if ok is False:
+            drop.add(i)
+            rejected.append(unverified_item(engine, it, [f"dalil da'voni tasdiqlamaydi: {why}"], provider))
+    stats["dalil_tekshiruvi"] = {"chaqiruvlar": calls, "tasdiqlanmadi": len(rejected), "ishlamadi": failed,
+                                 "narx_usd": round(cost, 6), "kirish_tokenlar": tin, "chiqish_tokenlar": tout,
+                                 "ms": round((time.perf_counter() - t0) * 1000, 1)}
+    stats["chaqiruvlar"] = stats.get("chaqiruvlar", 0) + calls
+    stats["narx_usd"] = stats.get("narx_usd", 0.0) + cost
+    stats["kirish_tokenlar"] = stats.get("kirish_tokenlar", 0) + tin
+    stats["chiqish_tokenlar"] = stats.get("chiqish_tokenlar", 0) + tout
+    return [x for i, x in enumerate(guarded) if i not in drop], rejected
+
+
 def _note(text: str):
     from .rules import Note
 
@@ -782,6 +862,9 @@ def resolve(text: str, res, meta: dict, backend, engine, mode: str):
         return out, stats
 
     existing = {f.rule_id for f in res.findings}
+    guarded, rejected = _check_claims(backend, engine, guarded, existing, text, stats.get("provayder"), stats)
+    unverified.extend(rejected)
+    stats["taxminlar"] = len(unverified)
     added = 0
     for g, _ in guarded:
         if g.finding.rule_id in existing:

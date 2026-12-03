@@ -70,7 +70,8 @@ class TestOllamaBackend(unittest.TestCase):
         self.assertIn("QONUN MATNI (data/law", body["messages"][0]["content"])
         self.assertIs(body["think"], False)
         self.assertIn("<ad_payload>", body["messages"][1]["content"])
-        self.assertEqual((stats["chaqiruvlar"], stats["provayder"], stats["narx_usd"]), (1, f"Lokal: {MODEL}", 0.0))
+        # the answer + one claim check per new finding with an excerpt (same provider, free locally)
+        self.assertEqual((stats["chaqiruvlar"], stats["provayder"], stats["narx_usd"]), (2, f"Lokal: {MODEL}", 0.0))
         self.assertEqual(stats["model"], MODEL)
         self.assertTrue(stats["llm_ms"] >= 0)
         if "R-YASHIRIN-SHART" not in before:
