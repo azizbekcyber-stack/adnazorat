@@ -453,7 +453,8 @@ class Service:
                "daraja": r.get("daraja"), "kategoriya": r.get("kategoriya"),
                "matn_boshi": text[:120] + ("…" if len(text) > 120 else ""),
                "topilmalar_soni": len(r.get("topilmalar") or []), "qaror": self.review_status(r),
-               "kanal": r.get("kanal"), "manba": (r.get("dalil") or {}).get("manba")}
+               "kanal": r.get("kanal"), "manba": (r.get("dalil") or {}).get("manba"),
+               "platforma": (r.get("dalil") or {}).get("platforma")}
         self._summaries[path.name] = (mtime, row)
         return row
 
@@ -512,6 +513,9 @@ class Service:
             report["llm"] = llm
         report.update(result)
         report["korib_chiqish"] = []
+        from .reevaluate import RULES_VERSION
+
+        report["qoidalar_versiyasi"] = RULES_VERSION  # the alert's report history shows it (v1 qoida v4 · v2 qoida v5)
         return report
 
     def _extra(self, text: str):
@@ -1796,6 +1800,17 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         if a is None:
             raise HTTPException(404, "Bildirishnoma topilmadi")
         return a
+
+    @app.post("/api/monitoring/alerts/{aid}/qayta-tahlil", tags=["kuzatuv"])
+    def monitoring_alert_reanalyze(aid: str, request: Request,
+                                   sabab: str | None = Query(None, max_length=300, description="Audit uchun sabab")) -> dict:
+        """Postni joriy qoidalar bilan qayta tahlil qilish (saqlangan video / rasm / matndan). Yangi hisobot keyingi
+        versiya bo'ladi, eskisi o'chirilmaydi va ochiladi (hisobot_tarixi). Audit logga yoziladi. ADMIN_TOKEN."""
+        who, ip = admin(request)
+        try:
+            return svc.get_monitor().reanalyze_alert(aid, who=who, ip=ip, sabab=sabab)
+        except ValueError as e:
+            raise HTTPException(404 if "topilmadi" in str(e) and "fayl" not in str(e) else 422, str(e)) from e
 
     @app.get("/api/monitoring/status", tags=["kuzatuv"])
     def monitoring_status() -> dict:

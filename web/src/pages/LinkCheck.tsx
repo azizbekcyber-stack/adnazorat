@@ -196,7 +196,7 @@ function Result({ c }: { c: LinkCheck }) {
               </div>
               <div className="min-w-0 flex-1 basis-60 space-y-1 text-sm">
                 <div className="font-medium text-slate-900">
-                  {p.holat === 'xato' ? 'Post tekshirilmadi' : (p.sarlavha ?? (p.tur === 'oddiy' ? 'Reklama emas' : 'Qoidabuzarlik topilmadi'))}
+                  {p.holat === 'xato' ? 'Post tekshirilmadi' : (p.sarlavha ?? (p.tur === 'oddiy' ? 'Reklama emas' : 'Qoida buzilishi belgisi topilmadi'))}
                 </div>
                 {(p.sabab || p.xato) && <p className="text-xs text-slate-500">{p.xato ?? p.sabab}</p>}
                 {p.matn_boshi && <p className="line-clamp-2 text-xs text-slate-600">{maskNumbers(p.matn_boshi)}</p>}

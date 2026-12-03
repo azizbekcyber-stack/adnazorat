@@ -207,7 +207,7 @@ function ResultView({ id, initial }: { id: string; initial: Report | null }) {
         <div className="space-y-4">
           {h.topilmalar.length === 0 ? (
             <div className="rounded-2xl border border-yashil/40 bg-yashil-bg p-6 text-yashil">
-              <p className="font-semibold">Qoidabuzarlik topilmadi</p>
+              <p className="font-semibold">Qoida buzilishi belgisi topilmadi</p>
               <p className="mt-1 text-sm">Qonundagi 32 ta qoida bo'yicha belgi aniqlanmadi.</p>
             </div>
           ) : (

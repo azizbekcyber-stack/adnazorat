@@ -140,7 +140,7 @@ export function NotificationBell() {
             <div className="flex items-start gap-3">
               <SeverityIcon severity={fresh.daraja} className={`mt-0.5 size-6 shrink-0 ${SEVERITY_CLASS[fresh.daraja].text}`} />
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Yangi qoidabuzarlik</p>
+                <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Yangi bildirishnoma</p>
                 <p className="mt-0.5 leading-snug font-semibold">{fresh.sarlavha}</p>
                 <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500">
                   <PlatformIcon platform={fresh.manba.platforma} />

@@ -76,7 +76,7 @@ export function ChannelHistoryPage() {
     <div className="space-y-5">
       <PageHeader
         title="Kanal tarixi"
-        description="Bitta post emas, kanalning oxirgi postlari: qoidabuzarlik ulushi va takroriy «faqat bugun»."
+        description="Bitta post emas, kanalning oxirgi postlari: shubhali postlar ulushi va takroriy «faqat bugun»."
       />
 
       <Card>
@@ -191,7 +191,7 @@ function ScanResult({ job }: { job: ChannelScan }) {
         <Stat label="Postlar" value={n.postlar} />
         <Stat label="Reklama postlari" value={n.reklama_postlar} note={n.postlar ? percent(n.reklama_postlar / n.postlar) : undefined} />
         <Stat
-          label="Qoidabuzarlik ulushi"
+          label="Shubhali postlar ulushi"
           value={percent(n.qoidabuzarlik_ulushi)}
           note="reklama postlari ichida"
           emphasis={n.qoidabuzarlik_ulushi >= 0.5 ? 'border-qizil/40' : undefined}
@@ -281,9 +281,9 @@ function ScanResult({ job }: { job: ChannelScan }) {
 
         {/* Eng ko'p qoidalar */}
         <Card>
-          <SectionTitle className="mb-4">Eng ko'p uchragan qoidabuzarliklar</SectionTitle>
+          <SectionTitle className="mb-4">Eng ko'p uchragan shubhalar</SectionTitle>
           {rules.length === 0 ? (
-            <p className="text-sm text-slate-500">Qoidabuzarlik topilmadi.</p>
+            <p className="text-sm text-slate-500">Shubha topilmadi.</p>
           ) : (
             <ul className="space-y-3">
               {rules.slice(0, 8).map(([id, count]) => (
