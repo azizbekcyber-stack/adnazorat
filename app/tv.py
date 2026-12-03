@@ -237,8 +237,12 @@ class TvMonitor:
                 cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", *inp,
                        "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", "-f", "segment",
                        "-segment_time", str(SEGMENT_S), "-reset_timestamps", "1", "-strftime", "1", out]
+                _kill_stale(self._seg_dir(cid))  # an ffmpeg left by a server that was killed (it keeps the file busy)
+                for old in self._seg_dir(cid).glob("*.ts"):  # pieces it wrote nobody will analyze
+                    old.unlink(missing_ok=True)
                 p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
                 self._procs[cid] = p
+                (self._seg_dir(cid) / "ffmpeg.pid").write_text(str(p.pid), encoding="ascii")
                 while p.poll() is None and not stop.is_set():
                     time.sleep(1)
                 if stop.is_set():
@@ -392,6 +396,28 @@ class TvMonitor:
             self._save()
         self._audit(amal="klip_ochirildi", klip=clip_id, kim=who)
         return True
+
+
+def _kill_stale(folder: Path) -> None:
+    """The ffmpeg of a previous server run (pid file) is stopped if it is still alive and still an ffmpeg."""
+    pid_file = folder / "ffmpeg.pid"
+    try:
+        pid = int(pid_file.read_text(encoding="ascii").strip())
+    except (OSError, ValueError):
+        return
+    try:
+        if os.name == "nt":
+            out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"], capture_output=True,
+                                 text=True, timeout=10).stdout.lower()
+            if "ffmpeg" in out:
+                subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, timeout=10)
+        else:
+            cmdline = Path(f"/proc/{pid}/cmdline")
+            if cmdline.exists() and b"ffmpeg" in cmdline.read_bytes():
+                os.kill(pid, 9)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    pid_file.unlink(missing_ok=True)
 
 
 def _remux_mp4(seg: Path) -> Path | None:

@@ -49,6 +49,18 @@ class TestSlots(unittest.TestCase):
         self.assertNotIn("R-TV-ENERGETIK", ids(energy, "tv_kechqurun"))
 
 
+class TestStale(unittest.TestCase):
+    def test_no_pid_file_and_foreign_pid(self):
+        d = Path(tempfile.mkdtemp(prefix="tv_pid_"))
+        try:
+            tv._kill_stale(d)  # nothing to do
+            (d / "ffmpeg.pid").write_text(str(__import__("os").getpid()), encoding="ascii")
+            tv._kill_stale(d)  # this process is python, not ffmpeg: left alone, pid file removed
+            self.assertFalse((d / "ffmpeg.pid").exists())
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+
 class TestSource(unittest.TestCase):
     def test_local_only_demo_dir(self):
         with self.assertRaises(ValueError):
