@@ -188,10 +188,16 @@ class TestCategoryAlert(unittest.TestCase):
         from unittest import mock
 
         aid, rep = self.likely_alert("3")
+        old = json.loads((self.m.dir / "alerts" / f"{aid}.json").read_text())
+        old["tasnif"].update({"reklama_beruvchi": "HliOS", "sabab": "Native integratsiya: brend HliOS"})
+        self.m._save(f"alerts/{aid}.json", old)
         with mock.patch.object(self.m, "_analyze", return_value=rep):
             self.m.reanalyze_alert(aid)
         a = json.loads((self.m.dir / "alerts" / f"{aid}.json").read_text())
         self.assertEqual((a["holat"], a["toifa"]), ("yangi", "yashirin_reklama_ehtimoli"))  # YASHIL, but not cancelled
+        self.assertEqual(a["tasnif"]["reklama_beruvchi"], "MODAILY")  # the card follows the new report's brand
+        self.assertIn("MODAILY", a["tasnif"]["sabab"])
+        self.assertNotIn("HliOS", a["tasnif"]["sabab"])
 
     def test_payment_not_confirmed_closes(self):
         aid, _ = self.likely_alert("2")

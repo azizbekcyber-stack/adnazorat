@@ -52,7 +52,7 @@ function ProfileView({ id }: { id: string }) {
   const tall = d.postlar.filter((x) => x.video).length >= d.postlar.length / 2
 
   return (
-    <div className="space-y-5">
+    <div className="mx-auto max-w-4xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link to="/manbalar" className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900">
           ← Manbalar
@@ -346,9 +346,15 @@ function Header({ d, hidden, onChanged }: { d: SourceProfile; hidden: boolean; o
         )}
       </div>
       {error && <p className="text-sm text-qizil">{error}</p>}
-      {d.yangilangan && (
-        <p className="text-xs text-slate-400">Platforma ma'lumoti: {relativeTime(d.yangilangan)} (6 soat keshlanadi)</p>
-      )}
+      <p className="text-xs text-slate-400">
+        {d.xato
+          ? `Platforma ma'lumoti yangilanmadi (${/limit|kod 4\b|\(#4\)/.test(d.xato) ? 'Instagram API so\'rovlar limiti' : d.xato})${
+              d.yangilangan ? `: oxirgi saqlangani ${relativeTime(d.yangilangan)}` : ': hali olinmagan, faqat bizning tekshiruvlar'
+            }`
+          : d.yangilangan
+            ? `Platforma ma'lumoti: ${relativeTime(d.yangilangan)} (6 soat keshlanadi)`
+            : ''}
+      </p>
     </Card>
   )
 }

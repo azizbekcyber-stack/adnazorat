@@ -270,5 +270,6 @@ def build(mon: Any, sid: str, refresh: bool = False) -> dict | None:
                           "oxirgi_tekshiruv": row.get("oxirgi_tekshiruv") or None},
         "postlar": grid, "ochiq_ishlar": open_rows, "brendlar": brands(mon, item),
         "tarix": history(mon, item, {a["id"] for a in alerts}),
-        "yangilangan": rem.get("vaqt"), "xato": rem.get("xato"),
+        # with an API error the platform data is the last saved one: its own time (None: never fetched)
+        "yangilangan": rem.get("oldingi_vaqt") if rem.get("xato") else rem.get("vaqt"), "xato": rem.get("xato"),
     }

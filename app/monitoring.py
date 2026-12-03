@@ -134,6 +134,16 @@ def likely_hidden_ad(report: dict) -> bool:
     return (report.get("yashirin_reklama") or {}).get("xulosa") == NATIVE
 
 
+def refresh_native(tasnif: dict, report: dict) -> dict:
+    """A likely hidden ad's classification again from a newer report (after a re-analysis): brand and reason."""
+    t = dict(tasnif)
+    t["turi"] = "noaniq"
+    out = to_native(t, report)
+    if (report.get("yashirin_reklama") or {}).get("brend"):
+        out["reklama_beruvchi"] = report["yashirin_reklama"]["brend"]
+    return out
+
+
 def to_native(tasnif: dict, report: dict) -> dict:
     """A "noaniq" classification after the native-integration check: the new type, its reason from the signals, the
     model's own answer kept (so the card does not say "no commercial evidence, no alert" next to an alert)."""
@@ -1775,6 +1785,8 @@ class Monitor:
                                                                  if a["material"].get(k) is not None}}})
         a.pop("qayta_baholash", None)  # the note was about the old report
         native_stands = a.get("toifa") == NATIVE and likely_hidden_ad(rep)  # no level by design: it stays
+        if native_stands:  # the card's classification follows the new report (its brand, its signals)
+            a["tasnif"] = refresh_native(dict(a.get("tasnif") or {}), rep)
         if rep["daraja"] not in ("QIZIL", "SARIQ") and a["holat"] in OPEN_STATES and not native_stands:
             a.update({"holat": CANCELLED, "oqilgan": True,
                       "tizim_sababi": f"Tizim tomonidan bekor qilindi (qoida {RULES_VERSION}): qayta tahlilda "
