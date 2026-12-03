@@ -2339,6 +2339,22 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
         mon._refresh_status()
         return {**mon.status, "instagram_api": IG_LIMITER.status()}
 
+    @app.post("/api/monitoring/ig-cheklov/tiklash", tags=["kuzatuv"])
+    def monitoring_ig_limit_reset(request: Request) -> dict:
+        """Admin: Instagram API cheklovini (backoff) tiklash: keyingi tekshiruv darhol so'rov yuboradi. Meta haqiqatan
+        cheklagan bo'lsa, birinchi javob yana backoff qo'yadi. Audit logga yoziladi. ADMIN_TOKEN."""
+        who, ip = admin(request)
+        from .monitoring import IG_LIMITER
+
+        before = IG_LIMITER.reset()
+        mon = svc.get_monitor()
+        until = before.get("blocked_until") or 0
+        mon._audit_alert_like("ig_cheklov_tiklandi", who, ip, {
+            "keyingi_urinish": dt.datetime.fromtimestamp(until, dt.timezone.utc).isoformat(timespec="seconds")
+            if until else None, "urinishlar": before.get("strikes"), "sabab": before.get("last_error")},
+            {"cheklangan": False})
+        return IG_LIMITER.status()
+
     @app.post("/api/monitoring/ig-token/tekshir", tags=["kuzatuv"])
     def monitoring_check_token(request: Request) -> dict:
         """Instagram tokenining muddati (Graph API /debug_token). Server ishga tushganda va har kuni o'zi ham

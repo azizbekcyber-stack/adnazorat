@@ -1,5 +1,6 @@
 // Kuzatiladigan manbalarni boshqarish: qo'shish, yoqish/o'chirish, izoh, til. Serverda ADMIN_TOKEN bo'lmasa (demo)
 // kalitsiz; bo'lsa, kalit maydoni server 401 qaytarganda ochiladi. Har amal serverda audit logga yoziladi. Manba butunlay o'chirilmaydi: faolsizlantiriladi, tarixi qoladi.
+import { IgLimitReset } from './IgLimitReset'
 import { Link } from 'react-router'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { localTime, relativeTime, shortNumber } from '../lib/format'
@@ -240,12 +241,20 @@ export function SourceManager({ sources, sample }: { sources: MonitoringSource[]
 
       {(() => {
         const limited = order.filter((m) => m.xato?.tur === 'chegara')
-        if (limited.length < 2) return null
+        if (!limited.length && !api?.cheklangan) return null
         return (
-          <div role="status" className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-            <b>Instagram API vaqtincha cheklangan ({limited.length} manba).</b>{' '}
-            {api?.keyingi_urinish ? `Keyingi urinish ${localTime(api.keyingi_urinish)} da.` : 'Avtomatik qayta urinadi.'}
-            {api?.foiz ? ` Ilova sarfi: ${api.foiz}%.` : ''} Manbalar xato emas — kutilmoqda.
+          <div role="status" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <span>
+              <b>
+                {api?.cheklangan ? 'Instagram API vaqtincha cheklangan' : 'Oldingi tekshiruvda Instagram API cheklangan edi'}
+                {limited.length ? ` (${limited.length} manba)` : ''}.
+              </b>{' '}
+              {api?.keyingi_urinish
+                ? `Keyingi urinish ${localTime(api.keyingi_urinish)} da.`
+                : "Cheklov tugagan: manbalar keyingi tekshiruvda yangilanadi."}
+              {api?.foiz ? ` Ilova sarfi: ${api.foiz}%.` : ''} Manbalar xato emas — kutilmoqda.
+            </span>
+            {api?.cheklangan && <IgLimitReset onDone={() => getMonitoringStatus().then((st) => setApi(st?.instagram_api ?? null), () => null)} />}
           </div>
         )
       })()}
@@ -346,6 +355,11 @@ export function SourceManager({ sources, sample }: { sources: MonitoringSource[]
                     >
                       {!m.faol ? 'Faol emas' : m.xato?.tur === 'chegara' ? 'Kutilmoqda (API)' : 'Kuzatilmoqda'}
                     </span>
+                    {m.faol && m.xato?.tur === 'chegara' && (
+                      <div className="mt-0.5 text-[11px] whitespace-nowrap text-slate-500">
+                        {api?.keyingi_urinish ? `keyingi urinish ${localTime(api.keyingi_urinish).split(' ').pop()}` : 'keyingi tekshiruvda'}
+                      </div>
+                    )}
                   </td>
                   <td className="hidden py-2 pr-3 md:table-cell">
                     <select

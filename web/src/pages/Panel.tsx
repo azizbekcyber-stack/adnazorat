@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 import { SeverityIcon } from '../components/SeverityBadge'
 import { PlatformIcon } from '../components/Platform'
 import { ScanButton } from '../components/ScanButton'
+import { IgLimitReset } from '../components/IgLimitReset'
 import { KindBadge } from '../components/PostKind'
 import { EmptyState, Card, SectionTitle, ErrorBlock, Loading } from '../components/ui'
 import { SEVERITY_CLASS } from '../lib/severity'
@@ -157,7 +158,8 @@ function ApiWarnings({ status }: { status: MonitoringStatus }) {
       {api?.cheklangan && (
         <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <b>Instagram API vaqtincha cheklangan</b> (ilova sarfi {api.foiz}%).{' '}
-          {api.keyingi_urinish && `Keyingi urinish ${localTime(api.keyingi_urinish)} da.`} Manbalar kutilmoqda, xato emas.
+          {api.keyingi_urinish && `Keyingi urinish ${localTime(api.keyingi_urinish)} da.`} Manbalar kutilmoqda, xato emas.{' '}
+          <IgLimitReset />
         </div>
       )}
       {!api?.cheklangan && (status.sekinlashuv ?? 1) > 1 && (

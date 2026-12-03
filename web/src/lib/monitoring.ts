@@ -517,6 +517,8 @@ export interface MonitoringStatus {
     urinishlar: number
     sabab: string | null
     sekinlashuv: number
+    saqlanadi?: string // cheklov holati qayerda (monitoring/ig_cheklov.json)
+    oxirgi_sorovlar?: { vaqt: string; yol: string; natija: string; http: number | null; kod: number | null; ms: number | null }[]
   }
   ig_token?: {
     tekshirildi: string
@@ -740,4 +742,17 @@ export interface ReportVersion {
   qoidalar: string // "v5 (2026-12-03)"; versiyasiz eski hisobot: "v4"
   daraja: Severity | null
   joriy: boolean
+}
+
+/** Admin: Instagram API cheklovini (backoff) tiklash; audit logga yoziladi. -> yangi holat. */
+export async function resetIgLimit(): Promise<NonNullable<MonitoringStatus['instagram_api']>> {
+  const { key, name } = getAdmin()
+  const res = await fetch('/api/monitoring/ig-cheklov/tiklash', {
+    method: 'POST',
+    headers: { ...(key ? { Authorization: `Bearer ${key}` } : {}), ...(name ? { 'X-Admin-Ism': encodeURIComponent(name) } : {}) },
+  })
+  const d = (await res.json().catch(() => null)) as (NonNullable<MonitoringStatus['instagram_api']> & { detail?: unknown }) | null
+  if (!res.ok || !d) throw new Error(typeof d?.detail === 'string' ? d.detail : `Server xatosi (${res.status})`)
+  notify()
+  return d
 }

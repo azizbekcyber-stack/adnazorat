@@ -128,6 +128,8 @@ class IgRateLimited(SourceError):
         self.until = until
 
 
+# Meta's rate-limit codes: 4 app, 17 user, 32 page, 613 custom, 80001/80002 the Instagram business-use-case limits.
+# Only these (or HTTP 429) start a backoff; any other error (token, missing account, 5xx) never does.
 RATE_LIMIT_CODES = (4, 17, 32, 613, 80001, 80002)
 
 
@@ -140,6 +142,8 @@ class IgLimiter:
     - slow_factor(): the monitor stretches its interval when the usage is above 80 %."""
 
     BACKOFF_S = (60, 120, 300, 600, 1200, 1800, 3600)
+    CLEAR_BELOW = 80  # a successful answer with the usage under this lifts an active backoff at once
+    LOG_SIZE = 20
 
     def __init__(self, clock=time.time, sleep=time.sleep):
         self.lock = threading.Lock()
@@ -149,8 +153,64 @@ class IgLimiter:
         self.strikes = 0
         self.last_call = 0.0
         self.last_error: str | None = None
+        self.log: list[dict] = []  # the last LOG_SIZE requests: time, path, result
+        self.path: Path | None = None  # monitoring/ig_cheklov.json (attach): the backoff survives a restart
+
+    # -- persistence: a restart neither forgets an active backoff nor keeps an expired one --
+    def attach(self, path: Path) -> dict:
+        """Load the saved state; an expired backoff is dropped (strikes reset). -> what was found."""
+        with self.lock:
+            self.path = Path(path)
+            found = {"fayl": str(self.path), "bor": self.path.exists(), "eskirgan_ochirildi": False}
+            if self.path.exists():
+                try:
+                    d = json.loads(self.path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    d = {}
+                until = float(d.get("blocked_until") or 0)
+                if until > self.clock():
+                    self.blocked_until, self.strikes = until, int(d.get("strikes") or 0)
+                    self.last_error = d.get("last_error")
+                else:
+                    found["eskirgan_ochirildi"] = until > 0
+                    self.blocked_until, self.strikes, self.last_error = 0.0, 0, None
+                self.usage = d.get("usage") or {}
+                self.log = list(d.get("log") or [])[-self.LOG_SIZE:]
+            self._persist()
+            return found
+
+    def _persist(self) -> None:
+        if self.path is None:
+            return
+        try:
+            from .atomic import write_text
+
+            if not self.path.parent.exists():  # a removed folder (a finished test) is not created again
+                return
+            write_text(self.path, json.dumps({"blocked_until": self.blocked_until, "strikes": self.strikes,
+                                              "last_error": self.last_error, "usage": self.usage,
+                                              "log": self.log[-self.LOG_SIZE:], "saqlandi": _now()},
+                                             ensure_ascii=False))
+        except OSError:
+            pass
+
+    def note(self, path: str, result: str, http: int | None = None, code: Any = None, ms: float | None = None) -> None:
+        with self.lock:
+            self.log = (self.log + [{"vaqt": _now(), "yol": path, "natija": result, "http": http, "kod": code,
+                                     "ms": None if ms is None else round(ms)}])[-self.LOG_SIZE:]
+
+    def reset(self) -> dict:
+        """Admin: "Cheklovni tiklash". -> the state before (for the audit log)."""
+        with self.lock:
+            before = {"blocked_until": self.blocked_until, "strikes": self.strikes, "last_error": self.last_error}
+            self.blocked_until, self.strikes, self.last_error = 0.0, 0, None
+            self._persist()
+            return before
 
     def percent(self) -> int:
+        return self._percent()
+
+    def _percent(self) -> int:
         vals = [v for k, v in (self.usage.get("app") or {}).items() if isinstance(v, (int, float))]
         for entries in (self.usage.get("buc") or {}).values():
             for e in entries if isinstance(entries, list) else [entries]:
@@ -169,6 +229,8 @@ class IgLimiter:
         with self.lock:
             now = self.clock()
             if self.blocked_until > now and not force:
+                self.log = (self.log + [{"vaqt": _now(), "yol": "-", "natija": "yuborilmadi: cheklov kutilmoqda",
+                                         "http": None, "kod": None, "ms": None}])[-self.LOG_SIZE:]
                 raise IgRateLimited(f"Instagram API chegarasi: {self.blocked_until - now:.0f} s dan keyin qayta urinadi",
                                     self.blocked_until)
             gap = self.spacing() - (now - self.last_call)
@@ -202,8 +264,11 @@ class IgLimiter:
             else:
                 self.strikes = 0
                 self.last_error = None
-                if self.blocked_until < self.clock():
+                # a successful answer proves the API answers again: under CLEAR_BELOW % the backoff is lifted at once
+                # (before: only an already expired one, so a live answer left the monitor "waiting" for up to an hour)
+                if self.blocked_until < self.clock() or self._percent() < self.CLEAR_BELOW:
                     self.blocked_until = 0.0
+            self._persist()
 
     def status(self) -> dict:
         now = self.clock()
@@ -211,10 +276,19 @@ class IgLimiter:
         return {"foiz": self.percent(), "cheklangan": until is not None,
                 "keyingi_urinish": dt.datetime.fromtimestamp(until, dt.timezone.utc).isoformat(timespec="seconds")
                 if until else None, "urinishlar": self.strikes, "sabab": self.last_error,
-                "sekinlashuv": self.slow_factor(), "ilova_sarfi": self.usage.get("app")}
+                "sekinlashuv": self.slow_factor(), "ilova_sarfi": self.usage.get("app"),
+                "biznes_sarfi": self.usage.get("buc"),
+                "saqlanadi": str(self.path) if self.path else "xotira (fayl biriktirilmagan)",
+                "oxirgi_sorovlar": list(reversed(self.log))}
 
 
 IG_LIMITER = IgLimiter()
+
+
+def _ig_path(fields: str) -> str:
+    """A short, token-free name of a Graph API call: "business_discovery(1x_uzbekistan){media...}"."""
+    m = re.match(r"business_discovery\.username\(([^)]*)\)\{(\w+)", fields or "")
+    return f"business_discovery({m.group(1)}).{m.group(2)}" if m else (fields or "")[:60]
 
 
 def error_card(raw: str | None) -> dict | None:
@@ -579,10 +653,18 @@ class InstagramSource:
     def _call(self, fields: str, wait: bool = True, force: bool = False) -> tuple[Any, dict, dict]:
         """One Graph API call through the shared limiter. -> (response, data, error); a rate limit is recorded
         (the limiter blocks every Instagram call for a while). IgRateLimited if blocked before the call."""
-        self.limiter.before(wait=wait, force=force)
+        path = _ig_path(fields)
+        try:
+            self.limiter.before(wait=wait, force=force)
+        except IgRateLimited:
+            if self.limiter.log:
+                self.limiter.log[-1]["yol"] = path
+            raise
+        t0 = time.perf_counter()
         try:
             r = self.client.get(f"{self.base}/{self.user_id}", params={"fields": fields, "access_token": self.token})
         except Exception as e:  # noqa: BLE001 - the message may contain the URL with the token
+            self.limiter.note(path, f"ulanmadi: {type(e).__name__}", ms=(time.perf_counter() - t0) * 1000)
             raise SourceError(self._safe(f"Instagram API'ga ulanib bo'lmadi: {type(e).__name__}")) from None
         try:
             data = r.json()
@@ -590,6 +672,8 @@ class InstagramSource:
             data = {}
         err = (data.get("error") or {}) if isinstance(data, dict) else {}
         limited = r.status_code == 429 or err.get("code") in RATE_LIMIT_CODES
+        self.limiter.note(path, "cheklov" if limited else ("xato" if err or r.status_code != 200 else "ok"),
+                          r.status_code, err.get("code"), (time.perf_counter() - t0) * 1000)
         self.limiter.after(getattr(r, "headers", None), limited,
                            self._safe(f"HTTP {r.status_code}, kod {err.get('code')}: {err.get('message')}") if limited
                            else None)
@@ -1032,6 +1116,8 @@ class Monitor:
         self._stop = threading.Event()
         self._wake = threading.Event()  # set_mode(): the loop's wait is recomputed (new interval) or ended
         self.mode = self._load_mode()
+        if self.registry is not None:  # the server's monitor: the Instagram limiter's state lives next to it
+            self.limiter_load = IG_LIMITER.attach(self.dir / "ig_cheklov.json")
         self.status["rejim"] = self.mode
         self._thread: threading.Thread | None = None
         self._poll_thread: threading.Thread | None = None
@@ -2216,11 +2302,14 @@ class Monitor:
         row: dict[str, Any] = {"tekshirildi": _now()}
         try:
             IG_LIMITER.before(wait=False)
+            t0 = time.perf_counter()
             r = src.client.get(f"{src.base.rsplit('/', 1)[0]}/debug_token",
                                params={"input_token": token, "access_token": token})
             data = r.json() if hasattr(r, "json") else {}
             err = (data.get("error") or {}) if isinstance(data, dict) else {}
             limited = r.status_code == 429 or err.get("code") in RATE_LIMIT_CODES
+            IG_LIMITER.note("debug_token", "cheklov" if limited else ("xato" if err else "ok"), r.status_code,
+                            err.get("code"), (time.perf_counter() - t0) * 1000)
             IG_LIMITER.after(getattr(r, "headers", None), limited)
             if err:
                 row.update({"xato": src._safe(f"kod {err.get('code')}: {err.get('message')}")[:200],

@@ -198,3 +198,130 @@ class TestProfileCache(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestBackoffFix(unittest.TestCase):
+    """A live answer lifts the backoff; only real rate-limit codes start one; the state survives a restart without an
+    expired backoff; every request is in the log; the source's check time moves even without new posts."""
+
+    def test_success_lifts_an_active_backoff_under_80(self):
+        from app.monitoring import IgLimiter, IgRateLimited
+
+        clock = Clock()
+        lim = IgLimiter(clock=clock, sleep=lambda s: None)
+        lim.after({"x-app-usage": '{"call_count":30}'}, True, "kod 4")
+        self.assertTrue(lim.status()["cheklangan"])
+        with self.assertRaises(IgRateLimited):
+            lim.before()
+        # another path (e.g. adding a source) gets a live answer while the backoff runs: it is lifted at once
+        lim.after({"x-app-usage": '{"call_count":30}'}, False)
+        self.assertFalse(lim.status()["cheklangan"])
+        lim.before()  # no exception: the monitor sends again
+
+    def test_success_above_80_keeps_the_backoff(self):
+        from app.monitoring import IgLimiter
+
+        clock = Clock()
+        lim = IgLimiter(clock=clock, sleep=lambda s: None)
+        lim.after({"x-app-usage": '{"call_count":85}'}, True, "kod 4")
+        lim.after({"x-app-usage": '{"call_count":85}'}, False)
+        self.assertTrue(lim.status()["cheklangan"])
+
+    def test_only_rate_limit_codes_start_a_backoff(self):
+        from app.monitoring import IgLimiter, SourceError
+
+        for code, blocked in ((190, False), (100, False), (4, True), (17, True), (32, True), (613, True)):
+            lim = IgLimiter(clock=Clock(), sleep=lambda s: None)
+            src, _ = source([Resp(400, {"error": {"code": code, "message": "x"}})], lim)
+            with self.assertRaises(SourceError):
+                src.fetch("b")
+            self.assertEqual(lim.status()["cheklangan"], blocked, code)
+
+    def test_restart_drops_an_expired_backoff_keeps_an_active_one(self):
+        from app.monitoring import IgLimiter
+
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "ig_cheklov.json"
+            clock = Clock()
+            a = IgLimiter(clock=clock)
+            a.attach(p)
+            a.after({}, True, "kod 4")  # 60 s backoff, saved
+            b = IgLimiter(clock=clock)
+            b.attach(p)  # restart within the backoff: kept (a restart must not burn the quota again)
+            self.assertTrue(b.status()["cheklangan"])
+            clock.t += 3600
+            c = IgLimiter(clock=clock)
+            found = c.attach(p)  # restart after it expired: dropped
+            self.assertTrue(found["eskirgan_ochirildi"])
+            self.assertEqual((c.status()["cheklangan"], c.strikes), (False, 0))
+            self.assertFalse(json.loads(p.read_text())["blocked_until"])
+
+    def test_request_log_and_reset(self):
+        from app.monitoring import IgLimiter, IgRateLimited
+
+        clock = Clock()
+        lim = IgLimiter(clock=clock, sleep=lambda s: None)
+        src, _ = source([Resp(403, LIMIT), Resp(200, OK)], lim)
+        with self.assertRaises(IgRateLimited):
+            src.fetch("b")
+        with self.assertRaises(IgRateLimited):
+            src.fetch("b")  # not sent: logged as such
+        log = lim.status()["oxirgi_sorovlar"]
+        self.assertEqual([x["natija"] for x in log], ["yuborilmadi: cheklov kutilmoqda", "cheklov"])
+        self.assertEqual(log[1]["yol"], "business_discovery(b).username")
+        self.assertNotIn("TOKEN", json.dumps(log))
+        before = lim.reset()
+        self.assertGreater(before["blocked_until"], 0)
+        src.fetch("b")
+        self.assertEqual(lim.status()["oxirgi_sorovlar"][0]["natija"], "ok")
+
+
+class TestCheckedWithoutNewPosts(TestSourceState):
+    def test_check_time_moves_without_new_posts(self):
+        import datetime as dt
+
+        class Feed:
+            platform = "instagram"
+            channels = ["b1"]
+            source = None
+
+            def key(self, ch):
+                return f"ig:{ch}"
+
+            def fetch(self, ch, after=None, **kw):
+                return []  # nothing new
+
+        f = Feed()
+        f.source = f
+        old = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=1)).isoformat(timespec="seconds")
+        items = self.m.registry._read()
+        items[0].update({"oxirgi_tekshiruv": old, "oxirgi_xato": f"{old} IgRateLimited: Instagram API chegarasi"})
+        self.m.registry._write(items)
+        counts = {k: 0 for k in ("yangi_postlar", "saralashdan_otdi", "tahlil", "bildirishnoma", "xato")}
+        self.m._poll_channel(f, "b1", counts, None)
+        row = self.row()
+        self.assertGreater(row["oxirgi_tekshiruv"], old)
+        self.assertIsNone(row["xato"])  # "Kutilmoqda (API)" -> "Kuzatilmoqda"
+        self.assertEqual(counts["yangi_postlar"], 0)
+
+
+class TestResetApi(TestSourceState):
+    def test_reset_is_audited(self):
+        from fastapi.testclient import TestClient
+
+        from app.monitoring import IG_LIMITER
+
+        IG_LIMITER.after({}, True, "kod 4")
+        r = TestClient(self.svc_app()).post("/api/monitoring/ig-cheklov/tiklash", headers={"X-Admin-Ism": "Ali"})
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(r.json()["cheklangan"])
+        rows = [json.loads(x) for x in (self.m.dir / "audit.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual((rows[-1]["amal"], rows[-1]["kim"]), ("ig_cheklov_tiklandi", "Ali"))
+        self.assertGreater(rows[-1]["oldin"]["urinishlar"], 0)
+
+    def svc_app(self):
+        from app.api import create_app
+
+        app = create_app(data_dir=self.svc.data_dir, model_path="", llm_mode="none")
+        app.state.svc.monitor = self.m
+        return app
