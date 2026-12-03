@@ -598,12 +598,21 @@ class TestInstagramLinks(unittest.TestCase):
         from app.bot import IG_ASK
 
         world = FakeWorld()
+        orig = world.__call__
+
+        def api(request):  # the monitored accounts do not have the post: 422
+            if request.url.path == "/api/analyze/url" and "akkaunt" not in json.loads(request.content):
+                world.calls.append(request)
+                return httpx.Response(422, json={"detail": "Post kuzatuvdagi Instagram akkauntlari ichida topilmadi"})
+            return orig(request)
+
         bot = _bot(world)
+        bot.http = httpx.Client(transport=httpx.MockTransport(api))
         bot.handle(_msg(self.REEL))
-        self.assertEqual(world.api(), [])
+        self.assertEqual(json.loads(world.api()[0].content), {"havola": self.REEL})  # monitored accounts first
         self.assertEqual(world.sent_texts(), [IG_ASK])
         bot.handle(_msg("@Casino_UZ"))
-        call = world.api()[0]
+        call = world.api()[1]
         self.assertEqual(call.url.path, "/api/analyze/url")
         self.assertEqual(json.loads(call.content), {"havola": self.REEL, "akkaunt": "casino_uz"})
         self.assertIn("QIZIL", world.sent_texts()[-1])
@@ -613,10 +622,16 @@ class TestInstagramLinks(unittest.TestCase):
         _bot(world).handle(_msg("https://www.instagram.com/casino_uz/reel/DX0uISSxAoF/?igsh=x"))
         self.assertEqual(json.loads(world.api()[0].content)["akkaunt"], "casino_uz")
 
+    def test_reel_found_among_monitored_accounts_needs_no_question(self):
+        world = FakeWorld()
+        _bot(world).handle(_msg(self.REEL))
+        self.assertEqual(json.loads(world.api()[0].content), {"havola": self.REEL})
+        self.assertIn("QIZIL", world.sent_texts()[-1])
+
     def test_other_message_drops_the_question(self):
         world = FakeWorld()
         bot = _bot(world)
-        bot.handle(_msg(self.REEL))
+        bot.ig_waiting[42] = (self.REEL, time.monotonic() + 600)  # the bot asked for the account
         bot.handle(_msg("iPhone 15 Pro atigi 899$!"))  # not an account name: an ad text, analysed as usual
         self.assertEqual(world.api()[0].url.path, "/api/analyze/text")
         bot.handle(_msg("casino_uz"))  # the question is gone: a plain word is ad text now
@@ -625,7 +640,7 @@ class TestInstagramLinks(unittest.TestCase):
     def test_citizen_reel_goes_to_the_gate_with_account(self):
         world = CitizenWorld()
         bot = _citizen_bot(world)
-        bot.handle(_msg(self.REEL, user=7))
+        bot.ig_waiting[7] = (self.REEL, time.monotonic() + 600)  # the bot asked for the account
         bot.handle(_msg("casino_uz", user=7))
         call = world.api()[0]
         self.assertEqual(call.url.path, "/api/complaints/submit/text")

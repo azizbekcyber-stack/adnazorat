@@ -634,7 +634,8 @@ class Bot:
     # ------------------------------------------------------------------ Instagram (the API's Graph API token)
     def instagram_step(self, chat: int, user: int, msg: dict, citizen: dict | None) -> bool:
         """An Instagram post link, or the account name the bot asked for. True if the message was handled here.
-        The API finds a post by its account (Business Discovery), so a link without one makes the bot ask."""
+        The API finds a post by its account (Business Discovery); a link without one is looked up among the monitored
+        accounts first, and only if it is not there the bot asks for the account."""
         text = (msg.get("text") or "").strip()
         if msg.get("photo") or msg.get("video") or msg.get("document"):
             self.ig_waiting.pop(user, None)
@@ -642,10 +643,6 @@ class Bot:
         ig = instagram_link(text)
         if ig:
             url, account = ig
-            if not account:
-                self.ig_waiting[user] = (url, time.monotonic() + IG_WAIT_S)
-                self.send(chat, IG_ASK)
-                return True
             self.instagram(chat, user, url, account, citizen)
             return True
         pending = self.ig_waiting.pop(user, None)
@@ -659,16 +656,21 @@ class Bot:
             return True
         return False
 
-    def instagram(self, chat: int, user: int, url: str, account: str, citizen: dict | None) -> None:
+    def instagram(self, chat: int, user: int, url: str, account: str | None, citizen: dict | None) -> None:
         if citizen is not None and not self.citizen_rate_ok(chat, user):
             return
-        body = {"havola": url, "akkaunt": account}
-        with Progress(self, chat, "Instagram post tekshirilmoqda",
-                      f"@{account} posti Instagram API orqali olinmoqda va tekshirilmoqda (1-3 daqiqa)"):
+        body = {"havola": url, **({"akkaunt": account} if account else {})}
+        step = (f"@{account} posti Instagram API orqali olinmoqda va tekshirilmoqda (1-3 daqiqa)" if account else
+                "Post kuzatuvdagi Instagram akkauntlari ichidan qidirilmoqda")
+        with Progress(self, chat, "Instagram post tekshirilmoqda", step):
             if citizen is None:
                 r = self.call_api("POST", "/api/analyze/url", json=body, timeout=600.0)
             else:
                 r = self.call_api("POST", "/api/complaints/submit/text", json={**citizen, **body}, timeout=600.0)
+        if not account and r.status_code == 422:  # not among the monitored accounts: ask whose post it is
+            self.ig_waiting[user] = (url, time.monotonic() + IG_WAIT_S)
+            self.send(chat, IG_ASK)
+            return
         if citizen is None:
             self.answer(chat, r)
         else:
