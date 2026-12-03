@@ -1,0 +1,124 @@
+// Havola tekshiruvi: bitta maydon, havola turi avtomatik aniqlanadi; sahifa yoki kanal uchun oxirgi N ta post.
+// Server: app/link_check.py (GET /api/links/estimate, POST /api/links/check, GET /api/links/checks[/{id}]).
+import { json, request } from './api'
+import type { Severity } from './types'
+
+export type LinkKind = 'tg_post' | 'tg_kanal' | 'ig_akkaunt' | 'ig_post'
+
+export const LINK_KIND: Record<LinkKind, string> = {
+  tg_post: 'Telegram post',
+  tg_kanal: 'Telegram kanal',
+  ig_akkaunt: 'Instagram akkaunt',
+  ig_post: 'Instagram post',
+}
+
+export const N_CHOICES = [5, 10, 20, 30] as const
+export const N_DEFAULT = 10
+
+export interface DetectedLink {
+  kind: LinkKind
+  platform: 'telegram' | 'instagram'
+  name: string | null // kanal yoki akkaunt (Instagram post havolasida bo'lmasligi mumkin)
+}
+
+const IG_RESERVED = new Set(['p', 'reel', 'reels', 'tv', 'stories', 'explore', 'accounts', 'direct', 'about', 'developer'])
+const TG_POST = /^(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me)\/(?:s\/)?([A-Za-z0-9_]{4,64})\/(\d+)\/?(?:\?.*)?$/i
+const TG_CHANNEL = /^(?:(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me)\/(?:s\/)?|@)([A-Za-z0-9_]{4,64})\/?(?:\?.*)?$/i
+const IG_POST = /^(?:https?:\/\/)?(?:www\.)?instagram\.com\/(?:([A-Za-z0-9._]{1,30})\/)?(?:reel|reels|p|tv)\/[A-Za-z0-9_-]{5,}\/?(?:\?.*)?$/i
+const IG_ACCOUNT = /^(?:https?:\/\/)?(?:www\.)?instagram\.com\/([A-Za-z0-9._]{1,30})\/?(?:\?.*)?$/i
+
+/** Serverdagi app/link_check.detect bilan bir xil qoidalar (forma uchun; yakuniy tekshiruv serverda). */
+export function detectLink(raw: string): DetectedLink | null {
+  const s = raw.trim()
+  let m = TG_POST.exec(s)
+  if (m) return { kind: 'tg_post', platform: 'telegram', name: m[1] }
+  m = IG_POST.exec(s)
+  if (m) {
+    const user = m[1] && !IG_RESERVED.has(m[1].toLowerCase()) ? m[1].toLowerCase() : null
+    return { kind: 'ig_post', platform: 'instagram', name: user }
+  }
+  m = IG_ACCOUNT.exec(s)
+  if (m && !IG_RESERVED.has(m[1].toLowerCase())) return { kind: 'ig_akkaunt', platform: 'instagram', name: m[1].toLowerCase() }
+  m = TG_CHANNEL.exec(s)
+  if (m) return { kind: 'tg_kanal', platform: 'telegram', name: m[1] }
+  return null
+}
+
+export interface LinkEstimate {
+  n: number
+  vaqt_s: number
+  narx_usd: number
+  asos: string
+}
+
+export const estimateLinkCheck = (platform: 'telegram' | 'instagram', n: number) =>
+  request<LinkEstimate>(`/api/links/estimate?platforma=${platform}&n=${n}`)
+
+export interface LinkCheckRow {
+  post_id: string
+  havola: string | null
+  sana: string | null
+  holat: 'navbatda' | 'ishlamoqda' | 'tayyor' | 'xato'
+  tur?: 'reklama' | 'noaniq' | 'oddiy'
+  sabab?: string | null
+  reklama_shakli?: string | null
+  hisobot?: string | null
+  daraja?: Severity | null
+  sarlavha?: string | null
+  matn_boshi?: string
+  material_turi?: string
+  keshdan?: boolean
+  xato?: string
+}
+
+export interface LinkCheckCounts {
+  tekshirildi: number
+  reklama: number
+  noaniq: number
+  oddiy: number
+  QIZIL: number
+  SARIQ: number
+  xato: number
+  keshdan: number
+}
+
+/** Ketayotgan vazifa yoki tayyor "Tekshiruv" yozuvi (bir xil id). */
+export interface LinkCheck {
+  id: string
+  tur: 'havola' | 'tekshiruv'
+  holat: 'kutilmoqda' | 'ishlamoqda' | 'tayyor' | 'xato'
+  bosqich?: string
+  havola: string
+  n: number
+  xato?: string | null
+  jarayon?: { jami: number; tayyor: number }
+  postlar?: LinkCheckRow[]
+  // tayyor yozuvda:
+  platforma?: 'telegram' | 'instagram'
+  manba?: string
+  havola_turi?: LinkKind
+  boshlangan?: string
+  tugagan?: string
+  vaqt_s?: number
+  sanoqlar?: LinkCheckCounts
+}
+
+export const startLinkCheck = (havola: string, n: number, akkaunt?: string) =>
+  request<LinkCheck>('/api/links/check', json({ havola, n, akkaunt: akkaunt || undefined }))
+
+export const getLinkCheck = (id: string) => request<LinkCheck>(`/api/links/checks/${encodeURIComponent(id)}`)
+
+export type LinkCheckSummary = Pick<
+  LinkCheck,
+  'id' | 'havola' | 'platforma' | 'manba' | 'havola_turi' | 'n' | 'tugagan' | 'vaqt_s' | 'sanoqlar'
+>
+
+export async function listLinkChecks(): Promise<LinkCheckSummary[]> {
+  try {
+    return await request<LinkCheckSummary[]>('/api/links/checks?limit=50')
+  } catch {
+    return [] // server yo'q: tarixda bo'lim ko'rinmaydi
+  }
+}
+
+export const linkCheckPdf = (id: string) => `/api/links/checks/${encodeURIComponent(id)}/pdf`

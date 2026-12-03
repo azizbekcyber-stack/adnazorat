@@ -125,6 +125,12 @@ class TextRequest(BaseModel):
     majburiy: bool = Field(True, description="Reklamaga o'xshamasa ham tekshirish (inspektor materiali)")
 
 
+class LinkCheckRequest(BaseModel):
+    havola: str = Field(..., min_length=2, max_length=500, description="Kanal, akkaunt yoki post havolasi (@kanal ham)")
+    n: int = Field(10, ge=1, le=30, description="Sahifa yoki kanal uchun oxirgi N ta post (5/10/20/30)")
+    akkaunt: str | None = Field(None, max_length=64, description="Instagram post havolasida akkaunt nomi bo'lmasa")
+
+
 class UrlRequest(BaseModel):
     havola: str = Field(..., min_length=8, max_length=500, validation_alias=AliasChoices("havola", "url"),
                         description="Ochiq Telegram post havolasi: https://t.me/<kanal>/<id>")
@@ -562,6 +568,15 @@ class Service:
 
                 self._complaints = ComplaintDesk(self.data_dir / "complaints")
             return self._complaints
+
+    @property
+    def link_checker(self):
+        """Havola tekshiruvi (sahifa yoki kanalning oxirgi N posti): app/link_check.py."""
+        if getattr(self, "_link_checker", None) is None:
+            from .link_check import LinkChecker
+
+            self._link_checker = LinkChecker(self, self.data_dir / "tekshiruvlar")
+        return self._link_checker
 
     def start_video_job(self, data: bytes, ext: str, **kw) -> dict:
         """Background video analysis with stages (the same job store as the channel scan): GET /api/vazifa/{id}."""
@@ -1194,6 +1209,86 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
     @app.post("/api/analyze/url", tags=["tahlil"])
     def analyze_url(req: UrlRequest) -> dict:
         return analyze_link(req.havola, req.majburiy)
+
+    # ------------------------------------------------------------ link check (the "Havola" tab): last N posts
+    @app.get("/api/links/detect", tags=["havola"])
+    def link_detect(havola: str = Query(..., min_length=1, max_length=500)) -> dict:
+        """Havola turi: tg_post | tg_kanal | ig_akkaunt | ig_post (422: tanilmadi)."""
+        from .link_check import LinkError, detect
+
+        try:
+            return detect(havola)
+        except LinkError as e:
+            raise HTTPException(422, str(e)) from e
+
+    @app.get("/api/links/estimate", tags=["havola"])
+    def link_estimate(platforma: str = Query("telegram", pattern="^(telegram|instagram)$"),
+                      n: int = Query(10, ge=1, le=30)) -> dict:
+        """Boshlashdan oldin: taxminiy vaqt (s) va narx ($), saqlangan tahlillar o'rtachasi bo'yicha."""
+        return svc.link_checker.estimate(platforma, n)
+
+    @app.post("/api/links/check", tags=["havola"], status_code=202)
+    def link_check(req: LinkCheckRequest) -> dict:
+        """Sahifa/kanalning oxirgi N posti yoki bitta Instagram post: fon vazifasi. Manba kuzatuvga qo'shilmaydi,
+        bildirishnoma yaratilmaydi; natija Tarix'dagi "Tekshiruv" yozuvi (GET /api/links/checks/{id})."""
+        from .link_check import LinkError
+
+        try:
+            return svc.link_checker.start(req.havola, req.n, req.akkaunt)
+        except LinkError as e:
+            raise HTTPException(422, str(e)) from e
+
+    @app.get("/api/links/checks", tags=["havola"])
+    def link_checks(limit: int = Query(50, ge=1, le=200)) -> list[dict]:
+        """Havola tekshiruvlari (Tarix), yangisi birinchi."""
+        return svc.link_checker.list(limit)
+
+    @app.get("/api/links/checks/{cid}", tags=["havola"])
+    def link_check_get(cid: str) -> dict:
+        """Ketayotgan vazifa (holat, bosqich "7/10: video yuklanmoqda…") yoki tayyor tekshiruv yozuvi."""
+        r = svc.link_checker.get(cid)
+        if r is None:
+            raise HTTPException(404, "Tekshiruv topilmadi")
+        return r
+
+    def _link_check_html(r: dict) -> str:
+        def e(x: Any) -> str:
+            return "" if x is None else _mx(x)
+
+        c = r.get("sanoqlar") or {}
+        names = {"tekshirildi": "Tekshirildi", "reklama": "Reklama", "noaniq": "Noaniq", "oddiy": "Oddiy",
+                 "QIZIL": "QIZIL", "SARIQ": "SARIQ", "xato": "Xato"}
+        counts = "".join(f"<td><b>{e(c.get(k, 0))}</b><br><small>{v}</small></td>" for k, v in names.items())
+        rows = "".join(
+            f"<tr><td>{e(x.get('daraja') or '—')}</td><td>{e(x.get('tur') or x.get('holat'))}</td>"
+            f"<td>{e((x.get('sana') or '')[:10])}</td><td>{e(x.get('sarlavha') or x.get('sabab') or x.get('xato') or '')}</td>"
+            f"<td>{e(x.get('havola') or x.get('post_id'))}</td></tr>" for x in r.get("postlar", []))
+        return (f"<!doctype html><html lang=\"uz\"><head><meta charset=\"utf-8\"><title>Tekshiruv {e(r.get('id'))}</title>"
+                "<style>body{font-family:Arial,sans-serif;margin:24px;font-size:12px;color:#1a1a1a}"
+                "table{border-collapse:collapse;width:100%;margin:10px 0}td,th{border:1px solid #ccc;padding:4px 6px;"
+                "text-align:left;vertical-align:top}.c td{text-align:center;font-size:13px}small{color:#555}</style>"
+                f"</head><body><h1 style=\"font-size:18px\">Havola tekshiruvi: {e(r.get('manba'))} ({e(r.get('platforma'))})</h1>"
+                f"<p><small>{e(r.get('havola'))} · oxirgi {e(r.get('n'))} ta post · {e(r.get('tugagan'))} · "
+                f"{e(r.get('vaqt_s'))} s</small></p><table class=\"c\"><tr>{counts}</tr></table>"
+                "<table><tr><th>Daraja</th><th>Turi</th><th>Sana</th><th>Topilma / sabab</th><th>Post</th></tr>"
+                f"{rows}</table><p><small>Bu yuridik xulosa emas. Topilmalarni inspektor tasdiqlaydi.</small></p>"
+                "</body></html>")
+
+    @app.get("/api/links/checks/{cid}/html", tags=["havola"], response_class=HTMLResponse)
+    def link_check_html(cid: str) -> HTMLResponse:
+        r = svc.link_checker.get(cid)
+        if r is None or r.get("tur") != "tekshiruv":
+            raise HTTPException(404, "Tayyor tekshiruv topilmadi")
+        return HTMLResponse(_link_check_html(r))
+
+    @app.get("/api/links/checks/{cid}/pdf", tags=["havola"])
+    def link_check_pdf(cid: str) -> Response:
+        """Umumiy PDF: faqat sanoqlar va ro'yxat (oddiy shablon)."""
+        r = svc.link_checker.get(cid)
+        if r is None or r.get("tur") != "tekshiruv":
+            raise HTTPException(404, "Tayyor tekshiruv topilmadi")
+        return Response(html_to_pdf(_link_check_html(r)), media_type="application/pdf",
+                        headers={"Content-Disposition": f'attachment; filename="tekshiruv_{cid}.pdf"'})
 
     @app.post("/api/channels/scan", tags=["kanal"], status_code=202)
     def scan(req: ScanRequest) -> dict:

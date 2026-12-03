@@ -1,0 +1,212 @@
+"""Link check (app/link_check.py): link types, N limits, a failing post in a batch, Instagram errors, the cache, and
+that nothing goes to the monitor (no source added, no alert)."""
+import json
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+
+class TestDetect(unittest.TestCase):
+    def test_every_type(self):
+        from app.link_check import detect
+
+        cases = {
+            "https://t.me/kun_uz/23082": ("tg_post", {"kanal": "kun_uz", "post_id": 23082}),
+            "t.me/s/kun_uz/5": ("tg_post", {"kanal": "kun_uz", "post_id": 5}),
+            "https://t.me/kun_uz": ("tg_kanal", {"kanal": "kun_uz"}),
+            "@kun_uz": ("tg_kanal", {"kanal": "kun_uz"}),
+            "https://www.instagram.com/alifshop.uz/": ("ig_akkaunt", {"username": "alifshop.uz"}),
+            "instagram.com/Uzum.Market": ("ig_akkaunt", {"username": "uzum.market"}),
+            "https://www.instagram.com/reel/Dfl17a3Bmbd/": ("ig_post", {"username": None, "shortcode": "Dfl17a3Bmbd"}),
+            "https://www.instagram.com/alifshop.uz/p/Dfl17a3Bmbd/?igsh=abc": (
+                "ig_post", {"username": "alifshop.uz", "shortcode": "Dfl17a3Bmbd"}),
+        }
+        for link, (tur, fields) in cases.items():
+            d = detect(link)
+            self.assertEqual(d["tur"], tur, link)
+            for k, v in fields.items():
+                self.assertEqual(d[k], v, link)
+
+    def test_unknown_links(self):
+        from app.link_check import LinkError, detect
+
+        for bad in ("", "https://google.com", "https://www.instagram.com/explore/", "t.me/ab", "salom"):
+            with self.assertRaises(LinkError, msg=bad):
+                detect(bad)
+
+    def test_n_limits(self):
+        from app.link_check import N_DEFAULT, clamp_n
+
+        self.assertEqual([clamp_n(x) for x in (5, 30, 31, 100, 0, -3, "x", None)], [5, 30, 30, 30, 1, 1, N_DEFAULT, N_DEFAULT])
+
+
+def tg_posts(n, kanal="savdo_demo"):
+    texts = ["DemoBet: birinchi depozitga 500% bonus! Promokod SPORT500", "Ertaga havo bulutli bo'ladi.",
+             "Yangi kurtkalar: narxi 450 000 so'm, buyurtma +998 71 200 00 00", "Kredit 0%! Buyurtma bering"]
+    return [{"kanal": kanal, "id": i, "sana": f"2026-12-0{(i % 3) + 1}T10:00:00+00:00", "matn": texts[i % 4],
+             "havola": f"https://t.me/{kanal}/{i}"} for i in range(1, n + 1)]
+
+
+class FakeTg:
+    name = "fake_tg"
+
+    def __init__(self, posts, fail_ids=()):
+        self.posts, self.fail_ids, self.fetched = posts, set(fail_ids), 0
+
+    def fetch(self, channel, after_id):
+        self.fetched += 1
+        return [dict(p) for p in self.posts]
+
+    def load_media(self, post):
+        if post["id"] in self.fail_ids:
+            raise ConnectionError("video yuklanmadi: ulanish uzildi")
+
+
+class FakeIg:
+    name = "fake_ig"
+
+    def __init__(self, posts=None, error=None):
+        self.posts, self.error, self.limit = posts or [], error, None
+
+    def fetch(self, username, after_id=None):
+        if self.error:
+            raise self.error
+        return [dict(p) for p in self.posts]
+
+    def load_media(self, post):
+        pass
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        from app.api import create_app
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.app = create_app(data_dir=Path(self.tmp.name) / "api", model_path="", llm_mode="none")
+        self.svc = self.app.state.svc
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def checker(self, tg=None, ig=None):
+        from app.link_check import LinkChecker
+
+        c = LinkChecker(self.svc, Path(self.tmp.name) / "api" / "tekshiruvlar",
+                        ig_source_factory=(lambda limit: ig) if ig else None,
+                        tg_source_factory=(lambda limit: tg) if tg else None)
+        self.svc._link_checker = c
+        return c
+
+    def wait(self, c, cid):
+        for _ in range(400):
+            r = c.get(cid)
+            if r and r.get("holat") in ("tayyor", "xato"):
+                return r
+            time.sleep(0.05)
+        self.fail("tekshiruv tugamadi")
+
+
+class TestBatch(Base):
+    def test_batch_with_a_failing_post_and_nothing_in_the_monitor(self):
+        tg = FakeTg(tg_posts(4), fail_ids={2})
+        c = self.checker(tg=tg)
+        job = c.start("https://t.me/savdo_demo", n=4)
+        r = self.wait(c, job["id"])
+        self.assertEqual(r["tur"], "tekshiruv")
+        self.assertEqual(r["sanoqlar"]["xato"], 1)
+        self.assertEqual(r["sanoqlar"]["tekshirildi"], 3)
+        bad = next(x for x in r["postlar"] if x["post_id"] == "2")
+        self.assertEqual(bad["holat"], "xato")
+        self.assertIn("ulanish uzildi", bad["xato"])
+        self.assertEqual(r["postlar"][-1]["holat"], "xato")  # errors last
+        ads = [x for x in r["postlar"] if x.get("tur") == "reklama"]
+        self.assertTrue(all(x["hisobot"] for x in ads))  # analysed, with a report
+        self.assertTrue(any(x.get("tur") == "oddiy" and x["hisobot"] is None for x in r["postlar"]))
+        # nothing in the monitor: no alert, no source in the registry
+        mon = self.svc.get_monitor()
+        self.assertEqual(mon.alerts()["jami"], 0)
+        self.assertFalse(any(s["username"] == "savdo_demo" for s in (mon.registry.all() if mon.registry else [])))
+        self.assertEqual(c.list()[0]["id"], r["id"])
+
+    def test_cache_no_second_analysis(self):
+        c = self.checker(tg=FakeTg(tg_posts(3)))
+        self.wait(c, c.start("@savdo_demo", n=3)["id"])
+        with mock.patch.object(self.svc, "analyze_text") as spy:
+            r = self.wait(c, c.start("@savdo_demo", n=3)["id"])
+            spy.assert_not_called()
+        self.assertEqual(r["sanoqlar"]["keshdan"], 3)
+
+    def test_n_takes_the_newest(self):
+        tg = FakeTg(tg_posts(8))
+        c = self.checker(tg=tg)
+        r = self.wait(c, c.start("t.me/savdo_demo", n=5)["id"])
+        self.assertEqual(len(r["postlar"]), 5)
+        self.assertEqual(r["n"], 5)
+
+    def test_single_telegram_post_uses_the_existing_way(self):
+        from app.link_check import LinkError
+
+        with self.assertRaisesRegex(LinkError, "analyze/url"):
+            self.checker().start("https://t.me/kun_uz/23082")
+
+
+class TestInstagram(Base):
+    def post(self, code, i=1):
+        return {"platforma": "instagram", "kanal": "brand.uz", "id": str(i), "sana": "2026-12-01T10:00:00+0000",
+                "matn": "Yangi kolleksiya, narxi 199 000 so'm", "havola": f"https://www.instagram.com/p/{code}/",
+                "media_turi": "IMAGE", "material_turi": "post", "video_bor": False}
+
+    def test_private_account(self):
+        from app.link_check import IG_PRIVATE
+        from app.monitoring import SourceError
+
+        c = self.checker(ig=FakeIg(error=SourceError("Instagram API xatosi 400: Invalid user id (kod 110)")))
+        r = self.wait(c, c.start("https://www.instagram.com/shaxsiy_odam/", n=10)["id"])
+        self.assertEqual((r["holat"], r["xato"]), ("xato", IG_PRIVATE))
+        self.assertIn("Video", r["xato"])
+
+    def test_post_found_by_shortcode_with_the_account_field(self):
+        c = self.checker(ig=FakeIg([self.post("AAAAA1", 1), self.post("BBBBB2", 2)]))
+        r = self.wait(c, c.start("https://www.instagram.com/reel/BBBBB2/", akkaunt="@Brand.uz")["id"])
+        self.assertEqual([x["post_id"] for x in r["postlar"]], ["2"])
+        self.assertEqual(r["manba"], "brand.uz")
+
+    def test_post_not_found_and_missing_account(self):
+        from app.link_check import LinkError
+
+        c = self.checker(ig=FakeIg([self.post("AAAAA1")]))
+        r = self.wait(c, c.start("https://www.instagram.com/brand.uz/p/ZZZZZ9/")["id"])
+        self.assertEqual(r["holat"], "xato")
+        self.assertIn("topilmadi", r["xato"])
+        self.assertIn("Video", r["xato"])
+        with self.assertRaisesRegex(LinkError, "Akkaunt nomi"):
+            c.start("https://www.instagram.com/reel/ZZZZZ9/")
+
+
+class TestApi(Base):
+    def test_endpoints(self):
+        from fastapi.testclient import TestClient
+
+        c = self.checker(tg=FakeTg(tg_posts(2)))
+        api = TestClient(self.app)
+        self.assertEqual(api.get("/api/links/detect", params={"havola": "@kun_uz"}).json()["tur"], "tg_kanal")
+        self.assertEqual(api.get("/api/links/detect", params={"havola": "salom"}).status_code, 422)
+        est = api.get("/api/links/estimate", params={"platforma": "instagram", "n": 10}).json()
+        self.assertTrue(est["vaqt_s"] > 0 and est["narx_usd"] > 0)
+        self.assertEqual(api.post("/api/links/check", json={"havola": "@savdo_demo", "n": 31}).status_code, 422)
+        self.assertEqual(api.post("/api/links/check", json={"havola": "@savdo_demo", "n": 0}).status_code, 422)
+        self.assertEqual(api.post("/api/links/check", json={"havola": "https://t.me/kun_uz/1"}).status_code, 422)
+        r = api.post("/api/links/check", json={"havola": "@savdo_demo", "n": 2})
+        self.assertEqual(r.status_code, 202)
+        done = self.wait(c, r.json()["id"])
+        got = api.get(f"/api/links/checks/{done['id']}").json()
+        self.assertEqual((got["holat"], got["sanoqlar"]["tekshirildi"]), ("tayyor", 2))
+        self.assertIn("Havola tekshiruvi", api.get(f"/api/links/checks/{done['id']}/html").text)
+        self.assertEqual(api.get("/api/links/checks/ffffffffffff").status_code, 404)
+        self.assertEqual(api.get("/api/links/checks").json()[0]["id"], done["id"])
+
+
+if __name__ == "__main__":
+    unittest.main()

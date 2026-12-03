@@ -1,4 +1,5 @@
-// Tekshirish formasi: matn, rasm, video yoki Telegram havola. Natija tayyor bo'lgach Natija ekrani ochiladi.
+// Tekshirish formasi: matn, rasm, video yoki havola (Telegram/Instagram post, kanal yoki akkaunt: oxirgi N post).
+// Bitta post -> Natija ekrani; kanal yoki akkaunt -> Tekshiruv ekrani (/tekshiruv/:id, jarayon jonli).
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { SeverityBadge } from '../components/SeverityBadge'
@@ -8,6 +9,15 @@ import { getMeta, analyzeUrl, analyzeText, analyzeImage, analyzeVideo, type Extr
 import { bytes, duration, SOURCE_KIND } from '../lib/format'
 import { SAMPLE_PREFIX, SAMPLES, type SampleKey } from '../lib/mock'
 import type { Report } from '../lib/types'
+import {
+  detectLink,
+  estimateLinkCheck,
+  LINK_KIND,
+  N_CHOICES,
+  N_DEFAULT,
+  startLinkCheck,
+  type LinkEstimate,
+} from '../lib/linkCheck'
 
 type Tag = 'matn' | 'rasm' | 'video' | 'havola'
 
@@ -17,13 +27,13 @@ const MAX_VIDEO = 100 * 1024 * 1024
 const MAX_VIDEO_S = 180
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 const VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm']
-const TG_LINK = /^(https?:\/\/)?(t\.me|telegram\.me)\/(s\/)?[A-Za-z0-9_]{4,}\/\d+\/?(\?.*)?$/
+const ACCOUNT_NAME = /^@?[A-Za-z0-9._]{1,30}$/
 
 const LOADING_TEXT: Record<Tag, string> = {
   matn: "Matn qoidalar bo'yicha tekshirilmoqda…",
   rasm: "Rasmdagi matn o'qilmoqda (OCR), keyin qoidalar tekshiriladi…",
   video: "Video tahlil qilinmoqda: kadrlar, nutq va reklama qismlari. Bu bir necha daqiqa cho'zilishi mumkin…",
-  havola: 'Telegram post yuklanmoqda va tekshirilmoqda…',
+  havola: 'Post yuklanmoqda va tekshirilmoqda…',
 }
 
 export function CheckPage() {
@@ -35,6 +45,12 @@ export function CheckPage() {
   const [videoLength, setVideoLength] = useState<number | null>(null)
   const [noteText, setNoteText] = useState('')
   const [link, setLink] = useState('')
+  const [account, setAccount] = useState('')
+  const [n, setN] = useState<number>(N_DEFAULT)
+  const [estimate, setEstimate] = useState<LinkEstimate | null>(null)
+  const detected = detectLink(link)
+  const many = detected?.kind === 'tg_kanal' || detected?.kind === 'ig_akkaunt'
+  const needsAccount = detected?.kind === 'ig_post' && !detected.name
   const [q, setQ] = useState<Extra>({})
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -44,7 +60,18 @@ export function CheckPage() {
     (tag === 'matn' && text.trim().length > 0 && text.length <= MAX_TEXT) ||
     (tag === 'rasm' && image !== null) ||
     (tag === 'video' && video !== null) ||
-    (tag === 'havola' && TG_LINK.test(link.trim()))
+    (tag === 'havola' && detected !== null && (!needsAccount || ACCOUNT_NAME.test(account.trim())))
+
+  useEffect(() => {
+    if (tag !== 'havola' || !many || !detected) return
+    let cancelled = false
+    estimateLinkCheck(detected.platform, n)
+      .then((e) => !cancelled && setEstimate(e))
+      .catch(() => !cancelled && setEstimate(null))
+    return () => {
+      cancelled = true
+    }
+  }, [tag, many, detected?.platform, n]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function send(e?: FormEvent) {
     e?.preventDefault()
@@ -57,7 +84,13 @@ export function CheckPage() {
       if (tag === 'matn') h = await analyzeText(text, q)
       else if (tag === 'rasm') h = await analyzeImage(image!, { ...q, izoh_matn: noteText || undefined })
       else if (tag === 'video') h = await analyzeVideo(video!, { ...q, izoh_matn: noteText || undefined }, setStage)
-      else h = await analyzeUrl(link.trim())
+      else if (detected?.kind === 'tg_post') h = await analyzeUrl(link.trim())
+      else {
+        // kanal, akkaunt yoki Instagram post: fon vazifasi, jarayon Tekshiruv ekranida
+        const job = await startLinkCheck(link.trim(), many ? n : 1, needsAccount ? account.trim() : undefined)
+        navigate(`/tekshiruv/${job.id}`)
+        return
+      }
       navigate(`/natija/${h.id}`, { state: { report: h } })
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -182,24 +215,80 @@ export function CheckPage() {
           )}
 
           {tag === 'havola' && (
-            <Field label="Telegram post havolasi" help="Ochiq kanaldagi post: https://t.me/kanal_nomi/12345">
-              <input
-                value={link}
-                onChange={(e) => setLink(e.target.value)}
-                autoFocus
-                inputMode="url"
-                placeholder="https://t.me/kanal_nomi/12345"
-                className={`${INPUT} text-base`}
-              />
-              {link.trim() !== '' && !TG_LINK.test(link.trim()) && (
-                <span className="mt-1 block text-xs text-qizil">Havola https://t.me/kanal/12345 ko'rinishida bo'lsin.</span>
+            <div className="space-y-4">
+              <Field
+                label="Havola"
+                help="Misollar: https://t.me/kanal/12345 (bitta post) · https://t.me/kanal yoki @kanal (kanal) · https://www.instagram.com/akkaunt/ (akkaunt) · https://www.instagram.com/reel/KOD/ (Instagram post)"
+              >
+                <input
+                  value={link}
+                  onChange={(e) => setLink(e.target.value)}
+                  autoFocus
+                  inputMode="url"
+                  placeholder="t.me/kanal/123, @kanal, instagram.com/akkaunt yoki instagram.com/reel/KOD"
+                  className={`${INPUT} text-base`}
+                />
+                {link.trim() !== '' &&
+                  (detected ? (
+                    <span className="mt-1 block text-xs text-slate-600">
+                      Aniqlandi: <span className="font-semibold">{LINK_KIND[detected.kind]}</span>
+                      {detected.name && ` · ${detected.name}`}
+                      {many && ' · oxirgi postlar tekshiriladi'}
+                    </span>
+                  ) : (
+                    <span className="mt-1 block text-xs text-qizil">
+                      Havola tanilmadi: Telegram post yoki kanal, Instagram akkaunt yoki post havolasini kiriting.
+                    </span>
+                  ))}
+              </Field>
+
+              {needsAccount && (
+                <Field label="Akkaunt nomi" help="Havolada akkaunt yo'q: post shu akkauntning oxirgi 100 ta media'si ichidan qidiriladi">
+                  <input value={account} onChange={(e) => setAccount(e.target.value)} placeholder="@akkaunt" className={INPUT} />
+                </Field>
               )}
-            </Field>
+
+              {many && (
+                <div className="space-y-2">
+                  <span className="block text-sm font-medium text-slate-700">Nechta oxirgi post</span>
+                  <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Postlar soni">
+                    {N_CHOICES.map((k) => (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => setN(k)}
+                        aria-pressed={n === k}
+                        className={`rounded-lg border px-4 py-2 text-sm font-semibold transition ${
+                          n === k ? 'border-brand bg-brand-bg text-brand' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        {k}
+                      </button>
+                    ))}
+                  </div>
+                  {estimate && (
+                    <p className="text-xs text-slate-500">
+                      Taxminan {Math.max(1, Math.round(estimate.vaqt_s / 60))} daqiqa va ~${estimate.narx_usd.toFixed(3)} ({estimate.asos}).
+                      Manba kuzatuvga qo'shilmaydi, natija Tarix'da saqlanadi.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
           )}
 
           {tag !== 'havola' && <ExtraFields q={q} setQ={setQ} />}
 
-          {error && <ErrorBlock title="Tekshirib bo'lmadi">{error}</ErrorBlock>}
+          {error && (
+            <ErrorBlock title="Tekshirib bo'lmadi">
+              {error}
+              {tag === 'havola' && /Video/.test(error) && (
+                <button type="button" onClick={() => setTag('video')} className="ml-2 font-semibold underline">
+                  Video bo'limiga o'tish
+                </button>
+              )}
+            </ErrorBlock>
+          )}
 
           <Button type="submit" disabled={!ready} loading={loading} className="w-full py-3 text-base">
             {loading ? 'Tekshirilmoqda…' : 'Tekshirish'}

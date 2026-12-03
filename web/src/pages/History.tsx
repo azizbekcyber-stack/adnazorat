@@ -7,6 +7,8 @@ import { getMeta, getHistory, type HistoryFilter } from '../lib/api'
 import { INPUT_KIND, DECISION_STATUS, time } from '../lib/format'
 import type { Meta } from '../lib/mock'
 import type { HistoryRow } from '../lib/types'
+import { LINK_KIND, listLinkChecks, type LinkCheckSummary } from '../lib/linkCheck'
+import { relativeTime } from '../lib/format'
 
 const LIMIT = 25
 
@@ -68,6 +70,7 @@ export function HistoryPage() {
 
   return (
     <div className="space-y-5">
+      <LinkChecks />
       {/* Filtrlar */}
       <Card className="p-4! sm:p-4!">
         <div className="flex flex-wrap items-end gap-3">
@@ -235,5 +238,45 @@ function FilterField({ label, children }: { label: string; children: ReactNode }
       <span className="mb-1 block text-xs font-medium text-slate-500">{label}</span>
       {children}
     </label>
+  )
+}
+
+/** Havola tekshiruvlari (kanal yoki akkauntning oxirgi N posti): har biri alohida "Tekshiruv" yozuvi. */
+function LinkChecks() {
+  const [rows, setRows] = useState<LinkCheckSummary[]>([])
+  useEffect(() => {
+    let cancelled = false
+    listLinkChecks().then((r) => !cancelled && setRows(r))
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  if (rows.length === 0) return null
+  return (
+    <Card className="p-0! sm:p-0!">
+      <div className="border-b border-slate-100 px-5 py-3 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+        Havola tekshiruvlari
+      </div>
+      <ul className="divide-y divide-slate-100">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <Link to={`/tekshiruv/${r.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-sm hover:bg-slate-50">
+              <span className="font-semibold text-slate-900">{r.manba}</span>
+              <span className="text-slate-500">
+                {r.havola_turi ? LINK_KIND[r.havola_turi] : ''} · oxirgi {r.n} ta
+              </span>
+              {r.sanoqlar && (
+                <span className="text-slate-600">
+                  {r.sanoqlar.tekshirildi} tekshirildi · {r.sanoqlar.reklama} reklama
+                  {r.sanoqlar.QIZIL > 0 && <span className="font-semibold text-qizil"> · {r.sanoqlar.QIZIL} QIZIL</span>}
+                  {r.sanoqlar.SARIQ > 0 && <span className="font-semibold text-sariq"> · {r.sanoqlar.SARIQ} SARIQ</span>}
+                </span>
+              )}
+              <span className="ml-auto text-xs text-slate-400">{r.tugagan ? relativeTime(r.tugagan) : ''}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
   )
 }
