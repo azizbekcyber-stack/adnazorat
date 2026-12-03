@@ -164,13 +164,26 @@ class TestSlowProvider(unittest.TestCase):
             r1 = c.post("/api/analyze/text", json={"matn": CREDIT}).json()
             n = len(calls)
             r2 = c.post("/api/analyze/text", json={"matn": CREDIT}).json()
-        self.assertEqual(n, 2)  # one retry
+        self.assertEqual(n, 1)  # no retry after a timeout: it would only time out again (docs/17, T3)
         self.assertIn("vaqti tugadi", r1["rejim"]["zaxira_sababi"])
         self.assertEqual(r1["rejim"]["provayder"], "Qoidalar (zaxira)")
         self.assertEqual(len(calls), n)  # the next request does not wait for the slow provider
         self.assertEqual(r2["rejim"]["provayder"], "Qoidalar (zaxira)")
         self.assertIn("vaqti tugadi", r2["rejim"]["zaxira_sababi"])
 
+
+    def test_default_timeout_is_90_seconds_and_broken_json_still_retries(self):
+        from app.llm import OllamaBackend
+
+        client, _ = ollama(content="{}")
+        with mock.patch.dict(os.environ, {"OLLAMA_TIMEOUT": ""}):
+            self.assertEqual(OllamaBackend(MODEL, url="http://ollama.test", client=client).timeout, 90.0)
+        with mock.patch.dict(os.environ, {"OLLAMA_TIMEOUT": "30"}):
+            self.assertEqual(OllamaBackend(MODEL, url="http://ollama.test", client=client).timeout, 30.0)
+        client, calls = ollama(content="buzilgan json")
+        with self.assertRaises(Exception):
+            OllamaBackend(MODEL, url="http://ollama.test", client=client).complete("s", "u", {"type": "object"})
+        self.assertEqual(len(calls), 2)  # a broken answer is still asked once more
 
 class TestModesAndLabels(unittest.TestCase):
     def test_mode_names(self):

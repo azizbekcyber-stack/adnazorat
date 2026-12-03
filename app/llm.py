@@ -408,7 +408,8 @@ class OllamaBackend:
     The same prompts and JSON schemas as Claude; `format` = the JSON schema (structured output), temperature 0.
     `user` may be a string or Claude-style content blocks: text blocks are joined, image blocks go to `images`
     (only if the model has the "vision" capability; otherwise the caller sends OCR text instead, see `vision`).
-    One retry; then LLMError (the caller falls back to the rules)."""
+    One retry for a broken answer, none after a timeout (default 90 s, OLLAMA_TIMEOUT); then LLMError (the caller
+    falls back to the rules)."""
 
     name = "local"
     provider = "ollama"
@@ -421,7 +422,7 @@ class OllamaBackend:
         self.model = model or local_model()
         self.url = (url or os.environ.get("OLLAMA_URL") or OLLAMA_URL).rstrip("/")
         self.num_ctx = num_ctx or int(os.environ.get("OLLAMA_NUM_CTX") or 24576)  # the law text is ~15K tokens
-        self.timeout = timeout or float(os.environ.get("OLLAMA_TIMEOUT") or 180)
+        self.timeout = timeout or float(os.environ.get("OLLAMA_TIMEOUT") or 90)  # docs/17, T3
         self.client = client or httpx.Client(timeout=self.timeout)
         self._vision: bool | None = None
 
@@ -488,6 +489,8 @@ class OllamaBackend:
                 return LLMReply(data, self.model, usage, 0.0, (time.perf_counter() - t0) * 1000, attempt)
             except (json.JSONDecodeError, KeyError, TypeError, ValueError, LLMError, self.httpx.HTTPError) as e:
                 last = e
+                if isinstance(e, self.httpx.TimeoutException):
+                    break  # the same heavy request would only time out again (docs/17, T3)
         if isinstance(last, self.httpx.TimeoutException):
             kind = f"javob vaqti tugadi ({self.timeout:g} s)"
         elif isinstance(last, self.httpx.TransportError):
