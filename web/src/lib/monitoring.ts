@@ -116,6 +116,8 @@ export interface Material {
   davomiylik_s?: number
   efir?: string // TV: efir vaqti, "19:42"
   korishlar?: number | null
+  layklar?: number | null
+  izohlar?: number | null
   boshlanish_s?: number // uzun videoda reklama qismi boshlanishi
   rasm?: string | null // kreativ yoki kadr: /api/monitoring/alerts/{id}/rasm. Matnli postda null
   rasm_shakli?: ImageShape
@@ -143,6 +145,7 @@ export interface Alert {
   toifa?: typeof NATIVE | null // yashirin reklama ehtimoli: daraja va jarima yo'q, to'lov fakti kutilmoqda
   tolov?: { tasdiqlandi: boolean; kim: string; vaqt: string; izoh: string | null } | null
   dalil_paketi?: EvidencePackage | null // video: klip, kadrlar, transkript, manifest (SHA-256)
+  qamrov?: Reach | null // navbat tartibi uchun (xavf darajasini o'zgartirmaydi)
   asl_post?: { holat: 'bor' | 'ochirilgan' | 'nomalum'; tekshirildi: string } | null
   kanal?: string // manba username (inspektor tur tuzatishi uchun)
   post_id?: string
@@ -359,8 +362,9 @@ export function filterAlerts(rows: AlertRow[], f: AlertFilter) {
 
 export function sortAlerts(rows: AlertRow[], s: SortOrder) {
   const q = [...rows]
-  if (s === 'ogir') q.sort((a, b) => SEVERITY_ORDER[b.daraja] - SEVERITY_ORDER[a.daraja] || b.topilmalar - a.topilmalar)
-  if (s === 'auditoriya') q.sort((a, b) => (b.material.korishlar ?? b.manba.auditoriya ?? 0) - (a.material.korishlar ?? a.manba.auditoriya ?? 0))
+  // QIZIL -> SARIQ, har biri ichida qamrov bo'yicha kamayish (qamrov tartibni o'zgartiradi, darajani emas)
+  if (s === 'ogir') q.sort((a, b) => SEVERITY_ORDER[b.daraja] - SEVERITY_ORDER[a.daraja] || reachOf(b) - reachOf(a))
+  if (s === 'auditoriya') q.sort((a, b) => reachOf(b) - reachOf(a))
   return q // 'yangi': serverdan kelgan tartib
 }
 
@@ -631,6 +635,20 @@ export interface EvidencePackage {
   asl_video?: { nom: string; sha256: string; bayt: number; saqlandi: boolean; izoh?: string }
   fayllar?: { nom: string; sha256: string; bayt: number }[]
 }
+
+/** Qamrov: post ko'rishlari (Instagram reels view_count, Telegram views), yo'q bo'lsa akkaunt obunachilari. */
+export interface Reach {
+  son: number | null
+  turi: 'korishlar' | 'obunachilar' | null
+  korishlar: number | null
+  layklar: number | null
+  izohlar: number | null
+  obunachilar: number | null
+  yangilandi?: string | null
+}
+
+export const reachOf = (b: { qamrov?: Reach | null; material: Material; manba: { auditoriya: number | null } }) =>
+  b.qamrov?.son ?? b.material.korishlar ?? b.manba.auditoriya ?? 0
 
 export const evidenceZip = (id: string) => `/api/monitoring/alerts/${encodeURIComponent(id)}/dalil.zip`
 export const DELETED_NOTE = "Asl post o'chirilgan · dalil arxivda saqlangan"

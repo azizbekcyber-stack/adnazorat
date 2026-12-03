@@ -9,7 +9,7 @@ import { ScanButton } from '../components/ScanButton'
 import { KindBadge } from '../components/PostKind'
 import { EmptyState, Card, SectionTitle, ErrorBlock, Loading } from '../components/ui'
 import { SEVERITY_CLASS } from '../lib/severity'
-import { duration, relativeTime, num } from '../lib/format'
+import { duration, relativeTime, num, shortNumber } from '../lib/format'
 import {
   getAlert,
   getAlerts,
@@ -20,6 +20,7 @@ import {
   sortAlerts,
   rank,
   onAlertsUpdated,
+  reachOf,
   type AlertRow,
   type MonitoringStatus,
   type MonitoringSource,
@@ -114,6 +115,7 @@ export function Panel() {
               <Queue rows={m.rows} total={m.counts?.navbat.ochiq} working={!!m.status?.ishlayapti} />
             </div>
             <div className="min-w-0 space-y-6">
+              <TopReach rows={m.rows} />
               <Articles counts={m.counts} />
               <SourcesStatus sources={m.sources} />
             </div>
@@ -378,6 +380,11 @@ function QueueRow({ q, t }: { q: AlertRow; t?: Detail }) {
             </span>
           )}
           {p && <span>· {p}</span>}
+          {q.qamrov?.son != null && (
+            <span title={q.qamrov.turi === 'korishlar' ? "Post ko'rishlari" : 'Akkaunt obunachilari'}>
+              · {shortNumber(q.qamrov.son)} {q.qamrov.turi === 'korishlar' ? "ko'rish" : 'obunachi'}
+            </span>
+          )}
         </div>
         <Link to={`/kuzatuv/${q.id}`} className="inline-block pt-1 text-sm font-semibold text-brand hover:underline sm:hidden">
           Ochish →
@@ -434,6 +441,34 @@ function Articles({ counts }: { counts: CaseCounts | null }) {
       <p className="mt-3 text-xs text-slate-400">
         Bitta bildirishnoma har moddaga bir marta. Bekor qilingan va «Asossiz» deb topilganlar sanalmaydi.
       </p>
+    </Card>
+  )
+}
+
+/** Eng ko'p ko'rilgan ochiq ishlar: qamrov bo'yicha (ko'rishlar, yo'q bo'lsa obunachilar). Darajani o'zgartirmaydi. */
+function TopReach({ rows }: { rows: AlertRow[] }) {
+  const top = filterAlerts(rows, { holat: 'faol' })
+    .filter((q) => reachOf(q) > 0)
+    .sort((a, b) => reachOf(b) - reachOf(a))
+    .slice(0, 5)
+  if (top.length === 0) return null
+  return (
+    <Card>
+      <SectionTitle>Eng ko'p ko'rilgan ochiq ishlar</SectionTitle>
+      <ul className="mt-3 divide-y divide-slate-100">
+        {top.map((q) => (
+          <li key={q.id}>
+            <Link to={`/kuzatuv/${q.id}`} className="group flex items-center gap-2 py-2 text-sm">
+              <SeverityIcon severity={q.daraja} className={`size-4 shrink-0 ${SEVERITY_CLASS[q.daraja].text}`} />
+              <span className="min-w-0 flex-1 truncate font-medium text-slate-800 group-hover:text-brand">{q.manba.nomi}</span>
+              <span className="shrink-0 text-xs text-slate-500 tabular-nums">
+                {shortNumber(reachOf(q))} {q.qamrov?.turi === 'korishlar' ? "ko'rish" : 'obunachi'}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-slate-400">Qamrov navbat tartibini belgilaydi, xavf darajasini emas.</p>
     </Card>
   )
 }

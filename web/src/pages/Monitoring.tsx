@@ -148,7 +148,7 @@ const STATUSES: { k: string; label: string }[] = [
 
 const SORT_OPTIONS: Record<SortOrder, string> = {
   yangi: 'Eng yangisi',
-  ogir: "Eng og'iri",
+  ogir: "Eng og'iri (keyin qamrov)",
   auditoriya: "Ko'p ko'rilgani",
 }
 
@@ -437,7 +437,14 @@ function AlertCard({ q }: { q: AlertRow }) {
             </span>
             <span className="min-w-0 truncate">
               <span className="font-semibold text-slate-800">{q.manba.nomi}</span>
-              {q.manba.auditoriya !== null && <span className="text-slate-500"> · {shortNumber(q.manba.auditoriya)}</span>}
+              {q.qamrov?.son != null ? (
+                <span className="text-slate-500" title={q.qamrov.turi === 'korishlar' ? "Post ko'rishlari" : 'Akkaunt obunachilari'}>
+                  {' '}
+                  · {shortNumber(q.qamrov.son)} {q.qamrov.turi === 'korishlar' ? "ko'rish" : 'obunachi'}
+                </span>
+              ) : (
+                q.manba.auditoriya !== null && <span className="text-slate-500"> · {shortNumber(q.manba.auditoriya)}</span>
+              )}
             </span>
             {q.demo && (
               <span className="shrink-0 rounded bg-violet-700 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white">DEMO</span>

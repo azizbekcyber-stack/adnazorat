@@ -360,7 +360,8 @@ class DemoSource:
 # Instagram: only the official Graph API (Business Discovery). No scraping libraries.
 # --------------------------------------------------------------------------------------------
 
-IG_FIELDS = "id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp"
+IG_FIELDS = ("id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,"
+             "like_count,comments_count,view_count")  # reach (qamrov): view_count is given for reels
 IG_PRODUCT = {"REELS": "reels", "STORY": "story"}
 IG_TIMEOUT_S = 120.0  # the Instagram CDN is slow from Uzbekistan (~170 KB/s measured): a 15 MB reel takes 15-90 s
 IG_RETRY_WAITS = (2.0, 5.0)  # 3 attempts: wait 2 s before the 2nd, 5 s before the 3rd
@@ -387,7 +388,8 @@ def _ig_post(username: str, m: dict) -> dict:
     return {"platforma": "instagram", "kanal": username, "id": str(m["id"]), "sana": m.get("timestamp") or _now(),
             "matn": m.get("caption") or "", "havola": m.get("permalink"), "media_turi": kind,
             "material_turi": IG_PRODUCT.get(product, "video" if kind == "VIDEO" else "post"),
-            "video_bor": kind == "VIDEO", "media_url": m.get("media_url"), "thumbnail_url": m.get("thumbnail_url")}
+            "video_bor": kind == "VIDEO", "media_url": m.get("media_url"), "thumbnail_url": m.get("thumbnail_url"),
+            "korishlar": m.get("view_count"), "layklar": m.get("like_count"), "izohlar": m.get("comments_count")}
 
 
 class InstagramSource:
@@ -1445,7 +1447,8 @@ class Monitor:
     def _material(self, post: dict, rep: dict) -> dict:
         """The alert card's material (frame, video length, the ad segment's start) from the post and its report."""
         material = {"tur": post.get("material_turi") or ("video" if rep["kirish_turi"] == "video" else "post"),
-                    "havola": post.get("havola"), "korishlar": _views(post.get("korishlar"))}
+                    "havola": post.get("havola"), "korishlar": _views(post.get("korishlar")),
+                    "layklar": _views(post.get("layklar")), "izohlar": _views(post.get("izohlar"))}
         if post.get("video_qolda"):
             material["video_qolda"] = True  # the queue shows "video qo'lda yuklansin"
         if post.get("yuklash_xatosi"):
@@ -1544,7 +1547,9 @@ class Monitor:
                 after = None
                 for _ in range(6):  # newest first: stop at posts older than this one
                     page, after = src.fetch_page(a["kanal"], after, 50)
-                    if any(str(x["id"]) == str(a["post_id"]) for x in page):
+                    found = next((x for x in page if str(x["id"]) == str(a["post_id"])), None)
+                    if found is not None:
+                        a["_qamrov"] = {k: found.get(k) for k in ("korishlar", "layklar", "izohlar")}
                         return True
                     if not after or (page and since and min(str(x["sana"])[:19] for x in page) < since):
                         return False
@@ -1572,6 +1577,9 @@ class Monitor:
             p = self.dir / "alerts" / f"{a['id']}.json"
             cur = json.loads(p.read_text(encoding="utf-8"))
             cur["asl_post"] = {"holat": state, "tekshirildi": _now()}
+            fresh = {k: _views(v) for k, v in (a.get("_qamrov") or {}).items() if v is not None}
+            if fresh:  # the reach as of now (views keep growing after the alert)
+                cur["material"] = {**(cur.get("material") or {}), **fresh, "qamrov_yangilandi": _now()}
             self._save(f"alerts/{a['id']}.json", cur)
             if ok is False:
                 self._audit_alert("asl_post_ochirilgan", a["id"], who, None, None,
@@ -1911,11 +1919,12 @@ class Monitor:
         rep = report or self.svc.load(a["hisobot_id"])
         since = a["yaratilgan"]
         pl = a.get("platforma", "telegram")
+        src = self.source_row(a["kanal"], pl, counts)
         if earlier is None:  # one alert: one pass over the files (alerts() counts all of them at once)
             earlier = sum(1 for x in self._alerts_raw() if x["kanal"] == a["kanal"] and x.get("holat") not in NOT_COUNTED
                           and x.get("platforma", "telegram") == pl and x["yaratilgan"] < since)
         return {"id": a["id"], "yaratilgan": a["yaratilgan"], "holat": a["holat"], "oqilgan": a["oqilgan"],
-                "izoh": a["izoh"], "manba": self.source_row(a["kanal"], pl, counts), "material": a["material"],
+                "izoh": a["izoh"], "manba": src, "material": a["material"],
                 "takroriy": earlier, "post_sanasi": a.get("post_sanasi"), "saralash": a.get("saralash", []),
                 "video_qolda": bool(a.get("video_qolda")),
                 "tasnif": a.get("tasnif"), "kanal": a["kanal"], "post_id": str(a.get("post_id")),
@@ -1923,6 +1932,7 @@ class Monitor:
                 "qayta_baholash": a.get("qayta_baholash"), "hisobot_tarixi": self.report_history(a),
                 "toifa": a.get("toifa"), "tolov": a.get("tolov"),
                 "dalil_paketi": self._evidence_card(a), "asl_post": a.get("asl_post"),
+                "qamrov": reach(a.get("material") or {}, src),
                 "demo": bool(a.get("demo") or (rep.get("dalil") or {}).get("demo")),
                 "tahlil_rejimi": mode_label(rep), "hisobot": rep}
 
@@ -1969,8 +1979,10 @@ class Monitor:
             rows = [r for r in rows if r["daraja"] == daraja]
         if platforma:
             rows = [r for r in rows if r["manba"]["platforma"] == platforma]
-        # QIZIL first, then SARIQ; newest first inside a level
+        # QIZIL first, then SARIQ; inside a level the widest reach first (views, else followers), then the newest.
+        # The reach orders the queue only: it never changes the level.
         rows.sort(key=lambda r: r["yaratilgan"], reverse=True)
+        rows.sort(key=lambda r: ((r.get("qamrov") or {}).get("son") or 0), reverse=True)
         rows.sort(key=lambda r: LEVEL_ORDER.get(r["daraja"], 3))
         return {"jami": len(rows), "oqilmagan": sum(1 for r in rows if not r["oqilgan"]), "bildirishnomalar": rows[:limit],
                 "sanoqlar": {"navbat": counts["navbat"], "moddalar_7kun": counts["moddalar_7kun"]}}
@@ -2021,6 +2033,17 @@ def mode_label(report: dict) -> str:
     if rejim.get("llm") == "local" and not rejim.get("llm_xato"):
         return f"Lokal: {rejim.get('llm_model') or 'model'}"
     return "Qoidalar (zaxira)" if rejim.get("llm_xato") else "Qoidalar"
+
+
+def reach(material: dict, source: dict | None) -> dict:
+    """Qamrov: the post's views (Instagram reels view_count, Telegram views); without them the account's followers.
+    -> {son, turi: korishlar | obunachilar | None, korishlar, layklar, izohlar, obunachilar}."""
+    views = _views(material.get("korishlar"))
+    followers = (source or {}).get("auditoriya")
+    return {"son": views if views is not None else followers,
+            "turi": "korishlar" if views is not None else ("obunachilar" if followers is not None else None),
+            "korishlar": views, "layklar": _views(material.get("layklar")), "izohlar": _views(material.get("izohlar")),
+            "obunachilar": followers, "yangilandi": material.get("qamrov_yangilandi")}
 
 
 def _views(v: Any) -> int | None:

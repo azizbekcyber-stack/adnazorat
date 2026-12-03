@@ -34,6 +34,7 @@ import { maskNumbers } from '../lib/mask'
 import { SourceCases } from '../components/SourceCases'
 import { NativeBadge, NativeSignals } from '../components/NativeSignals'
 import { DeletedBadge, EvidenceCard } from '../components/Evidence'
+import { ReachLabel } from '../components/Reach'
 
 export function AlertPage() {
   const { id = '' } = useParams()
@@ -203,7 +204,7 @@ function AlertView({ id }: { id: string }) {
               <span className="font-medium text-slate-800">{MATERIAL[b.material.tur]}</span>
               {b.material.davomiylik_s !== undefined && <span>· {duration(b.material.davomiylik_s)}</span>}
               {b.material.boshlanish_s !== undefined && <span>· reklama {duration(b.material.boshlanish_s)} dan</span>}
-              {b.material.korishlar != null && <span>· {num(b.material.korishlar)} ko'rish</span>}
+              {b.qamrov?.son != null ? <ReachLabel r={b.qamrov} className="text-slate-600" /> : b.material.korishlar != null && <span>· {num(b.material.korishlar)} ko'rish</span>}
               {b.material.video_qolda && (
                 <span className="font-semibold text-amber-700">
                   · Video API'dan olinmadi: faqat matn va muqova tekshirildi, videoni qo'lda yuklang (Tekshirish → Video)
