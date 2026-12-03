@@ -695,6 +695,9 @@ def _bulk_methods(cls):
                 s.update({"holat": "xato", "xato": str(e)[:300]})
                 continue
             s.update({"holat": "ishlamoqda", "jami": len(posts), "postlar": []})
+            reg = getattr(mon, "registry", None)
+            if reg is not None:  # a good manual check is a check: "Oxirgi tekshiruv" moves, "Kutilmoqda (API)" clears
+                reg.record(s["platforma"], s["manba"], checked=True)
             feed = Feed(s["platforma"], src, [s["manba"]])
             key = feed.key(s["manba"])
             meta = mon.meta.setdefault(key, {"tekshirilgan": [], "qoidabuzarlik": []})

@@ -225,3 +225,24 @@ class TestQuoteIntervals(unittest.TestCase):
             {"daraja": "YASHIL", "oraliqlar_s": [[100, 110]]}]}
         self.assertEqual(violation_intervals(rep),
                          [[0.0, 4.5], [60.0, 70.0], [130.2, 136.6], [195.0, 201.0], [225.0, 240.0]])
+
+
+class TestOriginalsOneRequestPerAccount(unittest.TestCase):
+    def test_alerts_of_one_account_share_the_page(self):
+        from types import SimpleNamespace
+
+        from app.monitoring import Monitor
+
+        calls = []
+        page = [{"id": str(i), "sana": f"2026-12-0{i}T10:00:00"} for i in range(9, 0, -1)]
+
+        def fetch_page(u, after, n):
+            calls.append((u, after))
+            return page, None
+
+        m = SimpleNamespace(platform_sources={"instagram": SimpleNamespace(fetch_page=fetch_page)}, _error=lambda t: None)
+        cache: dict = {}
+        for pid in ("2", "5", "8"):
+            a = {"platforma": "instagram", "kanal": "b", "post_id": pid, "post_sanasi": "2026-12-01T00:00:00+0000"}
+            self.assertTrue(Monitor.original_exists(m, a, cache))
+        self.assertEqual(calls, [("b", None)])  # three alerts, one request

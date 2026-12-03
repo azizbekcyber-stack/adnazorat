@@ -304,3 +304,19 @@ class TestApi(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestBulkUpdatesSourceState(Base):
+    """A manual check is a check: the source's "Oxirgi tekshiruv" moves and a stale "Kutilmoqda (API)" clears."""
+
+    def test_manual_check_updates_the_source(self):
+        items = self.reg._read()
+        for it in items:
+            if it["id"] == "ig-brand.uz":
+                it.update({"oxirgi_tekshiruv": "2026-01-01T00:00:00+00:00",
+                           "oxirgi_xato": "2026-01-01T00:00:00+00:00 IgRateLimited: Instagram API chegarasi"})
+        self.reg._write(items)
+        self.wait(self.lc.start_bulk(["ig-brand.uz"], self.mode(n=5))["id"])
+        it = next(x for x in self.reg._read() if x["id"] == "ig-brand.uz")
+        self.assertGreater(it["oxirgi_tekshiruv"], "2026-01-01T00:00:00+00:00")
+        self.assertIsNone(it["oxirgi_xato"])

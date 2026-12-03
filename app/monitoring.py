@@ -2008,8 +2008,9 @@ class Monitor:
         a["dalil_paketi"] = note
         return note
 
-    def original_exists(self, a: dict) -> bool | None:
-        """Is the alert's post still published? True / False (deleted) / None (cannot tell: no API, demo, error)."""
+    def original_exists(self, a: dict, pages: dict | None = None) -> bool | None:
+        """Is the alert's post still published? True / False (deleted) / None (cannot tell: no API, demo, error).
+        pages: one check run's cache of an account's pages (10 alerts of one account = one request, not 10)."""
         pl = a.get("platforma", "telegram")
         if a.get("demo"):
             return None
@@ -2021,7 +2022,14 @@ class Monitor:
                 since = (a.get("post_sanasi") or "")[:19]
                 after = None
                 for _ in range(6):  # newest first: stop at posts older than this one
-                    page, after = src.fetch_page(a["kanal"], after, 50)
+                    key = (a["kanal"], after)
+                    if pages is not None and key in pages:
+                        page, after = pages[key]
+                    else:
+                        page, nxt = src.fetch_page(a["kanal"], after, 50)
+                        if pages is not None:
+                            pages[key] = (page, nxt)
+                        after = nxt
                     found = next((x for x in page if str(x["id"]) == str(a["post_id"])), None)
                     if found is not None:
                         a["_qamrov"] = {k: found.get(k) for k in ("korishlar", "layklar", "izohlar")}
@@ -2045,12 +2053,13 @@ class Monitor:
         ("Asl post o'chirilgan · dalil arxivda saqlangan") and written to the audit log. -> one row per alert."""
         since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days or self.ORIGINAL_CHECK_DAYS)).isoformat()
         out = []
+        pages: dict = {}  # one run: an account's pages are fetched once for all its alerts
         for a in self._alerts_raw():
             if (stop is not None and stop.is_set()) or self._cancel.is_set():  # manual mode / "To'xtatish"
                 return out
             if (a.get("yaratilgan") or "") < since or (a.get("asl_post") or {}).get("holat") == "ochirilgan":
                 continue
-            ok = self.original_exists(a)
+            ok = self.original_exists(a, pages)
             state = {True: "bor", False: "ochirilgan", None: "nomalum"}[ok]
             p = self.dir / "alerts" / f"{a['id']}.json"
             cur = json.loads(p.read_text(encoding="utf-8"))

@@ -52,7 +52,7 @@ class TestReach(unittest.TestCase):
             q = self.m.alerts()["bildirishnomalar"][0]["qamrov"]
         self.assertEqual((q["son"], q["turi"]), (2_400_000, "obunachilar"))
 
-        def found(a):
+        def found(a, pages=None):
             a["_qamrov"] = {"korishlar": 12_345, "layklar": 600, "izohlar": 7}
             return True
 
