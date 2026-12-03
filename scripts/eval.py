@@ -363,7 +363,7 @@ def run_video(items: list[Item], *, model_path: str | None = None, llm: str = "n
         svc = app.state.svc
         if llm != "none" and svc.resolver is None:
             raise RuntimeError(f"LLM rejimi ishga tushmadi: {svc._llm_error}")
-        client = TestClient(app)
+        client = TestClient(app, base_url="http://127.0.0.1")  # a loopback Host passes TrustedHostMiddleware
         for it in items:
             if it.video is None:
                 ref = it.video_ref or "(fayl ustuni bo'sh)"

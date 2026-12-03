@@ -50,7 +50,8 @@ Run (uploads and downloaded pages are untrusted data, so isolated mode; the laun
     .venv\\Scripts\\python -I scripts\\serve.py          ->  http://127.0.0.1:8000/docs
 Environment: AI17_CORS_ORIGINS (comma separated), LLM_MODE (none|local|claude), LLM_MODEL, AI17_MODEL
 (classifier .joblib, "" = off), AI17_DATA (runtime data: reports, uploads, reviews), AI17_KESH (cached posts),
-AI17_WEB_DIST (built UI folder, default web/dist).
+AI17_WEB_DIST (built UI folder, default web/dist), AI17_ALLOWED_HOSTS (Host names besides 127.0.0.1 and localhost,
+comma separated; scripts/serve.py adds its --host).
 """
 from __future__ import annotations
 
@@ -1146,6 +1147,13 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
     origins = [o.strip() for o in os.environ.get("AI17_CORS_ORIGINS", DEFAULT_ORIGINS).split(",") if o.strip()]
     app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False, allow_methods=["*"],
                        allow_headers=["*"])
+    # DNS rebinding (docs/17, X7): a page in the inspector's browser must not reach this API under its own domain name.
+    # Loopback names only, plus AI17_ALLOWED_HOSTS (scripts/serve.py adds the --host it listens on).
+    from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+    hosts = ["127.0.0.1", "localhost"] + [h.strip() for h in os.environ.get("AI17_ALLOWED_HOSTS", "").split(",")
+                                           if h.strip()]
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(dict.fromkeys(hosts)))
     app.state.svc = svc
     bench_dir = Path(models_dir or os.environ.get("AI17_MODELS_DIR") or DEFAULT_MODELS_DIR)
     web_dir = Path(web_dist or os.environ.get("AI17_WEB_DIST") or DEFAULT_WEB_DIST)

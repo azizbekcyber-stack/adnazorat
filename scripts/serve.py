@@ -21,6 +21,18 @@ sys.path.insert(0, str(ROOT))
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
 
 
+def local_names() -> list[str]:
+    """For --host 0.0.0.0: this computer's name and its IPv4 addresses (how another machine on the network calls it)."""
+    import socket
+
+    names = {socket.gethostname()}
+    try:
+        names |= set(socket.gethostbyname_ex(socket.gethostname())[2])
+    except OSError:
+        pass
+    return sorted(names)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Reklama nazorati API serveri")
     ap.add_argument("--host", default="127.0.0.1")
@@ -43,6 +55,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Server {args.host} manzilida (tarmoqqa ochiq) ADMIN_TOKEN siz ishga tushmaydi: .env ga ADMIN_TOKEN "
               f"yozing yoki --host 127.0.0.1 bilan ishga tushiring.", file=sys.stderr)
         return 2
+    if args.host not in LOOPBACK:  # the Host names this server answers to (TrustedHostMiddleware, docs/17 X7)
+        extra = local_names() if args.host in ("0.0.0.0", "::") else [args.host]
+        os.environ["AI17_ALLOWED_HOSTS"] = ",".join(x for x in [os.environ.get("AI17_ALLOWED_HOSTS", ""), *extra] if x)
     import uvicorn
 
     from app.api import app, warm_up

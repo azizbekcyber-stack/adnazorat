@@ -552,6 +552,36 @@ class TestOcrLock(unittest.TestCase):
             svc.executor.shutdown(wait=True)
 
 
+class TestTrustedHosts(unittest.TestCase):
+    """X7 (docs/17): against DNS rebinding only loopback names (and the --host of serve.py) are answered."""
+
+    def test_foreign_host_names_are_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            c = TestClient(create_app(data_dir=Path(d) / "api", model_path="", llm_mode="none"))
+            self.assertEqual(c.get("/api/health", headers={"Host": "evil.example"}).status_code, 400)
+            for host in ("127.0.0.1:8000", "localhost:8000", "localhost"):
+                self.assertEqual(c.get("/api/health", headers={"Host": host}).status_code, 200, host)
+            with mock.patch.dict(os.environ, {"AI17_ALLOWED_HOSTS": "192.168.1.5"}):
+                lan = TestClient(create_app(data_dir=Path(d) / "api2", model_path="", llm_mode="none"),
+                                 base_url="http://192.168.1.5:8000")
+                self.assertEqual(lan.get("/api/health").status_code, 200)
+                self.assertEqual(lan.get("/api/health", headers={"Host": "evil.example"}).status_code, 400)
+
+    def test_serve_adds_the_host_it_listens_on(self):
+        spec = importlib.util.spec_from_file_location("serve_script", ROOT / "scripts" / "serve.py")
+        serve = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(serve)
+        with mock.patch.dict(os.environ, {"ADMIN_TOKEN": "maxfiy", "AI17_ALLOWED_HOSTS": ""}), \
+                mock.patch("dotenv.load_dotenv"), mock.patch("uvicorn.run"), \
+                mock.patch("app.monitoring.start_from_env", return_value=None):
+            serve.main(["--host", "10.0.0.7", "--no-warmup"])
+            self.assertEqual(os.environ["AI17_ALLOWED_HOSTS"], "10.0.0.7")
+            os.environ["AI17_ALLOWED_HOSTS"] = ""
+            with mock.patch.object(serve, "local_names", return_value=["noutbuk", "192.168.0.10"]):
+                serve.main(["--host", "0.0.0.0", "--no-warmup"])  # all interfaces: this computer's names
+            self.assertEqual(os.environ["AI17_ALLOWED_HOSTS"], "noutbuk,192.168.0.10")
+
+
 class TestAdminGuards(unittest.TestCase):
     """X1 (docs/17): with ADMIN_TOKEN set every changing endpoint needs it; the server does not open to the network
     without it."""

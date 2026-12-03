@@ -4,3 +4,4 @@ it itself with mock.patch.dict."""
 import os
 
 os.environ["ADMIN_TOKEN"] = ""
+os.environ["AI17_ALLOWED_HOSTS"] = "testserver"  # FastAPI's TestClient sends Host: testserver
