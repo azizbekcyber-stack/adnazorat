@@ -5,7 +5,7 @@
    Commercial evidence (COMMERCIAL): promo code, link / "link in profile", price, sponsor words, a call to buy or
    order. A blogger's "reklama" without it becomes "noaniq" (analysed, no alert); a brand's own account is exempt.
 2. LLM classification (the configured provider, temperature 0 where the provider supports it, JSON schema).
-   Input: source type (brend | bloger | ommaviy_kanal), caption, cover OCR text, first 30 s of the transcript, the
+   Input: source type (brend | bloger | ommaviy_kanal), caption, cover OCR text, the transcript of the whole video (up to TRANSCRIPT_S), the
    signals. Every evidence quote must be found in the input text (normalised); otherwise the post is "noaniq".
    A broken answer (not JSON, wrong fields) is also "noaniq". No LLM (rules mode or error): rules decide.
 3. Decision: reklama -> full analysis and an alert if QIZIL/SARIQ; noaniq -> analysed, no alert, listed as
@@ -26,7 +26,9 @@ SOURCE_TYPES = ("brend", "bloger", "ommaviy_kanal")
 TYPES = ("reklama", "oddiy", "noaniq")
 FORMS = ("oz_mahsuloti", "homiylik_integratsiya", "hamkorlik_havola")
 HIDDEN_AD_FORMS = ("homiylik_integratsiya", "hamkorlik_havola")
-TRANSCRIPT_S = 30.0
+# the whole video's speech (up to 3 min, the video analysis limit): an integration in the middle of a reel
+# (e.g. a Coca-Cola ad at 0:45-1:00 of a 74 s sketch) is not in the first 30 s, which made such posts "oddiy"
+TRANSCRIPT_S = 180.0
 
 # ------------------------------------------------------------------------------------------ signals
 

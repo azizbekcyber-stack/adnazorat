@@ -3,7 +3,7 @@
     python -I scripts/reels_otkazuvchanlik.py [--n 8] [--hovuz 1,2,3] [--yuklash 3]
 
 The stored real reels (the original videos kept in data/.../uploads, with their caption and account) go through the
-monitor's path: classification (cover OCR + first 30 s of speech + LLM) -> analysis (frames, speech, screen text,
+monitor's path: classification (cover OCR + the whole video's speech + LLM) -> analysis (frames, speech, screen text,
 ad segments, rules, LLM) -> native-integration check -> alert and evidence package. Every pool size runs in a fresh
 temporary folder (no cache: speech, OCR and the LLM really run). The download is measured separately on live
 Instagram reels (--yuklash N) and added as the measured average. Result: models/reels_otkazuvchanlik.json (shown on

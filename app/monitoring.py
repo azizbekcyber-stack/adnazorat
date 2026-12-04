@@ -1617,7 +1617,7 @@ class Monitor:
             return None
 
     def _classify(self, post: dict) -> tuple[dict, dict]:
-        """-> (tasnif, kirish). kirish: caption, cover OCR text, first 30 s of the transcript (stored with an ordinary
+        """-> (tasnif, kirish). kirish: caption, cover OCR text, the transcript of the whole video (stored with an ordinary
         post: an inspector who marks it as an ad gets it analysed from this text)."""
         from .post_turi import classify
 
@@ -1636,10 +1636,10 @@ class Monitor:
             finally:
                 ms[name] = round((time.perf_counter() - t) * 1000)
 
-        # the cover OCR (CPU) and the first 30 s of speech (GPU) are independent: both at once
+        # the cover OCR (CPU) and the speech (GPU) are independent: both at once
         with ThreadPoolExecutor(max_workers=2, thread_name_prefix="tasnif") as pool:
             f_ocr = pool.submit(timed, "muqova_ocr", self._cover_ocr, "OCR")
-            f_asr = pool.submit(timed, "asr_30s", self._first_seconds_transcript, "ASR") if post.get("video") else None
+            f_asr = pool.submit(timed, "asr_nutq", self._first_seconds_transcript, "ASR") if post.get("video") else None
             ocr_text = f_ocr.result()
             transcript = f_asr.result() if f_asr else ""
         t = time.perf_counter()

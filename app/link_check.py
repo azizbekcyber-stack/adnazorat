@@ -26,7 +26,7 @@ from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import Any, Callable
 
-CACHE_VERSION = "v4"  # v2: the advertiser = the account owner is never a hidden ad; v3: native integration; v4: R-SHAXS-ROZILIK not for the owner
+CACHE_VERSION = "v5"  # v2: the advertiser = the account owner is never a hidden ad; v3: native integration; v4: R-SHAXS-ROZILIK not for the owner; v5: classification on the whole video's speech
 NATIVE_TITLE = "Yashirin reklama ehtimoli — to'lov faktini aniqlash kerak"
 N_CHOICES = (5, 10, 20, 30)
 N_DEFAULT, N_MAX = 10, 30
@@ -341,6 +341,8 @@ class LinkChecker:
                "llm_asl": tasnif.get("llm_asl"),
                "hisobot": None, "daraja": None, "sarlavha": None, "tahlil_turi": analysis_kind(post),
                "material_turi": post.get("material_turi"), "matn_boshi": (post.get("matn") or "")[:160]}
+        if tasnif["turi"] == "oddiy":
+            res["tahlil_turi"] = analysis_kind(post, analysed=False)  # classified only: no full analysis
         if tasnif["turi"] != "oddiy":
             progress("tahlil qilinmoqda…")
             post["_tasnif"] = tasnif

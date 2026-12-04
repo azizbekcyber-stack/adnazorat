@@ -201,6 +201,7 @@ const KIND_TEXT: Record<NonNullable<LinkCheckRow['tahlil_turi']>, string> = {
   matn_muqova: 'faqat matn va muqova',
   rasm: 'rasm va matn',
   matn: 'faqat matn',
+  tasnif: "faqat tasnif (to'liq tahlil qilinmadi)",
 }
 
 /** "Tahlil turi": video kadr va nutq bilan tekshirildimi, yoki Instagram faylni bermagani uchun faqat matn va muqova. */
@@ -208,7 +209,13 @@ function AnalysisKind({ k }: { k: NonNullable<LinkCheckRow['tahlil_turi']> }) {
   return (
     <span
       className={`rounded px-1.5 py-0.5 font-medium ${k === 'matn_muqova' ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200' : 'bg-slate-100 text-slate-600'}`}
-      title={k === 'matn_muqova' ? "Instagram video faylni bermadi yoki yuklanmadi: kadr va nutq tekshirilmadi" : undefined}
+      title={
+        k === 'matn_muqova'
+          ? 'Instagram video faylni bermadi yoki yuklanmadi: kadr va nutq tekshirilmadi'
+          : k === 'tasnif'
+            ? "Post caption, muqova, nutq va 4 kadr bo'yicha «oddiy» deb tasniflandi: to'liq tahlil (kadrlar, qoidalar) ishlamadi"
+            : undefined
+      }
     >
       Tahlil turi: {KIND_TEXT[k]}
     </span>

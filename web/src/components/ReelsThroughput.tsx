@@ -32,7 +32,8 @@ interface Throughput {
 const STAGE: Record<string, string> = {
   tasnif: 'Tasnif (jami)',
   tasnif_muqova_ocr: '  muqova OCR',
-  tasnif_asr_30s: '  birinchi 30 s nutq (ASR)',
+  tasnif_asr_30s: '  birinchi 30 s nutq (ASR, eski o\'lchov)',
+  tasnif_asr_nutq: '  nutq, butun video (ASR)',
   tasnif_llm: '  LLM tasnifi',
   tasnif_arzon_tekshiruv: '  arzon belgi tekshiruvi',
   tahlil: 'Tahlil (jami)',

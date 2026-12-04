@@ -165,10 +165,15 @@ class AlertIndex:
         return aid
 
 
-def analysis_kind(post: dict | None = None, report: dict | None = None) -> str | None:
+def analysis_kind(post: dict | None = None, report: dict | None = None, analysed: bool = True) -> str | None:
     """What was analysed: "video" (frames + speech), "matn_muqova" (a video whose file Instagram did not give or that
-    did not download: caption + cover only), "rasm" (an image post), "matn" (text only). None: unknown."""
+    did not download: caption + cover only), "rasm" (an image post), "matn" (text only), "tasnif" (classified
+    "oddiy" from the caption, cover, speech and 4 frames: no full analysis). None: unknown."""
     if post is not None:
+        if post.get("video_qolda"):
+            return "matn_muqova"
+        if not analysed:
+            return "tasnif"
         if post.get("video"):
             return "video"
         if post.get("video_qolda"):
@@ -187,6 +192,8 @@ def analysis_kind(post: dict | None = None, report: dict | None = None) -> str |
 def with_analysis_kind(svc: Any, rows: list[dict]) -> list[dict]:
     """Rows stored before the field existed: the kind from their report."""
     for r in rows:
+        if not r.get("hisobot") and r.get("tur") == "oddiy" and r.get("tahlil_turi") in ("video", "rasm", "matn"):
+            r["tahlil_turi"] = "tasnif"  # stored as the media kind, but only the classification ran
         if r.get("tahlil_turi") is None and r.get("hisobot"):
             try:
                 r["tahlil_turi"] = analysis_kind(report=svc.load(r["hisobot"]))
@@ -211,7 +218,8 @@ def new_row(svc: Any, post: dict, row: dict) -> dict:
            "material_turi": post.get("material_turi"), "matn_boshi": (post.get("matn") or "")[:160]}
     if row.get("xato"):
         return {**out, "holat": "xato", "xato": row["xato"]}
-    return {**out, "holat": "tayyor", "tahlil_turi": analysis_kind(post), "tur": t.get("turi"), "sabab": t.get("sabab"),
+    return {**out, "holat": "tayyor", "tahlil_turi": analysis_kind(post, analysed=bool(row.get("hisobot"))),
+            "tur": t.get("turi"), "sabab": t.get("sabab"),
             "reklama_shakli": t.get("reklama_shakli"), "llm_asl": t.get("llm_asl"), "hisobot": row.get("hisobot"),
             "daraja": row.get("daraja"), "sarlavha": report_title(svc, row.get("hisobot")),
             "bildirishnoma": row.get("bildirishnoma")}

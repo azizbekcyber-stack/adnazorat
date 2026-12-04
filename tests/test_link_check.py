@@ -413,3 +413,29 @@ class TestAnalysisKind(Base):
         c = self.checker(tg=FakeTg(tg_posts(1)))
         c._save({"id": "abcdefabcdef", "tur": "tekshiruv", "postlar": [{"post_id": "1", "hisobot": rep["id"]}]})
         self.assertEqual(c.get("abcdefabcdef")["postlar"][0]["tahlil_turi"], "matn")  # a row stored before the field
+
+
+class TestClassifiedOnly(Base):
+    """A post classified "oddiy" was not fully analysed: its row says so (not "to'liq video")."""
+
+    def test_whole_video_speech_for_the_classification(self):
+        from app.post_turi import TRANSCRIPT_S
+
+        self.assertGreaterEqual(TRANSCRIPT_S, 180)  # an ad at 0:45 of a reel is heard (was 30 s)
+
+    def test_oddiy_row_is_classification_only(self):
+        c = self.checker(tg=FakeTg(tg_posts(4)))
+        r = self.wait(c, c.start("https://t.me/savdo_demo", n=4)["id"])
+        for row in r["postlar"]:
+            if row.get("tur") == "oddiy":
+                self.assertEqual(row["tahlil_turi"], "tasnif")
+            elif row.get("hisobot"):
+                self.assertNotEqual(row["tahlil_turi"], "tasnif")
+
+    def test_stored_rows_fixed_on_read(self):
+        from app.bulk_results import analysis_kind, with_analysis_kind
+
+        self.assertEqual(analysis_kind({"video": b"x"}, analysed=False), "tasnif")
+        self.assertEqual(analysis_kind({"video_qolda": True}, analysed=False), "matn_muqova")
+        rows = [{"tur": "oddiy", "hisobot": None, "tahlil_turi": "video"}]
+        self.assertEqual(with_analysis_kind(self.svc, rows)[0]["tahlil_turi"], "tasnif")
