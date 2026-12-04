@@ -89,12 +89,17 @@ export function SourceManager({ sources, sample }: { sources: MonitoringSource[]
   async function activate(m: MonitoringSource, active: boolean) {
     const question = active
       ? `${m.nomi} (@${m.username}) yana kuzatilsinmi?`
-      : `${m.nomi} (@${m.username}) kuzatuvdan chiqarilsinmi?\nManba o'chirilmaydi: eski bildirishnomalar va dalillar saqlanib qoladi.`
+      : `${m.nomi} (@${m.username}) kuzatuvdan chiqarilsinmi?\nEski bildirishnomalar, hisobotlar va dalillar saqlanib qoladi. Keshlar (ko'rilgan postlar, havola va profil keshi) tozalanadi: qayta qo'shilsa hamma postlar yangidan tekshiriladi.`
     if (!window.confirm(question)) return
     setBusy(m.id)
     setError(null)
     try {
-      await updateSource(m.id, { faol: active })
+      const r = await updateSource(m.id, { faol: active })
+      const k = r.kesh_tozalandi
+      if (k)
+        setResult({
+          text: `Kuzatuvdan chiqarildi: @${m.username}. Keshlar tozalandi (${k.korilgan_postlar} ta ko'rilgan post, ${k.havola_keshi} ta havola natijasi${k.profil_keshi ? ', profil keshi' : ''}).`,
+        })
     } catch (err) {
       showError(err)
     } finally {

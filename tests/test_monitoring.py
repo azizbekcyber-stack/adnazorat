@@ -454,8 +454,8 @@ ADMIN = "test-admin-kalit-42"
 HDR = {"Authorization": f"Bearer {ADMIN}", "X-Admin-Ism": "inspektor Aliyev"}
 
 
-class TestSourceRegistry(Base):
-    """Sources managed from the dashboard: /api/monitoring/sources (GET/POST/PATCH/DELETE) with ADMIN_TOKEN."""
+class RegistryBase(Base):
+    """A monitor with the source registry and the sources API (fake Telegram / Instagram)."""
 
     def setUp(self):
         super().setUp()
@@ -484,6 +484,10 @@ class TestSourceRegistry(Base):
     def add(self, platforma, username, headers=HDR, **kw):
         return self.c.post("/api/monitoring/sources", json={"platforma": platforma, "username": username, **kw},
                            headers=headers)
+
+
+class TestSourceRegistry(RegistryBase):
+    """Sources managed from the dashboard: /api/monitoring/sources (GET/POST/PATCH/DELETE) with ADMIN_TOKEN."""
 
     def test_add_normalize_duplicate_and_audit(self):
         r = self.add("telegram", "https://t.me/Savdo_Demo", izoh="yirik do'kon")
@@ -555,7 +559,8 @@ class TestSourceRegistry(Base):
         r = self.c.patch("/api/monitoring/sources/tg-demo_kanal", json={"izoh": "qayta tekshirish"}, headers=HDR)
         self.assertEqual(r.json()["manba"]["izoh"], "qayta tekshirish")
         actions = [a["amal"] for a in self.c.get("/api/monitoring/audit", headers=HDR).json()]
-        self.assertEqual(actions, ["ozgartirildi", "qayta_yoqildi", "faolsizlantirildi", "qoshildi"])
+        # taken off the monitoring: its caches are cleared too (an audit row of its own)
+        self.assertEqual(actions, ["ozgartirildi", "qayta_yoqildi", "kesh_tozalandi", "faolsizlantirildi", "qoshildi"])
         # speech language: default aralash, changed by PATCH, a wrong value is 422
         self.assertEqual(r.json()["manba"]["til"], "aralash")
         r = self.c.patch("/api/monitoring/sources/tg-demo_kanal", json={"til": "ru"}, headers=HDR)
@@ -588,6 +593,51 @@ class TestSourceRegistry(Base):
             m2 = Monitor(self.svc, d, platform_sources={"telegram": self.tg, "instagram": None})
         self.assertNotIn("tg-yangilik_demo", [i["id"] for i in m2.registry.all()])
 
+
+class TestSourceCacheClearedOnRemove(RegistryBase):
+    """Taking a source off the monitoring clears its caches (seen posts, link-check cache, profile cache): added
+    again, every post is checked anew. Its history (alerts, reports, check records, audit) stays."""
+
+    def test_caches_go_history_stays(self):
+        import json as _json
+
+        from app.bulk_results import PreviousResults
+
+        self.assertEqual(self.add("telegram", "savdo_demo").status_code, 201)
+        self.mon.mark_seen("savdo_demo", 7)
+        checker = self.svc.link_checker
+        checker._save_cache({"telegram/savdo_demo/7/bloger/v5": {"tur": "oddiy"},
+                             "telegram/boshqa/1/bloger/v5": {"tur": "oddiy"}})
+        prof = self.mon.dir / "profillar"
+        prof.mkdir(parents=True, exist_ok=True)
+        (prof / "tg-savdo_demo.json").write_text("{}", encoding="utf-8")
+        (prof / "tg-savdo_demo.jpg").write_bytes(b"x")
+        old = {"vaqt": "2026-01-01T00:00:00+00:00", "platforma": "telegram", "kanal": "savdo_demo", "id": 7,
+               "tasnif": {"turi": "oddiy"}, "hisobot": None}
+        (self.mon.dir / "postlar.jsonl").write_text(_json.dumps(old) + "\n", encoding="utf-8")
+        self.assertIsNotNone(PreviousResults(checker, self.mon).get("telegram", "savdo_demo", 7))
+
+        r = self.c.patch("/api/monitoring/sources/tg-savdo_demo", json={"faol": False}, headers=HDR)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["kesh_tozalandi"], {"korilgan_postlar": 1, "havola_keshi": 1, "profil_keshi": 2})
+        self.assertFalse(self.mon.is_seen("savdo_demo", 7))
+        self.assertEqual(list(checker._load_cache()), ["telegram/boshqa/1/bloger/v5"])  # other sources' cache stays
+        self.assertFalse((prof / "tg-savdo_demo.json").exists())
+        self.assertIsNone(PreviousResults(checker, self.mon).get("telegram", "savdo_demo", 7))  # not reused
+        self.assertTrue((self.mon.dir / "postlar.jsonl").read_text(encoding="utf-8"))  # the history stays
+        rows = [_json.loads(x) for x in (self.mon.dir / "audit.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertIn("kesh_tozalandi", [x["amal"] for x in rows])
+        # added again: switched on, nothing seen
+        self.assertIn(self.add("telegram", "savdo_demo").status_code, (200, 201))
+        self.assertFalse(self.mon.is_seen("savdo_demo", 7))
+
+    def test_delete_endpoint_clears_too(self):
+        self.assertEqual(self.add("telegram", "savdo_demo").status_code, 201)
+        self.mon.mark_seen("savdo_demo", 9)
+        r = self.c.delete("/api/monitoring/sources/tg-savdo_demo", headers=HDR)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["kesh_tozalandi"]["korilgan_postlar"], 1)
+        self.assertFalse(self.mon.is_seen("savdo_demo", 9))
 
 class TestDemoFlagAndMode(Base):
     def test_demo_badge_and_analysis_mode(self):

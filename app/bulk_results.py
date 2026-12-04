@@ -110,7 +110,11 @@ class PreviousResults:
                              "_sarlavha_kerak": True,
                              "avval": {"sana": r.get("vaqt"), "tekshiruv": r.get("ommaviy"),
                                        "tekshiruv_turi": "ommaviy" if r.get("ommaviy") else "kuzatuv"}}))
+        reset = mon.cache_reset_times() if hasattr(mon, "cache_reset_times") else {}
         for k, row in rows:
+            cleared = reset.get((k[0], k[1]))
+            if cleared and (row["avval"].get("sana") or "") < cleared:
+                continue  # the source was taken off the monitoring after this result: checked anew
             old = self.by_post.get(k)
             if old is None or (row["avval"].get("sana") or "") >= (old["avval"].get("sana") or ""):
                 self.by_post[k] = row

@@ -547,6 +547,8 @@ export function saveAdmin(key: string, name: string) {
 export interface SourceResponse {
   manba: MonitoringSource
   ogohlantirish?: string | null
+  // kuzatuvdan chiqarilganda: tozalangan keshlar (qayta qo'shilsa postlar yangidan tekshiriladi)
+  kesh_tozalandi?: { korilgan_postlar: number; havola_keshi: number; profil_keshi: number }
 }
 
 async function adminRequest(url: string, method: string, body?: unknown): Promise<SourceResponse> {

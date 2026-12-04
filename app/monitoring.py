@@ -1335,6 +1335,47 @@ class Monitor:
             self.mark_seen(key, post["id"])  # after each post: a crash never analyses it twice
         self._save("manbalar.json", self.meta)
 
+    def clear_source_cache(self, platform: str, username: str, who: str = "admin", ip: str | None = None) -> dict:
+        """A source taken off the monitoring: its caches go (the posts it saw, the link-check cache, the profile
+        cache and avatar), so when it is added again every post is checked anew. Its history stays (alerts, reports,
+        evidence, check records, the audit log): an earlier result is no longer reused (kesh_tozalangan)."""
+        sid = f"{'tg' if platform == 'telegram' else 'ig'}-{username}"
+        key = username if platform == "telegram" else f"ig:{username}"
+        out = {"korilgan_postlar": 0, "havola_keshi": 0, "profil_keshi": 0}
+        with self._seen_lock:
+            out["korilgan_postlar"] = len(self.seen.pop(key, []) or [])
+            self._save("seen.json", self.seen)
+        checker = getattr(self.svc, "link_checker", None)
+        if checker is not None:
+            with checker.lock:
+                cache = checker._load_cache()
+                drop = [k for k in cache if k.startswith(f"{platform}/{username}/")]
+                for k in drop:
+                    cache.pop(k)
+                if drop:
+                    checker._save_cache(cache)
+                out["havola_keshi"] = len(drop)
+        for p in (self.dir / "profillar" / f"{sid}.json", self.dir / "profillar" / f"{sid}.jpg"):
+            if p.exists():
+                p.unlink()
+                out["profil_keshi"] += 1
+        if self.registry is not None:
+            with self.registry.lock:
+                items = self.registry._read()
+                item = next((i for i in items if i["id"] == sid), None)
+                if item is not None:
+                    item["kesh_tozalangan"] = _now()
+                    self.registry._write(items)
+            self.registry.audit("kesh_tozalandi", sid, who, None, out, ip)
+        return out
+
+    def cache_reset_times(self) -> dict[tuple[str, str], str]:
+        """(platform, username) -> when the source's caches were cleared: earlier results are not reused."""
+        if self.registry is None:
+            return {}
+        return {(i["platforma"], i["username"]): i["kesh_tozalangan"] for i in self.registry.all()
+                if i.get("kesh_tozalangan")}
+
     def mark_seen(self, key: str, post_id: Any) -> None:
         """A post is analysed: never again (the monitor and bulk checks share seen.json)."""
         with self._seen_lock:

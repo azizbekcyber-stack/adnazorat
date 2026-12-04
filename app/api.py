@@ -2224,17 +2224,23 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             raise HTTPException(422, str(e)) from e
         if item is None:
             raise HTTPException(404, "Manba topilmadi")
+        if req.faol is False:  # taken off the monitoring: its caches go (as DELETE)
+            return {"manba": mon._registry_row(item),
+                    "kesh_tozalandi": mon.clear_source_cache(item["platforma"], item["username"], req.qoshgan or who, ip)}
         return {"manba": mon._registry_row(item)}
 
     @app.delete("/api/monitoring/sources/{sid}", tags=["kuzatuv"])
     def monitoring_source_delete(sid: str, request: Request) -> dict:
-        """Faolsizlantirish (ADMIN_TOKEN): manba butunlay o'chirilmaydi, eski bildirishnomalar va dalillar qoladi."""
+        """Faolsizlantirish (ADMIN_TOKEN): manba butunlay o'chirilmaydi, eski bildirishnomalar va dalillar qoladi.
+        Keshlari tozalanadi (ko'rilgan postlar, havola keshi, profil keshi): qayta qo'shilsa hammasi yangidan
+        tekshiriladi, eski natijalar qayta ishlatilmaydi. Audit logga yoziladi."""
         who, ip = admin(request)
         mon = registry()
         item = mon.registry.update(sid, who, ip, faol=False)
         if item is None:
             raise HTTPException(404, "Manba topilmadi")
-        return {"manba": mon._registry_row(item)}
+        cleared = mon.clear_source_cache(item["platforma"], item["username"], who, ip)  # history stays, caches go
+        return {"manba": mon._registry_row(item), "kesh_tozalandi": cleared}
 
     @app.get("/api/monitoring/audit", tags=["kuzatuv"])
     def monitoring_audit(request: Request, limit: int = Query(200, ge=1, le=2000)) -> list[dict]:
