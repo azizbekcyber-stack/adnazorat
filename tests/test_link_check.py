@@ -362,3 +362,54 @@ class TestAnalyzeInstagramPost(Base):
         r = api.post("/api/analyze/url", json={"havola": reel, "akkaunt": "texnomart.uz"})
         self.assertEqual(r.status_code, 502)
         self.assertIn("Business yoki Creator", r.json()["detail"])
+
+
+class TestAnalysisKind(Base):
+    """What was analysed: the whole video, or (Instagram gave no file) only the caption and the cover."""
+
+    REEL = {"platforma": "instagram", "kanal": "casino_uz", "id": "1", "sana": "2026-12-01T10:00:00+0000",
+            "matn": "1WIN onlayn kazino! Birinchi depozitga 500% bonus. Promokod WIN500",
+            "havola": "https://www.instagram.com/reel/DX0uISSxAoF/", "media_turi": "VIDEO", "material_turi": "reels",
+            "media_url": None, "thumbnail_url": None, "video_bor": True}
+
+    def ig(self):
+        from app.monitoring import load_ig_media
+
+        class Ig(FakeIg):
+            def load_media(self, post):  # the real rule: no media_url, so no video file
+                load_ig_media(post, lambda url: None)
+
+        return Ig([dict(self.REEL)])
+
+    def test_single_post_api_gave_no_file(self):
+        from fastapi.testclient import TestClient
+
+        self.checker(ig=self.ig())
+        r = TestClient(self.app).post("/api/analyze/url", json={"havola": self.REEL["havola"], "akkaunt": "casino_uz"})
+        self.assertEqual(r.status_code, 200, r.text)
+        d = r.json()["dalil"]
+        self.assertEqual(d["video_sabab"], "api_bermadi")
+        self.assertIn("Instagram API video faylini bermadi", d["video_qolda"])
+
+    def test_link_check_row_kind(self):
+        c = self.checker(ig=self.ig())
+        r = self.wait(c, c.start(self.REEL["havola"], akkaunt="casino_uz")["id"])
+        row = r["postlar"][0]
+        self.assertEqual(row["tahlil_turi"], "matn_muqova")
+        if row.get("hisobot"):
+            self.assertEqual(self.svc.load(row["hisobot"])["dalil"]["video_sabab"], "api_bermadi")
+
+    def test_kind_from_post_and_report_and_old_rows(self):
+        from app.bulk_results import analysis_kind
+
+        self.assertEqual(analysis_kind({"video": b"x"}), "video")
+        self.assertEqual(analysis_kind({"video_qolda": True, "rasm": b"x"}), "matn_muqova")
+        self.assertEqual(analysis_kind({"rasm": b"x"}), "rasm")
+        self.assertEqual(analysis_kind({}), "matn")
+        self.assertEqual(analysis_kind(report={"kirish_turi": "video", "dalil": {}}), "video")
+        self.assertEqual(analysis_kind(report={"kirish_turi": "havola", "dalil": {"video_qolda": "x", "fayl": "a"}}),
+                         "matn_muqova")
+        rep = self.svc.analyze_text("Narxi 100 000 so'm, buyurtma bering", kirish_turi="havola")
+        c = self.checker(tg=FakeTg(tg_posts(1)))
+        c._save({"id": "abcdefabcdef", "tur": "tekshiruv", "postlar": [{"post_id": "1", "hisobot": rep["id"]}]})
+        self.assertEqual(c.get("abcdefabcdef")["postlar"][0]["tahlil_turi"], "matn")  # a row stored before the field

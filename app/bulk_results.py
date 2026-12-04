@@ -165,6 +165,36 @@ class AlertIndex:
         return aid
 
 
+def analysis_kind(post: dict | None = None, report: dict | None = None) -> str | None:
+    """What was analysed: "video" (frames + speech), "matn_muqova" (a video whose file Instagram did not give or that
+    did not download: caption + cover only), "rasm" (an image post), "matn" (text only). None: unknown."""
+    if post is not None:
+        if post.get("video"):
+            return "video"
+        if post.get("video_qolda"):
+            return "matn_muqova"
+        return "rasm" if post.get("rasm") else "matn"
+    if report is not None:
+        d = report.get("dalil") or {}
+        if report.get("kirish_turi") == "video":
+            return "video"
+        if d.get("video_qolda"):
+            return "matn_muqova"
+        return "rasm" if d.get("fayl") else "matn"
+    return None
+
+
+def with_analysis_kind(svc: Any, rows: list[dict]) -> list[dict]:
+    """Rows stored before the field existed: the kind from their report."""
+    for r in rows:
+        if r.get("tahlil_turi") is None and r.get("hisobot"):
+            try:
+                r["tahlil_turi"] = analysis_kind(report=svc.load(r["hisobot"]))
+            except Exception:  # noqa: BLE001 - a removed report
+                pass
+    return rows
+
+
 def previous_row(post: dict, prev: dict | None) -> dict:
     """The list row of a post seen before: its stored result, or "natijasiz"."""
     base = {"post_id": str(post["id"]), "havola": post.get("havola"), "sana": post.get("sana"),
@@ -181,7 +211,7 @@ def new_row(svc: Any, post: dict, row: dict) -> dict:
            "material_turi": post.get("material_turi"), "matn_boshi": (post.get("matn") or "")[:160]}
     if row.get("xato"):
         return {**out, "holat": "xato", "xato": row["xato"]}
-    return {**out, "holat": "tayyor", "tur": t.get("turi"), "sabab": t.get("sabab"),
+    return {**out, "holat": "tayyor", "tahlil_turi": analysis_kind(post), "tur": t.get("turi"), "sabab": t.get("sabab"),
             "reklama_shakli": t.get("reklama_shakli"), "llm_asl": t.get("llm_asl"), "hisobot": row.get("hisobot"),
             "daraja": row.get("daraja"), "sarlavha": report_title(svc, row.get("hisobot")),
             "bildirishnoma": row.get("bildirishnoma")}

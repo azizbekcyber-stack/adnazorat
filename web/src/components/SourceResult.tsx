@@ -126,6 +126,7 @@ function PostRow({ p }: { p: LinkCheckRow }) {
         {p.matn_boshi && <p className="line-clamp-2 text-xs text-slate-600">{maskNumbers(p.matn_boshi)}</p>}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
           {p.sana && <span>{relativeTime(p.sana)}</span>}
+          {p.tahlil_turi && <AnalysisKind k={p.tahlil_turi} />}
           {p.keshdan && <span>avval tekshirilgan (keshdan)</span>}
           {p.avval && p.holat !== 'natijasiz' && <PreviousTag a={p.avval} />}
           {p.bildirishnoma && (
@@ -191,6 +192,25 @@ function KindTag({ kind, level }: { kind?: string; level?: LinkCheckRow['daraja'
   return (
     <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ring-1 ${KIND_CLASS[kind]}`}>
       {kindLabel(kind as 'reklama' | 'noaniq' | 'oddiy' | 'yashirin_reklama_ehtimoli', level)}
+    </span>
+  )
+}
+
+const KIND_TEXT: Record<NonNullable<LinkCheckRow['tahlil_turi']>, string> = {
+  video: "to'liq video",
+  matn_muqova: 'faqat matn va muqova',
+  rasm: 'rasm va matn',
+  matn: 'faqat matn',
+}
+
+/** "Tahlil turi": video kadr va nutq bilan tekshirildimi, yoki Instagram faylni bermagani uchun faqat matn va muqova. */
+function AnalysisKind({ k }: { k: NonNullable<LinkCheckRow['tahlil_turi']> }) {
+  return (
+    <span
+      className={`rounded px-1.5 py-0.5 font-medium ${k === 'matn_muqova' ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200' : 'bg-slate-100 text-slate-600'}`}
+      title={k === 'matn_muqova' ? "Instagram video faylni bermadi yoki yuklanmadi: kadr va nutq tekshirilmadi" : undefined}
+    >
+      Tahlil turi: {KIND_TEXT[k]}
     </span>
   )
 }

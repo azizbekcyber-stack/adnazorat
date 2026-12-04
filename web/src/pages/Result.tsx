@@ -1,4 +1,5 @@
 // Natija ekrani: daraja, belgilangan matn (yoki rasm, video), topilma kartalari, eslatmalar, dalil.
+import { VideoNotChecked } from '../components/VideoNotChecked'
 import { CreativeBadge } from '../components/CreativeBadge'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
@@ -107,6 +108,8 @@ function ResultView({ id, initial }: { id: string; initial: Report | null }) {
           </a>
         </div>
       </div>
+
+      <VideoNotChecked h={h} />
 
       {/* Daraja, kategoriya, jami jarima */}
       <Card className="flex flex-wrap items-center gap-x-8 gap-y-5">

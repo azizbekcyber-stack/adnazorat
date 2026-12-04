@@ -143,6 +143,8 @@ export interface Report {
     post_sanasi?: string
     korishlar?: string | number
     izoh_matn?: string // post matni (caption): video va rasm hisobotlarida
+    video_qolda?: string // video tahlil qilinmadi: sababi (faqat matn va muqova tekshirildi)
+    video_sabab?: 'api_bermadi' | 'yuklanmadi' | 'tahlil_xatosi' // api_bermadi: Instagram faylni bermadi
   }
   ogohlantirish: string
   rejim: {

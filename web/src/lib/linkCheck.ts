@@ -61,6 +61,8 @@ export interface LinkCheckRow {
   sana: string | null
   holat: 'navbatda' | 'ishlamoqda' | 'tayyor' | 'xato' | 'natijasiz' // natijasiz: avval ko'rilgan, natija saqlanmagan
   tur?: 'reklama' | 'noaniq' | 'oddiy' | 'yashirin_reklama_ehtimoli'
+  // nima tahlil qilindi: to'liq video (kadr + nutq) / faqat matn va muqova (Instagram videoni bermadi) / rasm / matn
+  tahlil_turi?: 'video' | 'matn_muqova' | 'rasm' | 'matn' | null
   sabab?: string | null
   reklama_shakli?: string | null
   hisobot?: string | null

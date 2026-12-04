@@ -331,13 +331,15 @@ class LinkChecker:
     @staticmethod
     def _check_post(mon, src, post: dict, progress: Callable[[str], None]) -> dict:
         """Link check of one post, the monitor's way without an alert: media -> classification -> analysis."""
+        from .bulk_results import analysis_kind
+
         progress("video yuklanmoqda…" if post.get("video_bor") else "post yuklanmoqda…")
         src.load_media(post)
         progress("tasniflanmoqda…")
         tasnif, _kirish = mon._classify(post)
         res = {"tur": tasnif["turi"], "sabab": tasnif.get("sabab"), "reklama_shakli": tasnif.get("reklama_shakli"),
                "llm_asl": tasnif.get("llm_asl"),
-               "hisobot": None, "daraja": None, "sarlavha": None,
+               "hisobot": None, "daraja": None, "sarlavha": None, "tahlil_turi": analysis_kind(post),
                "material_turi": post.get("material_turi"), "matn_boshi": (post.get("matn") or "")[:160]}
         if tasnif["turi"] != "oddiy":
             progress("tahlil qilinmoqda…")
@@ -383,7 +385,12 @@ class LinkChecker:
             return None
         p = self.dir / f"{cid}.json"
         if p.exists():
-            return {**json.loads(p.read_text(encoding="utf-8")), "holat": "tayyor"}
+            from .bulk_results import with_analysis_kind
+
+            r = json.loads(p.read_text(encoding="utf-8"))
+            for rows in [r.get("postlar") or []] + [m.get("postlar") or [] for m in r.get("manbalar") or []]:
+                with_analysis_kind(self.svc, rows)  # "Tahlil turi" for rows stored before the field
+            return {**r, "holat": "tayyor"}
         job = self.svc.jobs.get(cid)
         return job if job and job.get("tur") in ("havola", "ommaviy") else None
 

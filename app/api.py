@@ -1605,7 +1605,15 @@ def create_app(data_dir: str | Path | None = None, kesh_dir: str | Path | None =
             if rep is not None:
                 return rep
         if post.get("media_turi") == "VIDEO":
-            extra["video_qolda"] = VIDEO_NOT_CHECKED.format(sabab=extra.get("video_xato") or "video yuklab olinmadi")
+            # why the video was not analysed: Instagram gave no file (music / downloads off), the download failed,
+            # or the file could not be analysed; the result page shows it with "Ekrandan yozib tekshirish"
+            if not post.get("media_url"):
+                extra["video_sabab"], why = "api_bermadi", "Instagram API video faylini bermadi"
+            elif post.get("yuklash_xatosi"):
+                extra["video_sabab"], why = "yuklanmadi", "video yuklab olinmadi"
+            else:
+                extra["video_sabab"], why = "tahlil_xatosi", extra.get("video_xato") or "video tahlil qilinmadi"
+            extra["video_qolda"] = VIDEO_NOT_CHECKED.format(sabab=why)
         if post.get("rasm"):
             return svc.analyze_image(post["rasm"], post.get("rasm_ext") or ".jpg", izoh_matn=caption,
                                      kirish_turi="havola", **kw)

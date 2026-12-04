@@ -1896,6 +1896,7 @@ class Monitor:
             extra["demo"] = True  # demo source: shown as DEMO on the card and in the PDF
         if post.get("video_qolda"):
             extra["video_qolda"] = (VIDEO_QOLDA_XATO if post.get("media_url") else VIDEO_QOLDA_API)
+            extra["video_sabab"] = "yuklanmadi" if post.get("media_url") else "api_bermadi"  # the result page banner
         if post.get("yuklash_xatosi"):
             extra["yuklash_xatosi"] = post["yuklash_xatosi"]
         feed = post.get("_feed")
